@@ -1,9 +1,25 @@
 # Implementation plan (proposal for review)
 
-This is a proposal: nothing here is final until the owner has reviewed it.
-Open questions are collected at the end.  Once agreed, the architecture parts
-move into `docs/design.md` and this file tracks progress through the
-milestones.
+This started as a proposal; the owner's answers are recorded in section 0.
+Remaining questions are collected at the end.  As milestones are built, the
+architecture parts move into `docs/design.md` and this file tracks progress.
+
+## 0. Decisions so far
+
+| Topic | Decision |
+|-------|----------|
+| UI layout | Option B: view on top, layout strip, tabs, presets (section 3) |
+| 3D solids and STEP | Option A (manifold-3d + own STEP writer); can move to Open CASCADE later if A falls short (section 2.3) |
+| Bevelled boxes | Splayed (hopper) sides, one or both boards leaning; **and** corners other than 90° in plan (e.g. hexagonal boxes) |
+| SVG export | Nodus SVG (`abudden/nodus`, `userguide/file-format.md`), with `nodus:dimension` objects for the dimensions |
+| Offset edges | One pair of boards (tails or pins) wider than the other, so the end tail or pin projects into free space (as the tea caddies) |
+| Lid saw gap | Added: a wider gap at a chosen position so the lid can be sawn off |
+| Houndstooth | Flexible: each tail/pin can have its own depth (from simple long/short alternation to any pattern) |
+| Mitred edges | Look like a mitre from the edge, dovetails from the face; mitre width is specified (to allow for groove offset and width) |
+| Marking out | Positions along the end of each board; along the tail baseline optional |
+| Repository | Public once ready for publication: the licence notice will link to it |
+| Saving | Downloadable design files first; autosave in the browser next; shareable links possibly later |
+
 
 ## 1. Summary
 
@@ -75,7 +91,7 @@ Browser modules:
   `sv_controls.js`, `sv_spacemouse.js`, `sv_storage.js` (2D view gets the
   pan/zoom subset of the same controls).
 
-### 2.3 3D solids and STEP export (decision needed)
+### 2.3 3D solids and STEP export (decided: option A)
 
 All dovetail geometry is made of flat faces, even for bevelled boxes.  The
 3D view needs triangle meshes; STEP export needs a proper boundary
@@ -83,7 +99,7 @@ representation (B-rep).  Options:
 
 | Option | How | For | Against |
 |--------|-----|-----|---------|
-| **A. Boolean library + own STEP writer (recommended)** | Each board = block minus socket prisms using [manifold-3d](https://github.com/elalish/manifold) (Apache 2.0, WebAssembly, ~1 MB, robust booleans).  The STEP writer merges coplanar triangles back into planar faces and writes an AP214 `MANIFOLD_SOLID_BREP` with `PLANE` surfaces. | Small download; one code path for the 3D view and STEP; booleans make secret mitre, houndstooth etc. straightforward. | A STEP writer (~400 lines) to write and test; output tested by loading in the STEP Viewer's OCCT build. |
+| **A. Boolean library + own STEP writer (chosen)** | Each board = block minus socket prisms using [manifold-3d](https://github.com/elalish/manifold) (Apache 2.0, WebAssembly, ~1 MB, robust booleans).  The STEP writer merges coplanar triangles back into planar faces and writes an AP214 `MANIFOLD_SOLID_BREP` with `PLANE` surfaces. | Small download; one code path for the 3D view and STEP; booleans make secret mitre, houndstooth etc. straightforward. | A STEP writer (~400 lines) to write and test; output tested by loading in the STEP Viewer's OCCT build. |
 | B. Reuse the STEP Viewer's Open CASCADE build | Extend its C++ wrapper with prism/boolean functions, rebuild with Docker. | Exact, proven STEP output. | 15 MB download (lazy-loaded); a Docker rebuild of the kernel; a web worker. |
 | C. Hand-built polyhedra | Generate every face directly for each style. | No dependencies. | Every combination of style × edge × decoration needs its own topology code: fragile. |
 
@@ -100,12 +116,15 @@ used in `src/` exists in the string table.
 
 ### 2.5 Persistence and sharing
 
-* Autosave of the current design in local storage.
-* "Copy link": the design encoded (compact JSON, compressed, base64url) in
-  the URL hash, so a design can be shared or bookmarked with no server.
-* Save/Open a `.dovetail.json` file (format documented in
-  `docs/file-format.md`).
-* Undo/redo of every change.
+In order of priority:
+
+1. Save/Open a design file (`.dovetail.json`, format documented in
+   `docs/file-format.md`, versioned so old files keep opening).
+2. Autosave of the current design in the browser's local storage.
+3. Possibly later: "Copy link", the design encoded in the URL hash
+   (compact JSON, compressed, base64url) so it can be shared with no server.
+
+Undo/redo covers every change.
 
 ### 2.6 Testing
 
@@ -139,12 +158,15 @@ opened like a book along the joint line (dashed):
   dovetails) or plain (lapped).
 
 Everything lines up vertically, so the relationship between tails and pins
-is obvious.  The boards are different woods (pale tail board, dark pin
+is obvious.  Beside it, an **edge view** shows the top edge of the corner
+(the two board thicknesses as an "L"): this is where mitred edges, laps,
+secret joints, offset edges and splayed boards show, which the faces alone
+cannot.  The boards are different woods (pale tail board, dark pin
 board; contrasting third colour for double dovetails), end grain is
 hatched.  Optional dimension line from the chosen edge (toggle on the
 toolbar).  Clicking a tail or pin selects it (shown in the strip too).
-Further views (end views, inside faces, the lap for half-blind) can be
-added as toggles.
+Further views (end views, inside faces, the bottom edge) can be added as
+toggles.
 
 ### 3.2 Layout options
 
@@ -156,7 +178,7 @@ has to move below the view anyway.
 
 ![Option A](mockups/option-a-sidebar.png)
 
-**Option B – view on top, layout strip, tabs below (recommended)**
+**Option B – view on top, layout strip, tabs below (chosen)**
 (`docs/mockups/option-b-strip.png`): the full-width view; beneath it the
 *layout strip*; then tabs of settings; then a row of presets.  The page is
 taller (the requirements anticipate this) but the drawing gets the full
@@ -177,6 +199,8 @@ tails (pale) in proportion, with their widths written in them.
   switches to "Custom" (the chips above it show which mode is in force).
 * Tap a tail or pin to select it (also highlighted in the 2D/3D view) and
   type an exact width, or lock it so the generators keep it fixed.
+* For houndstooth designs, the selected pin's (or tail's) depth can be set
+  too, so any pattern of long and short dovetails can be built up.
 * Symmetry is kept by default (dragging one handle moves its mirror image);
   a toggle turns this off.
 
@@ -188,11 +212,11 @@ finger as well as a mouse.
 | Tab | Contents |
 |-----|----------|
 | Boards | Width across the joint; tail and pin board thicknesses (linked by default); optional board lengths (for whole-box 3D/STEP); wood colours |
-| Joint | Style (through / lapped / secret lap / secret mitre) with lap thickness; dovetail angle (1:8, 1:7, 1:6, custom ratio or degrees); box corner (square / bevelled / double bevel, with angle) |
+| Joint | Style (through / lapped / secret lap / secret mitre) with lap thickness; dovetail angle (1:8, 1:7, 1:6, custom ratio or degrees); corner angle in plan (90°, or by number of sides, e.g. 6 for a hexagonal box, or any angle); splay (none / tail boards / pin boards / both, with angle) |
 | Layout | Number of tails (stepper + slider); at the edges (half pins / half tails); narrowest pin; edge half-pin width; progression (%); smallest chisel and "Fit pins to chisel" |
-| Edges | Each edge (top / bottom) independently: plain, mitred, offset (with distance) |
-| Decoration | Double dovetails (inner tail size, contrasting wood); houndstooth (style, proportions) |
-| Export | Text list (from which edge, on which board), SVG, DXF, STEP (corner or whole box) |
+| Edges | Each edge (top / bottom) independently: plain, or mitred with its width (e.g. to cover a groove: offset + groove width).  Offset edges: which boards are wider (tail or pin boards) and by how much at each edge.  Lid saw gap: position (from the top edge), width of the gap, saw kerf |
+| Decoration | Double (inlay) dovetails: liner thickness and contrasting wood colour.  Houndstooth: a pattern of depths (e.g. long/short alternating, or a repeating list), the neck width of the short ones, and per-element depths set from the strip |
+| Export | Marking-out list (positions along the end of each board, from the chosen edge; tail baseline optional), Nodus SVG with dimensions, DXF, STEP (corner or whole box) |
 
 Each tab heading shows a one-line summary ("Through, 1:7") so the state is
 visible without opening it.  Options that don't apply to the current style
@@ -201,9 +225,10 @@ problems (e.g. "narrowest gap 1.6 mm: smaller than your 2 mm chisel").
 
 ### 3.5 Presets
 
-A row of thumbnails: Through, Drawer front (lapped), Fine, Mitred edges,
-Houndstooth, Double, … plus designs the user has saved locally.  Choosing
-one sets the style options but keeps the board sizes.
+A row of thumbnails, each a miniature of the 2D view with its edge view:
+Through, Lapped (half-blind), Mitred edges, Houndstooth, Double (inlay),
+Offset edges, Lid saw gap, … plus designs the user has saved.  Choosing one
+sets the style options but keeps the board sizes.
 
 ### 3.6 The 3D view
 
@@ -229,10 +254,10 @@ and on the page.
 | 2 | `m2-view-2d` | The unfolded-corner 2D view; pan/zoom by mouse and touch; dimension line |
 | 3 | `m3-ui` | Toolbar, tabs, layout strip, presets, undo/redo, autosave, link sharing, full window/screen |
 | 4 | `m4-view-3d` | Solids (per the 2.3 decision), three.js view, controls and SpaceMouse from the STEP Viewer, whole-box view |
-| 5 | `m5-joint-styles` | Lapped, secret lap, secret mitre; tails at the outside; mitred and offset edges |
-| 6 | `m6-decoration` | Double dovetails, houndstooth styles |
-| 7 | `m7-angled-boxes` | Bevelled and double-bevel corners (compound angles) |
-| 8 | `m8-export-2d` | Text list, SVG, DXF |
+| 5 | `m5-joint-styles` | Lapped, secret lap, secret mitre; tails at the outside; mitred edges (with width), offset edges, lid saw gap |
+| 6 | `m6-decoration` | Double (inlay) dovetails, houndstooth (per-element depths) |
+| 7 | `m7-angled-boxes` | Corners other than 90° (polygonal boxes), splayed (hopper) boards, one or both |
+| 8 | `m8-export-2d` | Marking-out list, Nodus SVG with dimensions, DXF |
 | 9 | `m9-export-step` | STEP of the corner and of the whole box |
 | 10 | `m10-help-polish` | On-page help, accessibility, performance, final screenshots, publish |
 
@@ -240,35 +265,38 @@ Milestones 0–3 produce a useful tool (through dovetails in 2D) early, so
 the UI can be tried on real devices before the harder geometry.  UI
 choices along the way will be offered as mock-ups for review first.
 
-## 5. Questions for the owner
+## 5. Exports
 
-1. **UI layout**: option A (sidebar) or B (view on top, strip, tabs)?  Any
-   changes to the unfolded-corner 2D view?
-2. **3D/STEP approach**: option A (manifold-3d + own STEP writer), B (reuse
-   Open CASCADE) or C?
-3. **Bevelled boxes**: does "bevelled (one side sloped)" mean a box whose
-   sides lean (splayed, like a hopper or dust pan) with one board leaning,
-   and "double bevel" both boards leaning?  Or a corner other than 90° in
-   plan (e.g. a hexagonal box)?  Or both?
-4. **"Nodus SVG"**: what is Nodus, and what does it need from the SVG
-   (layers, units, stroke-only, particular element types)?  Is there an
-   example file?
-5. **Offset edges**: is this the edge of the joint set in from the board
-   edge (e.g. a larger first gap so a lid can be sawn off, as on the tea
-   caddies), or a board edge that stands proud of the other?  Is it
-   specified as a distance?
-6. **Houndstooth**: which styles – the classic (two stacked tails of
-   different heights in one socket), with or without a contrasting wood, and
-   any others you'd like?
-7. **Mitred edges**: mitred at the top/bottom edge of the joint (e.g. to
-   hide a groove for a base or lid), with the mitre the full thickness?
-8. **Marking out**: should the text list give positions along the tail
-   baseline, the end of the tail board, the pin board, or all of these?
-9. **Licence notice**: the repository's `LICENCE` is GPL v3.  Suggested
-   notice: "Dovetail Designer is free software, © 2026 A. S. Budden,
-   licensed under the GNU GPL v3 (source on GitHub).  It is provided as
-   is, without warranty; check dimensions before cutting.  It uses three.js
-   (MIT licence)…" plus the 3Dconnexion attribution.  Is the GitHub
-   repository to be public (so the notice can link to the source)?
-10. **Saving**: are local saves, shareable links and downloadable design
-    files all wanted?
+* **Marking-out list:** for each board, the positions of every cut along
+  its end, measured from the chosen edge (and, optionally, along the tail
+  baseline), as plain text to copy or print.
+* **Nodus SVG:** a Nodus drawing (SVG, 1 user unit = 1 mm, `nodus:role`
+  pages and Inkscape layers) of the two faces and the edge view, drawn to
+  size, with a layer each for outlines and dimensions.  Dimensions are
+  `nodus:dimension` objects attached to anchor points on the outlines, so
+  they stay attached when edited in Nodus.  The document is marked
+  `"generated": true` so Nodus draws the dimensions when it opens the file.
+* **DXF:** the same outlines (R12 `LINE`/`LWPOLYLINE` entities on layers,
+  millimetres), with dimensions as plain lines and text.
+* **STEP:** AP214 solids of the corner, or of the whole box when the board
+  lengths are given, each board a named, coloured part.
+
+## 6. Remaining questions
+
+1. **Nodus dimensions in other programs:** dimensions written as empty
+   `nodus:dimension` groups only appear when the file is opened in Nodus.
+   Is that fine, or should the export also draw them as ordinary lines and
+   text (so the SVG looks right in a browser or Inkscape too)?
+2. **Houndstooth on tails as well as pins?** The photo has pins of different
+   depths; the same idea could apply to tails (short tails with the pin
+   board's material filling the rest).  The plan allows both; is either
+   unnecessary?
+3. **Lid saw gap:** is a single wider pin (or tail) at the cut line what
+   you had in mind, or a pair of half-pins either side of the cut (so each
+   part of the box keeps a complete joint)?
+4. **Licence notice wording**, suggested: "Dovetail Designer is free
+   software, © 2026 A. S. Budden, licensed under the GNU GPL v3; the source
+   is on GitHub.  It is provided as is, without warranty: check dimensions
+   before cutting.  It uses three.js (MIT licence) and manifold-3d (Apache
+   2.0 licence)." plus the 3Dconnexion attribution.  Until the repository
+   is public the source link is left out.

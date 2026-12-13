@@ -69,9 +69,9 @@ h4 { margin: 10px 0 4px; font-size: 11.5px; text-transform: uppercase; letter-sp
 .tabs span.on { color: #1d4f91; border-bottom-color: #2f6fbf; font-weight: 600; }
 .panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 22px; padding: 6px 14px 12px; }
 .presets { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid #dde2e8; overflow: hidden; }
-.preset { border: 1px solid #d5dbe2; border-radius: 6px; padding: 4px; text-align: center; font-size: 11px; color: #4a5562; width: 92px; flex: none; }
+.preset { border: 1px solid #d5dbe2; border-radius: 6px; padding: 4px; text-align: center; font-size: 11px; color: #4a5562; width: 112px; flex: none; }
 .preset.on { border-color: #2f6fbf; box-shadow: 0 0 0 1px #2f6fbf; }
-.preset svg { width: 82px; height: 40px; display: block; margin: 0 auto 2px; }
+.preset svg { width: 104px; height: 54px; display: block; margin: 0 auto 2px; }
 .callout { position: absolute; background: #1d4f91; color: #fff; font-size: 11.5px; border-radius: 5px; padding: 4px 8px; max-width: 220px; }
 
 /* ---- Phone ---- */
@@ -152,7 +152,10 @@ function cornerSvg(p, w, h, opts = {}) {
     const lab = (txt, x, y, anchor = 'start') => `<text x="${x}" y="${y}" font-size="11.5" fill="#4a5562" text-anchor="${anchor}" font-family="Segoe UI, sans-serif">${txt}</text>`;
     if (!opts.noLabels) {
         s += lab('Pin board (outside face)', X(p.width) + 8, Y(-boardLen / 2));
-        s += lab('Tail board (outside face)', X(p.width) + 8, Y(boardLen / 2));
+        s += lab('Tail board (outside face)', X(p.width) + 8, Y(p.pinThick) + 18);
+    }
+    if (!opts.noLabels) {
+        s += edgeInset(X(p.width) + 68, Y(boardLen) - 12, p.tailThick * scale * 0.6, 44, 'through', 'Top edge of the corner');
     }
     if (opts.selected !== undefined) {
         const [a, b] = tails[opts.selected];
@@ -204,25 +207,100 @@ function stripSvg(p, w, selected) {
     return s + '</svg>';
 }
 
-// Small thumbnails for the preset gallery
-function presetSvg(kind) {
-    const w = 82, h = 40;
-    let s = `<svg viewBox="0 0 ${w} ${h}">`;
-    s += `<rect x="4" y="20" width="74" height="18" fill="${WOOD_T}" stroke="${LINE}"/>`;
-    s += `<rect x="4" y="2" width="74" height="18" fill="${WOOD_P}" stroke="${LINE}"/>`;
-    const n = { through: 3, drawer: 3, fine: 5, mitre: 3, hound: 2, double: 3 }[kind];
-    const tw = (kind === 'fine') ? 11 : 16;
-    const gap = (74 - (n * tw)) / (n + 1);
-    for (let i = 0; i < n; i++) {
-        const x = 4 + gap + (i * (tw + gap));
-        s += `<polygon points="${x},20 ${x + tw},20 ${x + tw - 2.5},30 ${x + 2.5},30" fill="${WOOD_T}" stroke="${LINE}"/>`;
-        if (kind !== 'drawer') { s += `<rect x="${x}" y="14" width="${tw}" height="6" fill="${WOOD_T_END}" stroke="${LINE}"/>`; }
-        if (kind === 'hound') { s += `<polygon points="${x + 4},20 ${x + tw - 4},20 ${x + tw - 5.5},26 ${x + 5.5},26" fill="${WOOD_P_END}" stroke="${LINE}"/>`; }
-        if (kind === 'double') { s += `<polygon points="${x + 5},20 ${x + tw - 5},20 ${x + tw - 6.5},27 ${x + 6.5},27" fill="#2d2420" stroke="${LINE}"/>`; }
-    }
+// The top edge of the corner, seen from above: an "L" of the two board
+// thicknesses.  The corner square shows which board reaches the corner: the
+// pin board (half pin at the edge), or both, split by a mitre.
+function edgeInset(x, y, t, len, kind, label) {
+    // Outer corner at (x + t, y + t); tail board runs left, pin board runs up
+    let s = `<rect x="${x - len}" y="${y}" width="${len}" height="${t}" fill="${WOOD_T}" stroke="${LINE}" stroke-width="0.8"/>`;
+    s += `<rect x="${x}" y="${y - len}" width="${t}" height="${len}" fill="${WOOD_P}" stroke="${LINE}" stroke-width="0.8"/>`;
     if (kind === 'mitre') {
-        s += `<polygon points="4,20 10,20 4,26" fill="#fff" stroke="${LINE}"/><polygon points="78,20 72,20 78,26" fill="#fff" stroke="${LINE}"/>`;
+        s += `<polygon points="${x},${y} ${x},${y + t} ${x + t},${y + t}" fill="${WOOD_T}" stroke="${LINE}" stroke-width="0.8"/>`;
+        s += `<polygon points="${x},${y} ${x + t},${y} ${x + t},${y + t}" fill="${WOOD_P}" stroke="${LINE}" stroke-width="0.8"/>`;
     }
+    else {
+        s += `<rect x="${x}" y="${y}" width="${t}" height="${t}" fill="${WOOD_P_END}" stroke="${LINE}" stroke-width="0.8"/>`;
+    }
+    if (label) {
+        s += `<text x="${x - len}" y="${y + t + 13}" font-size="10.5" fill="#4a5562" font-family="Segoe UI, sans-serif">${label}</text>`;
+    }
+    return s;
+}
+
+const WOOD_C = '#3b1d33';   // contrasting wood (e.g. purpleheart) for double dovetails
+
+// Small thumbnails for the preset gallery: miniature versions of the 2D view
+// (unfolded corner, pin board above the fold, tail board below) with the top
+// edge of the corner at the right.
+function presetSvg(kind) {
+    const W = 78, T = 12, L = 24, ox = 3, oy = 30, taper = 2.4;
+    const X = (v) => ox + v, Y = (v) => oy + v;
+    const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(([a, b]) => `${X(a)},${Y(b)}`).join(' ')}" fill="${fill}" stroke="${LINE}" stroke-width="0.7" ${extra}/>`;
+    const rect = (a, b, y0, y1, fill) => `<rect x="${X(a)}" y="${Y(y0)}" width="${b - a}" height="${y1 - y0}" fill="${fill}" stroke="${LINE}" stroke-width="0.7"/>`;
+
+    // Tails (at their wide end) for each preset
+    const n = (kind === 'hound') ? 4 : 3;
+    const edge = (kind === 'mitre') ? 8 : 5, pin = 6;
+    let tw = (W - (2 * edge) - ((n - 1) * pin)) / n;
+    const tails = [];
+    let x = edge;
+    for (let i = 0; i < n; i++) {
+        let w = tw, gap = pin;
+        if (kind === 'lid') { w = (i === 1) ? tw - 6 : tw - 3; }
+        tails.push([x, x + w]);
+        x += w + gap + ((kind === 'lid' && i === 1) ? 12 : 0);
+    }
+    if (kind === 'lid') {   // re-centre after changing widths
+        const shift = (W - x + pin) / 2 - edge;
+        tails.forEach((t) => { t[0] += shift; t[1] += shift; });
+    }
+    const pinW = (kind === 'offset') ? W + 7 : W;   // offset edges: wider pin boards
+    const lap = (kind === 'lapped') ? 4 : 0;
+    const liner = (kind === 'double') ? 1.6 : 0;
+
+    let s = '<svg viewBox="0 0 120 62">';
+    // Pin board face (above the fold)
+    s += rect(0, pinW, -L, 0, WOOD_P);
+    if (kind !== 'lapped') {
+        for (const [a, b] of tails) {
+            if (liner) { s += rect(a - liner, b + liner, -T - liner, 0, WOOD_C); }
+            s += rect(a, b, -T, 0, WOOD_T_END);
+        }
+    }
+    // Tail board face (below the fold)
+    s += rect(0, W, 0, L, WOOD_T);
+    if (lap) { s += rect(0, W, 0, lap, WOOD_P_END); }
+    // Pins: the gaps between the tails, narrowest at the tail board's end
+    const bounds = [[null, 0]].concat(tails).concat([[pinW, null]]);
+    for (let i = 0; i < bounds.length - 1; i++) {
+        const l = bounds[i][1], r = bounds[i + 1][0];
+        const outerL = (i === 0), outerR = (i === bounds.length - 2);
+        if ((kind === 'mitre') && (outerL || outerR)) {
+            continue;   // mitred edge: nothing shows on either face
+        }
+        const y0 = lap, y1 = T;
+        const lb = outerL ? l : l - taper, rb = outerR ? r : r + taper;
+        if (liner) {
+            s += poly([[outerL ? l : l - liner, y0], [outerR ? r : r + liner, y0], [outerR ? rb : rb + liner, y1], [outerL ? lb : lb - liner, y1]], WOOD_C);
+        }
+        const short = (kind === 'hound') && !outerL && !outerR && (i % 2 === 1);
+        if (short) {
+            // Houndstooth: a short pin (dovetail head) with a narrow neck to the baseline
+            const h = T * 0.55, k = 0.7, mid = (l + r) / 2;
+            s += poly([[l, 0], [r, 0], [r + (taper * 0.5), h], [mid + k, h], [mid + k, y1], [mid - k, y1], [mid - k, h], [l - (taper * 0.5), h]], WOOD_P_END);
+        }
+        else {
+            s += poly([[l, y0], [r, y0], [rb, y1], [lb, y1]], WOOD_P_END);
+        }
+    }
+    if (kind === 'lid') {
+        const cut = (tails[1][1] + tails[2][0]) / 2;
+        s += `<line x1="${X(cut)}" y1="${Y(-L) - 2}" x2="${X(cut)}" y2="${Y(L) + 2}" stroke="#c0392b" stroke-width="1" stroke-dasharray="3 2"/>`;
+    }
+    // Fold line
+    s += `<line x1="${X(-2)}" y1="${Y(0)}" x2="${X(pinW + 2)}" y2="${Y(0)}" stroke="#2f6fbf" stroke-dasharray="3 2" stroke-width="0.6"/>`;
+    // Top edge of the corner
+    s += edgeInset(108, 36, 8, 12, kind);
     return s + '</svg>';
 }
 
@@ -323,7 +401,7 @@ function variantB(phone) {
       </div>
       <div class="tabs"><span>Boards</span><span>Joint</span><span class="on">Layout</span><span>Edges</span><span>Decoration</span>${phone ? '' : '<span>Export</span>'}</div>
       ${controlsPanel()}
-      ${phone ? '' : `<div class="presets">${[['through', 'Through'], ['drawer', 'Drawer front'], ['fine', 'Fine (5 tails)'], ['mitre', 'Mitred edges'], ['hound', 'Houndstooth'], ['double', 'Double'], ['through', 'Saved: tea caddy']].map(([k, t], i) => `<div class="preset ${i === 0 ? 'on' : ''}">${presetSvg(k)}${t}</div>`).join('')}</div>`}
+      ${phone ? '' : `<div class="presets">${[['through', 'Through'], ['lapped', 'Lapped (half-blind)'], ['mitre', 'Mitred edges'], ['hound', 'Houndstooth'], ['double', 'Double (inlay)'], ['offset', 'Offset edges'], ['lid', 'Lid saw gap']].map(([k, t], i) => `<div class="preset ${i === 0 ? 'on' : ''}">${presetSvg(k)}${t}</div>`).join('')}</div>`}
     </div>`;
 }
 
