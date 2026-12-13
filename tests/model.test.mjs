@@ -81,3 +81,19 @@ test('files that are not designs are refused', () => {
     refuse(JSON.stringify({ format: FORMAT }), 'file.error.notDesign');
     refuse(JSON.stringify({ format: FORMAT, version: VERSION + 1 }), 'file.error.newer');
 });
+
+test('double dovetails: off unless asked for, the inlay kept within limits', () => {
+    // Older files have no double settings: no inlay
+    const plain = normaliseDesign({ boards: { width: 100 } });
+    assert.equal(plain.double.enabled, false);
+    assert.equal(plain.double.inlay, 1.5);
+    const d = normaliseDesign({ double: { enabled: true, inlay: 2 } });
+    assert.equal(d.double.enabled, true);
+    assert.equal(d.double.inlay, 2);
+    // Only true turns it on
+    assert.equal(normaliseDesign({ double: { enabled: 'yes' } }).double.enabled, false);
+    // At most a quarter of the tail board's thickness (and the limit)
+    assert.equal(normaliseDesign({ boards: { tailThickness: 6, sameThickness: false }, double: { inlay: 4 } }).double.inlay, 1.5);
+    assert.equal(normaliseDesign({ boards: { tailThickness: 40, pinThickness: 40 }, double: { inlay: 9 } }).double.inlay, 5);
+    assert.equal(normaliseDesign({ double: { inlay: 0 } }).double.inlay, 0.2);
+});

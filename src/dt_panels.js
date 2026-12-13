@@ -176,6 +176,19 @@ export class Panels {
             get: (d) => d.joint.lap,
             set: (d, v) => { d.joint.lap = v; },
         }));
+        // Double (inlay) dovetails: a contrasting inlay lining the sockets
+        this.add(checkboxField(s, ctx, {
+            labelKey: 'joint.double', hintKey: 'joint.doubleHint',
+            get: (d) => d.double.enabled,
+            set: (d, v) => { d.double.enabled = v; },
+        }));
+        this.add(numberField(s, ctx, {
+            labelKey: 'joint.inlay', hintKey: 'joint.inlayHint', min: LIMITS.inlay[0], max: LIMITS.inlay[1],
+            slider: { min: LIMITS.inlay[0], max: (d) => Math.max(0.5, Math.min(LIMITS.inlay[1], d.boards.tailThickness / 4)), step: 0.1 },
+            visible: (d) => d.double.enabled,
+            get: (d) => d.double.inlay,
+            set: (d, v) => { d.double.inlay = v; },
+        }));
         const a = element('div', 'dt-column', panel);
         // The standard ratios (STANDARD_RATIOS in dt_angles.js), another
         // ratio, or an angle in degrees

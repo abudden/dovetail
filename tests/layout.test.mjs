@@ -258,3 +258,21 @@ test('pin outlines: depth and square sides', () => {
     const read = normaliseDesign(JSON.parse(JSON.stringify({ ...d, layout: { ...d.layout, elements: e } })));
     assert.equal(read.layout.elements[6].square, 'bottom');
 });
+
+test('double dovetails: a warning if the inlay leaves nothing of a tail', () => {
+    // Narrow tails at their narrowest (at the bottom of the joint), but
+    // not so narrow that they come to nothing without the inlay
+    const base = { boards: { width: 60 }, layout: { tails: 6, pinWidth: 2 } };
+    const without = layoutFor(design(base));
+    assert.ok(!without.warnings.some((w) => (w.key === 'layout.warning.noRoom')));
+    const narrowest = Math.min(...without.elements.filter((e) => (e.kind === 'tail')).map((e) => e.width)) - (2 * without.taper);
+    assert.ok(narrowest > 0);
+    // An inlay thicker than half of that is a problem...
+    const inlay = Math.min(3, (narrowest / 2) + 0.1);
+    const lined = layoutFor(design({ ...base, double: { enabled: true, inlay } }));
+    assert.ok((2 * inlay) >= narrowest);
+    assert.ok(lined.warnings.some((w) => (w.key === 'layout.warning.inlay')));
+    // ... and a thin one isn't
+    const thin = layoutFor(design({ ...base, double: { enabled: true, inlay: 0.2 } }));
+    assert.ok(!thin.warnings.some((w) => (w.key === 'layout.warning.inlay')));
+});

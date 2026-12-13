@@ -23,7 +23,20 @@ import { t, formatNumber } from './dt_i18n.js';
 export const WOOD_COLOURS = {
     tail: { face: '#e6c99a', end: '#d2ae74' },
     pin: { face: '#8b5a3c', end: '#6f4329' },
+    // A double dovetail's inlay: a very dark wood (ebony, say), so that it
+    // stands out against both boards
+    inlay: { face: '#2a1d33', end: '#3a2a46' },
 };
+// Double dovetails are usually made with the two boards in similar woods,
+// so that the inlay is what shows: the pin board is then a paler wood,
+// close to the tail board's
+const DOUBLE_PIN = { face: '#c79a62', end: '#b3854f' };
+
+// The colours for a design: double (true for double dovetails) changes the
+// pin board's
+export function woodColours(double) {
+    return double ? { ...WOOD_COLOURS, pin: DOUBLE_PIN } : WOOD_COLOURS;
+}
 const OUTLINE = '#3b2a1e';
 const FOLD = '#2f6fbf';
 const DIMENSION = '#4a5260';
@@ -165,7 +178,7 @@ export class View2D {
             + '<path d="M0 7 Q3.5 0 7 7" fill="none" stroke="rgba(0,0,0,0.2)" stroke-width="0.8"/></pattern></defs>');
         for (const s of this.drawing.shapes) {
             const points = s.points.map(([x, y]) => this.toScreen(x, y).map((v) => v.toFixed(2)).join(',')).join(' ');
-            const fill = WOOD_COLOURS[s.board][s.surface];
+            const fill = woodColours(this.drawing.double)[s.board][s.surface];
             const attributes = `data-board="${s.board}" data-surface="${s.surface}" data-view="${s.view}"`
                 + ((s.element !== null) ? ` data-element="${s.element}"` : '');
             parts.push(`<polygon points="${points}" fill="${fill}" stroke="${OUTLINE}" stroke-width="1" stroke-linejoin="round" ${attributes}/>`);

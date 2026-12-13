@@ -41,6 +41,7 @@ export const LIMITS = {
     mitre: [0.5, 500],          // width of a mitred edge
     offset: [0.5, 1000],        // how much wider one board is at an offset edge
     kerf: [0, 20],              // the saw cut for a lid (with any allowance)
+    inlay: [0.2, 5],            // the inlay lining the sockets of a double dovetail
 };
 
 // Choices
@@ -131,6 +132,16 @@ export function defaultDesign() {
             // and how many of the tails are in the lid
             height: 30,
             tails: 1,
+        },
+        // Double (inlay) dovetails: a thin layer of a contrasting wood lines
+        // each socket in the pin board (both sloping sides and the
+        // shoulder), so each tail is outlined in it.  The tails are slimmer
+        // by the inlay; the pins and the layout are unchanged.
+        double: {
+            enabled: false,
+            // The inlay's thickness, measured along the end line (on the
+            // sides) and along the tail board (at the shoulder)
+            inlay: 1.5,
         },
     };
 }
@@ -288,6 +299,13 @@ export function normaliseDesign(input) {
     d.lid.pin = Math.round(number(lid.pin, d.lid.pin, 1, LIMITS.tails[1]));
     d.lid.height = number(lid.height, Math.min(d.lid.height, width / 2), 1, width);
     d.lid.tails = Math.round(number(lid.tails, d.lid.tails, 1, LIMITS.tails[1]));
+    const dbl = object(src.double);
+    d.double.enabled = (dbl.enabled === true);
+    d.double.inlay = number(dbl.inlay, d.double.inlay, LIMITS.inlay[0], LIMITS.inlay[1]);
+    // The inlay at the shoulder must leave most of the tails: at most a
+    // quarter of the tail board's thickness
+    d.double.inlay = Math.max(LIMITS.inlay[0], Math.min(d.double.inlay, d.boards.tailThickness / 4));
+
     // A lid laid out on its own has half pins at its edges (and so does the body)
     if (d.lid.enabled && (d.lid.balance === 'parts')) {
         d.layout.edges = 'pins';
