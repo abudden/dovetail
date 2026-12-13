@@ -14,6 +14,9 @@ import { cornerAngle } from './dt_corner.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
 import { dxf } from './dt_export_dxf.js';
+import { designStep } from './dt_export_step.js';
+import { loadManifold } from './dt_manifold.js';
+import { wholeBox } from './dt_corner.js';
 
 // The numbers of sides offered in the corner select (any other can be typed)
 const COMMON_SIDES = [3, 4, 5, 6, 8];
@@ -588,6 +591,33 @@ export class Panels {
             }
         });
         copy.classList.add('dt-export-copy');
+
+        // The 3D model (STEP): the corner, or the whole box.  manifold-3d
+        // is loaded first if the 3D view hasn't been shown yet.
+        element('div', 'dt-column-title', files).textContent = t('export.step');
+        const step = async (whole) => {
+            const design = ctx.design();
+            try {
+                const wasm = await loadManifold();
+                const fileName = ctx.fileName('.step');
+                ctx.download(designStep(wasm, design, whole, fileName), '.step', 'application/step');
+            }
+            catch (e) {
+                ctx.toast(t('export.stepFailed'));
+            }
+        };
+        download('export.stepCorner', 'export.stepCornerHint', () => step(false));
+        const wholeButton = download('export.stepWhole', 'export.stepWholeHint', () => step(true));
+        // A whole box can't be made for every shape of box (dt_corner.js)
+        this.add({
+            row: wholeButton.parentElement,
+            input: wholeButton,
+            sync(design) {
+                const shape = wholeBox(design);
+                wholeButton.disabled = !shape.available;
+                wholeButton.title = t(shape.available ? 'export.stepWholeHint' : shape.reason);
+            },
+        });
 
         // The marking-out list as it stands, across the rest of the panel
         const preview = element('div', 'dt-column dt-export-preview', panel);

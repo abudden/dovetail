@@ -413,7 +413,49 @@ ezdxf (not part of the tests, which check the structure).
 drawn by the writer, and programs differ in how they redraw them); a newer
 DXF version (more to write, and nothing needed from it).
 
-**What follows:** the STEP export (m9) adds a button to this tab.
+**What follows:** the STEP export (m9) adds buttons to this tab.
+
+## STEP export
+
+The Export tab's STEP buttons write the corner, or the whole box (when the
+box's shape allows one, as for the 3D view), as an AP214 STEP file
+(`dt_export_step.js`).  manifold-3d is loaded for it if the 3D view hasn't
+been shown.
+
+**The file** is an assembly named after the design, with one part per
+board ("Tail board", "Pin board 2", "Inlay 3"…), each placed where it is
+(no moves).  Each part is one `MANIFOLD_SOLID_BREP` per piece (a board
+with a lid sawn off it is two pieces; the inlay of a corner is one per
+socket), made of flat faces (`ADVANCED_FACE` on a `PLANE`, bounded by
+`EDGE_LOOP`s of `LINE` edges, each edge shared by its two faces).  Each
+part is coloured as in the 3D view, with its end-grain faces in the
+darker shade (a `STYLED_ITEM` for the solid, and one for each end-grain
+face).  Millimetres, with an accuracy of 1e-6 mm.
+
+**The faces** (`dt_brep.js`) come from the solids' triangles: triangles
+joined edge to edge in one plane (within 1e-3 mm, their normals agreeing)
+become a face, grown from the largest triangle left.  Its boundary edges
+(those not shared with another of its triangles) are joined into loops,
+turning as far left as possible where two parts of the face touch at a
+point; anticlockwise loops (seen from outside) are outer loops and
+clockwise ones holes, each hole going with the smallest outer loop that
+contains it.  Vertices that only two faces share are part-way along a
+straight edge, and are dropped.  manifold-3d's vertices are 32-bit floats,
+so each face's plane is fitted to all its triangles, and each corner is
+moved to where its faces' planes meet (by least squares): the faces are
+then flat, and meet, to about 1e-13 mm.
+
+*Alternatives:* writing the triangles as faces (a valid file, but every
+face is split into triangles in the CAD program, and its edges can't be
+picked as one); building the faces from the design directly (the
+geometry of every joint style, edge and box shape again, where the solids
+already have it); an OpenCASCADE module (as in the STEP Viewer: 15 MB,
+for writing a few hundred lines of text).
+
+**What follows:** the tests read the files back with the STEP Viewer's
+OpenCASCADE module when that repository is checked out beside this one
+(checking the parts, names, colours and volumes); otherwise those tests
+are skipped.
 
 ## Internationalisation
 
@@ -451,3 +493,9 @@ and browser tests in headless Chromium through `playwright-core`, run on
 both the bundle and the unbundled modules.  `tools/run_tests.sh` runs them
 all.  There is no continuous integration (GitHub Actions is deliberately not
 used): the tests are run by hand before each pull request.
+
+The STEP tests (`tests/step.test.mjs`) also read the exported files with
+the STEP Viewer's OpenCASCADE module if the STEP Viewer is checked out
+beside this repository (`../stepviewer`, or the directory named by the
+`STEPVIEWER` environment variable); without it those tests are skipped.
+The module isn't copied here: it is large, and it is the STEP Viewer's.
