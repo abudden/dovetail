@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dovetail Designer – UI mock-up</title>
+<!--
+    Static mock-up of proposed user-interface layouts, used only to produce the
+    screenshots in docs/mockups/ for review (see docs/plan.md).  It is not part
+    of the application.  Choose the layout with the URL hash:
+        #A  sidebar of settings beside the view
+        #B  view above, layout strip and tabs below (recommended)
+        #M  option B on a phone
+-->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; color: #2b3440; background: #fff; }
+.page { padding: 12px; }
+.page h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+.page p.intro { margin: 0 0 10px; color: #4a5562; }
+.app { border: 1px solid #c5ccd6; background: #fff; }
+.toolbar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid #dde2e8; background: #fafbfc; }
+.tb { min-width: 30px; height: 30px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; color: #3d4a5a; padding: 0 7px; font-size: 13px; }
+.tb.on { background: #dde8f6; color: #1d4f91; }
+.tb svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.sep { width: 1px; height: 20px; background: #d5dbe2; margin: 0 5px; }
+.grow { flex: 1; }
+.seg { display: inline-flex; border: 1px solid #c8d0da; border-radius: 6px; overflow: hidden; }
+.seg span { padding: 4px 10px; font-size: 12.5px; }
+.seg span.on { background: #2f6fbf; color: #fff; }
+.view { position: relative; background: linear-gradient(#f6f8fb, #e9edf2); }
+.view svg.draw { display: block; width: 100%; height: 100%; }
+.legend { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; color: #4a5562; background: rgba(255,255,255,0.85); border-radius: 4px; padding: 3px 7px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px -1px 8px; }
+.warn { position: absolute; right: 8px; top: 8px; background: #fff7e0; border: 1px solid #e8c766; border-radius: 5px; padding: 4px 8px; font-size: 12px; }
+label.f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; }
+label.f span.l { color: #4a5562; }
+input.n { width: 70px; padding: 3px 5px; border: 1px solid #c8d0da; border-radius: 4px; font: inherit; text-align: right; }
+select.s { padding: 3px 4px; border: 1px solid #c8d0da; border-radius: 4px; font: inherit; background: #fff; }
+.unit { color: #7a8594; font-size: 11.5px; margin-left: 3px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid #c8d0da; border-radius: 5px; }
+.stepper b { width: 24px; text-align: center; color: #2f6fbf; font-size: 15px; }
+.stepper span { min-width: 26px; text-align: center; font-weight: 600; }
+input[type=range] { width: 100%; accent-color: #2f6fbf; }
+.chip { display: inline-block; padding: 3px 9px; border: 1px solid #c8d0da; border-radius: 12px; margin: 2px 3px 2px 0; font-size: 12px; background: #fff; }
+.chip.on { background: #2f6fbf; border-color: #2f6fbf; color: #fff; }
+.chip.lock::before { content: "🔒 "; font-size: 10px; }
+.btn { display: inline-block; padding: 5px 11px; border: 1px solid #2f6fbf; border-radius: 5px; color: #2f6fbf; background: #fff; font-size: 12.5px; }
+.btn.p { background: #2f6fbf; color: #fff; }
+h4 { margin: 10px 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7684; }
+
+/* ---- Option A: sidebar ---- */
+.a-body { display: flex; height: 560px; }
+.a-side { width: 285px; border-right: 1px solid #dde2e8; overflow: hidden; background: #fff; }
+.acc { border-bottom: 1px solid #e4e8ee; }
+.acc .h { display: flex; justify-content: space-between; padding: 8px 12px; font-weight: 600; background: #fafbfc; }
+.acc .h small { font-weight: 400; color: #6b7684; }
+.acc .b { padding: 4px 12px 10px; }
+.a-view { flex: 1; }
+
+/* ---- Option B: view on top, strip + tabs below ---- */
+.b-view { height: 330px; }
+.strip { padding: 8px 12px 4px; border-top: 1px solid #dde2e8; background: #fff; }
+.strip-row { display: flex; align-items: center; gap: 10px; }
+.strip-row .t { font-weight: 600; white-space: nowrap; }
+.strip svg { display: block; width: 100%; height: 58px; }
+.tabs { display: flex; gap: 0; border-top: 1px solid #dde2e8; border-bottom: 1px solid #dde2e8; background: #fafbfc; padding: 0 6px; }
+.tabs span { padding: 7px 12px; color: #4a5562; border-bottom: 2px solid transparent; }
+.tabs span.on { color: #1d4f91; border-bottom-color: #2f6fbf; font-weight: 600; }
+.panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 22px; padding: 6px 14px 12px; }
+.presets { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid #dde2e8; overflow: hidden; }
+.preset { border: 1px solid #d5dbe2; border-radius: 6px; padding: 4px; text-align: center; font-size: 11px; color: #4a5562; width: 92px; flex: none; }
+.preset.on { border-color: #2f6fbf; box-shadow: 0 0 0 1px #2f6fbf; }
+.preset svg { width: 82px; height: 40px; display: block; margin: 0 auto 2px; }
+.callout { position: absolute; background: #1d4f91; color: #fff; font-size: 11.5px; border-radius: 5px; padding: 4px 8px; max-width: 220px; }
+
+/* ---- Phone ---- */
+body.phone .page { padding: 8px; }
+body.phone .panel { grid-template-columns: 1fr; }
+body.phone .b-view { height: 250px; }
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+// ---------------------------------------------------------------------------
+// A tiny layout generator, good enough to draw believable through dovetails
+// for the mock-up.  All dimensions in millimetres.
+// ---------------------------------------------------------------------------
+const P = {
+    width: 120,          // board width across the joint
+    tailThick: 12,       // tail board thickness
+    pinThick: 12,        // pin board thickness (= tail length for through dovetails)
+    ratio: 7,            // 1:7
+    tails: 4,
+    pinNarrow: 4,        // narrowest part of the central pins (chisel size)
+    edgeNarrow: 6,       // narrowest part of the edge half-pins
+};
+
+// Returns the tails as [left, right] at the wide end (tail board end).
+function layout(p) {
+    const taper = p.pinThick / p.ratio;            // per side, across the tail length
+    // Tail widths at their wide end, all equal
+    const tail = (p.width - (2 * p.edgeNarrow) - ((p.tails - 1) * p.pinNarrow)) / p.tails;
+    const tails = [];
+    let x = p.edgeNarrow;
+    for (let i = 0; i < p.tails; i++) {
+        tails.push([x, x + tail]);
+        x += tail + p.pinNarrow;
+    }
+    return { tails, taper };
+}
+
+const WOOD_T = '#e6c99a', WOOD_T_END = '#d2ae74', WOOD_P = '#8b5a3c', WOOD_P_END = '#6f4329', LINE = '#3b2a1e';
+
+// The unfolded corner: pin board face above the fold line, tail board face
+// below it, both sharing the width axis horizontally.
+function cornerSvg(p, w, h, opts = {}) {
+    const { tails, taper } = layout(p);
+    const boardLen = opts.boardLen || 42;
+    const margin = 14;
+    const totalH = (2 * boardLen);
+    const scale = Math.min((w - (2 * margin) - (opts.noLabels ? 0 : 190)) / p.width, (h - (2 * margin) - (opts.dims ? 50 : 10)) / totalH);
+    const ox = opts.noLabels ? ((w - (p.width * scale)) / 2) : ((w - (p.width * scale)) / 2) - 50, oy = (h / 2) - (opts.dims ? 22 : 6);
+    const X = (v) => ox + (v * scale), Y = (v) => oy + (v * scale);
+    let s = `<svg class="draw" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+    s += `<defs><pattern id="eg" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 Q3 0 6 6" stroke="rgba(0,0,0,0.18)" fill="none"/></pattern></defs>`;
+    // Pin board face (above the fold)
+    s += `<rect x="${X(0)}" y="${Y(-boardLen)}" width="${p.width * scale}" height="${boardLen * scale}" fill="${WOOD_P}" stroke="${LINE}"/>`;
+    // Tail end grain showing on the pin board face (through dovetails)
+    for (const [a, b] of tails) {
+        s += `<rect x="${X(a)}" y="${Y(-p.tailThick)}" width="${(b - a) * scale}" height="${p.tailThick * scale}" fill="${WOOD_T_END}" stroke="${LINE}"/>`;
+        s += `<rect x="${X(a)}" y="${Y(-p.tailThick)}" width="${(b - a) * scale}" height="${p.tailThick * scale}" fill="url(#eg)"/>`;
+    }
+    // Tail board face (below the fold), with the pins' end grain between the tails
+    s += `<rect x="${X(0)}" y="${Y(0)}" width="${p.width * scale}" height="${boardLen * scale}" fill="${WOOD_T}" stroke="${LINE}"/>`;
+    // Pins = the gaps between the tails over the joint depth
+    let prev = [0, 0];
+    const pts = [];
+    const edges = [[null, 0]].concat(tails).concat([[p.width, null]]);
+    for (let i = 0; i < edges.length - 1; i++) {
+        const left = edges[i][1], right = edges[i + 1][0];
+        // Left side of the pin follows the previous tail's right edge (narrows going down)
+        const lTop = left, lBot = (left === 0) ? 0 : (left - taper);
+        const rTop = right, rBot = (right === p.width) ? p.width : (right + taper);
+        s += `<polygon points="${X(lTop)},${Y(0)} ${X(rTop)},${Y(0)} ${X(rBot)},${Y(p.pinThick)} ${X(lBot)},${Y(p.pinThick)}" fill="${WOOD_P_END}" stroke="${LINE}"/>`;
+        s += `<polygon points="${X(lTop)},${Y(0)} ${X(rTop)},${Y(0)} ${X(rBot)},${Y(p.pinThick)} ${X(lBot)},${Y(p.pinThick)}" fill="url(#eg)"/>`;
+    }
+    // Fold line
+    s += `<line x1="${X(-4)}" y1="${Y(0)}" x2="${X(p.width + 4)}" y2="${Y(0)}" stroke="#2f6fbf" stroke-dasharray="5 4" stroke-width="1"/>`;
+    // Labels
+    const lab = (txt, x, y, anchor = 'start') => `<text x="${x}" y="${y}" font-size="11.5" fill="#4a5562" text-anchor="${anchor}" font-family="Segoe UI, sans-serif">${txt}</text>`;
+    if (!opts.noLabels) {
+        s += lab('Pin board (outside face)', X(p.width) + 8, Y(-boardLen / 2));
+        s += lab('Tail board (outside face)', X(p.width) + 8, Y(boardLen / 2));
+    }
+    if (opts.selected !== undefined) {
+        const [a, b] = tails[opts.selected];
+        s += `<polygon points="${X(a)},${Y(0)} ${X(b)},${Y(0)} ${X(b - taper)},${Y(p.pinThick)} ${X(a + taper)},${Y(p.pinThick)}" fill="rgba(47,111,191,0.12)" stroke="#2f6fbf" stroke-width="2.5"/>`;
+    }
+    // Dimensions from the left edge along the tail baseline
+    if (opts.dims) {
+        const dy = Y(boardLen) + 14;
+        s += `<line x1="${X(0)}" y1="${dy}" x2="${X(p.width)}" y2="${dy}" stroke="#666"/>`;
+        const marks = [0];
+        for (const [a, b] of tails) { marks.push(a + taper, b - taper); }
+        marks.push(p.width);
+        marks.forEach((m, i) => {
+            s += `<line x1="${X(m)}" y1="${dy - 4}" x2="${X(m)}" y2="${dy + 4}" stroke="#666"/>`;
+            if (i > 0 && i < marks.length - 1) {
+                s += `<text x="${X(m)}" y="${dy + 14}" font-size="9.5" fill="#555" text-anchor="middle" font-family="Segoe UI, sans-serif">${m.toFixed(1)}</text>`;
+            }
+        });
+        s += lab('mm from left edge, on the tail baseline', X(0), dy + 28);
+    }
+    return s + '</svg>';
+}
+
+// The one-dimensional "layout strip": the width of the joint as a bar of
+// pins and tails (at the face where the pins are narrowest) with drag handles.
+function stripSvg(p, w, selected) {
+    const { tails } = layout(p);
+    const m = 10, sc = (w - (2 * m)) / p.width, y = 14, hgt = 22;
+    let s = `<svg viewBox="0 0 ${w} 58" xmlns="http://www.w3.org/2000/svg">`;
+    let x = 0;
+    const segs = [];
+    for (const [a, b] of tails) { segs.push(['pin', x, a]); segs.push(['tail', a, b]); x = b; }
+    segs.push(['pin', x, p.width]);
+    segs.forEach(([kind, a, b], i) => {
+        const sel = (kind === 'tail') && (selected === ((i - 1) / 2));
+        s += `<rect x="${m + (a * sc)}" y="${y}" width="${(b - a) * sc}" height="${hgt}" fill="${kind === 'tail' ? WOOD_T : WOOD_P}" stroke="${sel ? '#2f6fbf' : LINE}" stroke-width="${sel ? 2.5 : 1}"/>`;
+        if (((b - a) * sc) > 30) s += `<text x="${m + (((a + b) / 2) * sc)}" y="${y + 15}" font-size="11" text-anchor="middle" fill="${kind === 'tail' ? '#3b2a1e' : '#fff'}" font-family="Segoe UI, sans-serif">${(b - a).toFixed(1)}</text>`;
+    });
+    // Handles on every boundary
+    for (const [a, b] of tails) {
+        for (const v of [a, b]) {
+            s += `<rect x="${m + (v * sc) - 4}" y="${y - 7}" width="8" height="7" rx="2" fill="#2f6fbf"/>`;
+            s += `<line x1="${m + (v * sc)}" y1="${y}" x2="${m + (v * sc)}" y2="${y + hgt}" stroke="#2f6fbf" stroke-width="1"/>`;
+        }
+    }
+    s += `<text x="${m}" y="${y + hgt + 15}" font-size="10.5" fill="#6b7684" font-family="Segoe UI, sans-serif">0</text>`;
+    s += `<text x="${w - m}" y="${y + hgt + 15}" font-size="10.5" fill="#6b7684" text-anchor="end" font-family="Segoe UI, sans-serif">${p.width} mm</text>`;
+    if (w > 500) s += `<text x="${w / 2}" y="${y + hgt + 15}" font-size="10.5" fill="#6b7684" text-anchor="middle" font-family="Segoe UI, sans-serif">widths at the narrow face of the pins · drag a handle, tap a tail or pin to set it</text>`;
+    return s + '</svg>';
+}
+
+// Small thumbnails for the preset gallery
+function presetSvg(kind) {
+    const w = 82, h = 40;
+    let s = `<svg viewBox="0 0 ${w} ${h}">`;
+    s += `<rect x="4" y="20" width="74" height="18" fill="${WOOD_T}" stroke="${LINE}"/>`;
+    s += `<rect x="4" y="2" width="74" height="18" fill="${WOOD_P}" stroke="${LINE}"/>`;
+    const n = { through: 3, drawer: 3, fine: 5, mitre: 3, hound: 2, double: 3 }[kind];
+    const tw = (kind === 'fine') ? 11 : 16;
+    const gap = (74 - (n * tw)) / (n + 1);
+    for (let i = 0; i < n; i++) {
+        const x = 4 + gap + (i * (tw + gap));
+        s += `<polygon points="${x},20 ${x + tw},20 ${x + tw - 2.5},30 ${x + 2.5},30" fill="${WOOD_T}" stroke="${LINE}"/>`;
+        if (kind !== 'drawer') { s += `<rect x="${x}" y="14" width="${tw}" height="6" fill="${WOOD_T_END}" stroke="${LINE}"/>`; }
+        if (kind === 'hound') { s += `<polygon points="${x + 4},20 ${x + tw - 4},20 ${x + tw - 5.5},26 ${x + 5.5},26" fill="${WOOD_P_END}" stroke="${LINE}"/>`; }
+        if (kind === 'double') { s += `<polygon points="${x + 5},20 ${x + tw - 5},20 ${x + tw - 6.5},27 ${x + 6.5},27" fill="#2d2420" stroke="${LINE}"/>`; }
+    }
+    if (kind === 'mitre') {
+        s += `<polygon points="4,20 10,20 4,26" fill="#fff" stroke="${LINE}"/><polygon points="78,20 72,20 78,26" fill="#fff" stroke="${LINE}"/>`;
+    }
+    return s + '</svg>';
+}
+
+const ICON = {
+    fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8" y="8" width="8" height="8"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>',
+    redo: '<svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h3"/></svg>',
+    dims: '<svg viewBox="0 0 24 24"><path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/></svg>',
+    export: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/></svg>',
+    win: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 9h10v6H7z"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17v.5"/></svg>',
+};
+
+function toolbar(phone) {
+    return `<div class="toolbar">
+        <span class="seg"><span class="on">2D</span><span>3D</span></span>
+        <span class="sep"></span>
+        <span class="tb" title="Zoom to fit">${ICON.fit}</span>
+        ${phone ? '' : `<span class="tb on" title="Dimensions">${ICON.dims}</span>`}
+        <span class="tb" title="Undo">${ICON.undo}</span>
+        ${phone ? '' : `<span class="tb" title="Redo">${ICON.redo}</span>`}
+        <span class="grow"></span>
+        <span class="tb" title="Copy a link to this design">${ICON.link}</span>
+        <span class="tb" title="Export">${ICON.export}${phone ? '' : '&nbsp;Export'}</span>
+        <span class="sep"></span>
+        ${phone ? '' : `<span class="tb" title="Fill the window">${ICON.win}</span>`}
+        <span class="tb" title="Fill the screen">${ICON.full}</span>
+        <span class="tb" title="Help">${ICON.help}</span>
+    </div>`;
+}
+
+const intro = `<h1>Dovetail Designer</h1><p class="intro">Lay out dovetails for boxes, drawers and carcasses and see the result in 2D and 3D before you pick up the saw. Export marking-out dimensions, SVG, DXF or a STEP model.</p>`;
+
+function legend() {
+    return `<div class="legend"><i style="background:${WOOD_T}"></i>Tail board<i style="background:${WOOD_P}"></i>Pin board</div>`;
+}
+
+function variantA() {
+    return intro + `<div class="app">${toolbar(false)}
+    <div class="a-body">
+      <div class="a-side">
+        <div class="acc"><div class="h">Boards <small>120 × 12 / 12 mm</small></div></div>
+        <div class="acc"><div class="h">Joint <small>Through, 1:7</small></div>
+          <div class="b">
+            <label class="f"><span class="l">Style</span><select class="s"><option>Through</option></select></label>
+            <label class="f"><span class="l">Angle</span><span><select class="s"><option>1:7</option></select></span></label>
+            <label class="f"><span class="l">At the edges</span><select class="s"><option>Half pins</option></select></label>
+            <label class="f"><span class="l">Box corner</span><select class="s"><option>Square (90°)</option></select></label>
+          </div></div>
+        <div class="acc"><div class="h">Layout <small>4 tails, equal</small></div>
+          <div class="b">
+            <label class="f"><span class="l">Number of tails</span><span class="stepper"><b>−</b><span>4</span><b>+</b></span></label>
+            <input type="range" min="1" max="10" value="4">
+            <label class="f"><span class="l">Spacing</span><select class="s"><option>Equal</option></select></label>
+            <label class="f"><span class="l">Narrowest pin</span><span><input class="n" value="4.0"><span class="unit">mm</span></span></label>
+            <label class="f"><span class="l">Edge half-pins</span><span><input class="n" value="6.0"><span class="unit">mm</span></span></label>
+            <label class="f"><span class="l">Chisel</span><span><input class="n" value="2.0"><span class="unit">mm</span></span></label>
+            <div style="margin-top:6px"><span class="btn">Fit to chisel</span></div>
+          </div></div>
+        <div class="acc"><div class="h">Edges <small>Plain</small></div></div>
+        <div class="acc"><div class="h">Decoration <small>None</small></div></div>
+        <div class="acc"><div class="h">Export</div></div>
+      </div>
+      <div class="view a-view">${cornerSvg(P, 600, 560, { dims: true })}${legend()}</div>
+    </div></div>`;
+}
+
+function controlsPanel() {
+    return `<div class="panel">
+        <div>
+          <label class="f"><span class="l">Number of tails</span><span class="stepper"><b>−</b><span>4</span><b>+</b></span></label>
+          <input type="range" min="1" max="10" value="4">
+          <label class="f"><span class="l">At the edges</span><span class="seg"><span class="on">Half pins</span><span>Half tails</span></span></label>
+        </div>
+        <div>
+          <label class="f"><span class="l">Narrowest pin</span><span><input class="n" value="4.0"><span class="unit">mm</span></span></label>
+          <label class="f"><span class="l">Edge half-pins</span><span><input class="n" value="6.0"><span class="unit">mm</span></span></label>
+          <label class="f"><span class="l">Progression</span><span><input class="n" value="0" disabled><span class="unit">%</span></span></label>
+        </div>
+        <div>
+          <label class="f"><span class="l">Smallest chisel</span><span><input class="n" value="2.0"><span class="unit">mm</span></span></label>
+          <div style="margin:6px 0"><span class="btn">Fit pins to chisel</span></div>
+        </div>
+    </div>`;
+}
+
+function variantB(phone) {
+    const w = phone ? 372 : 870;
+    return intro + `<div class="app">${toolbar(phone)}
+      <div class="view b-view">${cornerSvg(P, w, phone ? 250 : 330, { dims: !phone, selected: 1, boardLen: phone ? 30 : 42, noLabels: phone })}${legend()}
+        ${phone ? '' : '<div class="warn" style="background:#eaf6ec;border-color:#8cc79a">✓ Narrowest gap 4.6 mm: fits a 2 mm chisel</div>'}
+      </div>
+      <div class="strip">
+        <div class="strip-row"><span class="t">Layout</span><span style="color:#6b7684">4 tails · equal · 1:7</span><span class="grow"></span>${phone ? '<select class="s"><option>Equal</option></select>' : '<span class="chip on">Equal</span><span class="chip">Different ends</span><span class="chip">Progression</span><span class="chip">Custom</span>'}</div>
+        ${stripSvg(P, phone ? 352 : 846, 1)}
+      </div>
+      <div class="tabs"><span>Boards</span><span>Joint</span><span class="on">Layout</span><span>Edges</span><span>Decoration</span>${phone ? '' : '<span>Export</span>'}</div>
+      ${controlsPanel()}
+      ${phone ? '' : `<div class="presets">${[['through', 'Through'], ['drawer', 'Drawer front'], ['fine', 'Fine (5 tails)'], ['mitre', 'Mitred edges'], ['hound', 'Houndstooth'], ['double', 'Double'], ['through', 'Saved: tea caddy']].map(([k, t], i) => `<div class="preset ${i === 0 ? 'on' : ''}">${presetSvg(k)}${t}</div>`).join('')}</div>`}
+    </div>`;
+}
+
+const v = (location.hash || '#B').slice(1);
+if (v === 'M') { document.body.classList.add('phone'); }
+document.getElementById('page').innerHTML = (v === 'A') ? variantA() : variantB(v === 'M');
+</script>
+</body>
+</html>
