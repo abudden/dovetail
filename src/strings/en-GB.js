@@ -17,6 +17,14 @@ export default {
     'app.unsupported': 'Sorry, Dovetail Designer needs a more recent web browser ({missing}).  Please try a recent version of Firefox, Chrome, Edge or Safari.',
     'app.failed': 'Sorry, Dovetail Designer couldn\'t be started: {message}',
 
+    // Problems with a layout
+    'layout.warning.chisel': 'The narrowest pin is {width} mm at its widest: narrower than your {chisel} mm chisel',
+    'layout.warning.noRoom': 'There isn\'t room for these pins: some tails come to nothing',
+
+    // Reading design files
+    'file.error.notDesign': 'This isn\'t a Dovetail Designer design file',
+    'file.error.newer': 'This design was saved by a newer version of Dovetail Designer: please reload the page',
+
     // Toolbar buttons (used as their tooltips and accessible names)
     'toolbar.label': 'Dovetail Designer tools',
     'toolbar.fullWindow': 'Fill the browser window (Esc to restore)',

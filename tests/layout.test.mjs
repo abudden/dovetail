@@ -1,0 +1,175 @@
+// Unit tests of the layout engine (src/dt_layout.js)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
+import {
+    layoutFor, generateElements, fitElements, jointDepth, jointTaper, pinWidthForChisel,
+    toCustom, moveBoundary, setElementWidth, setElementLocked, mirrorIndex,
+} from '../src/dt_layout.js';
+
+const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
+
+// A design with some settings changed
+function design(changes = {}) {
+    const d = defaultDesign();
+    for (const [section, values] of Object.entries(changes)) {
+        Object.assign(d[section], values);
+    }
+    return normaliseDesign(d);
+}
+
+const widths = (elements) => elements.map((e) => e.width);
+const kinds = (elements) => elements.map((e) => e.kind[0]).join('');
+const sum = (elements) => elements.reduce((a, e) => (a + e.width), 0);
+
+// A list of widths is the same read from either end
+function assertSymmetric(elements) {
+    const w = widths(elements);
+    w.forEach((x, i) => close(x, w[w.length - 1 - i]));
+}
+
+test('equal spacing with pins at the edges', () => {
+    const l = layoutFor(design());
+    assert.equal(kinds(l.elements), 'ptptptptp');
+    assert.deepEqual(widths(l.elements), [4, 25, 4, 25, 4, 25, 4, 25, 4]);
+    close(l.elements[8].end, 120);
+    assert.equal(l.elements[0].edge, 'top');
+    assert.equal(l.elements[8].edge, 'bottom');
+    assert.equal(l.elements[4].edge, null);
+    assert.deepEqual(l.boundaries, [4, 29, 33, 58, 62, 87, 91, 116]);
+    assert.deepEqual(l.warnings, []);
+});
+
+test('equal spacing with tails at the edges', () => {
+    const l = layoutFor(design({ layout: { edges: 'tails', tails: 3, pinWidth: 6 } }));
+    assert.equal(kinds(l.elements), 'tptpt');
+    assert.deepEqual(widths(l.elements), [36, 6, 36, 6, 36]);
+});
+
+test('different ends', () => {
+    let l = layoutFor(design({ layout: { mode: 'ends', edgeWidth: 10 } }));
+    assert.deepEqual(widths(l.elements), [10, 22, 4, 22, 4, 22, 4, 22, 10]);
+    // Tails at the edges: the edge tails are edgeWidth and the inner tails share the rest
+    l = layoutFor(design({ layout: { mode: 'ends', edges: 'tails', tails: 4, pinWidth: 4, edgeWidth: 12 } }));
+    assert.deepEqual(widths(l.elements), [12, 4, 42, 4, 42, 4, 12]);
+    close(sum(l.elements), 120);
+});
+
+test('progression grows or shrinks towards the centre', () => {
+    const d = design({ layout: { mode: 'progression', tails: 5, edgeWidth: 4, progression: 50 } });
+    const l = layoutFor(d);
+    const tails = l.elements.filter((e) => (e.kind === 'tail')).map((e) => e.width);
+    close(tails[1] / tails[0], 1.5);
+    close(tails[2] / tails[1], 1.5);
+    close(sum(l.elements), 120);
+    assertSymmetric(l.elements);
+    // Negative: smaller in the middle
+    const shrink = layoutFor(design({ layout: { mode: 'progression', tails: 5, progression: -20 } }));
+    const t2 = shrink.elements.filter((e) => (e.kind === 'tail')).map((e) => e.width);
+    assert.ok(t2[2] < t2[1] && t2[1] < t2[0]);
+});
+
+test('every layout fills the board and is symmetrical', () => {
+    for (const mode of ['equal', 'ends', 'progression']) {
+        for (const edges of ['pins', 'tails']) {
+            for (const tails of [1, 2, 3, 6, 9]) {
+                const d = design({ layout: { mode, edges, tails, progression: 30, edgeWidth: 7 } });
+                const elements = generateElements(d);
+                close(sum(elements), 120);
+                assertSymmetric(elements);
+                assert.equal(elements.length % 2, 1);
+            }
+        }
+    }
+});
+
+test('depth and taper depend on the style and angle', () => {
+    close(jointDepth(design()), 12);
+    close(jointTaper(design()), 12 / 7);
+    const lapped = design({ joint: { style: 'lapped', lap: 4 } });
+    close(jointDepth(lapped), 8);
+    close(jointTaper(lapped), 8 / 7);
+});
+
+test('pins are fitted to the chisel', () => {
+    // 12 mm deep at 1:7: each side moves 12/7 = 1.714 mm.  A 6 mm chisel
+    // needs 6 - 3.43 = 2.57, rounded up to 2.6 mm on the end line
+    const d = design({ layout: { chisel: 6 } });
+    close(pinWidthForChisel(d), 2.6);
+    // A 2 mm chisel fits pins that come to a point
+    close(pinWidthForChisel(design()), 0);
+    // The fitted pins no longer cause a warning
+    const fitted = design({ layout: { chisel: 6, pinWidth: pinWidthForChisel(d) } });
+    assert.deepEqual(layoutFor(fitted).warnings, []);
+    close(layoutFor(fitted).narrowestPin.atBase, 2.6 + (24 / 7));
+});
+
+test('problems are reported', () => {
+    // Pins too narrow at their widest for the chisel
+    const narrow = layoutFor(design({ layout: { chisel: 10 } }));
+    assert.equal(narrow.warnings[0].key, 'layout.warning.chisel');
+    close(narrow.warnings[0].params.width, 4 + (24 / 7));
+    // Pins so wide that the tails come to nothing
+    const crowded = layoutFor(design({ layout: { tails: 10, pinWidth: 10 } }));
+    assert.ok(crowded.warnings.some((w) => (w.key === 'layout.warning.noRoom')));
+});
+
+test('custom layouts start from the current one and fit the board', () => {
+    const d = toCustom(design());
+    assert.equal(d.layout.mode, 'custom');
+    assert.deepEqual(widths(d.layout.elements), [4, 25, 4, 25, 4, 25, 4, 25, 4]);
+    // A wider board: the extra goes to the unlocked tails, in proportion
+    let elements = setElementLocked(d.layout.elements, 1, true, false);
+    elements = fitElements(elements, 150);
+    close(sum(elements), 150);
+    assert.equal(elements[1].width, 25);
+    close(elements[3].width, 35);
+    // Through layoutFor too
+    const wider = { ...d, boards: { ...d.boards, width: 130 } };
+    close(layoutFor(wider).elements[8].end, 130);
+});
+
+test('moving a boundary resizes its neighbours (and the mirror image)', () => {
+    const elements = toCustom(design()).layout.elements;
+    // Boundary 0 (between the top pin and the first tail) from 4 to 6
+    let moved = moveBoundary(elements, 0, 6, false);
+    assert.deepEqual(widths(moved), [6, 23, 4, 25, 4, 25, 4, 25, 4]);
+    moved = moveBoundary(elements, 0, 6, true);
+    close(sum(moved), 120);
+    assertSymmetric(moved);
+    close(moved[8].width, 6);
+    close(moved[7].width, 23);
+    // It can't go past its neighbour's other side
+    moved = moveBoundary(elements, 0, 50, false);
+    assert.deepEqual(widths(moved), [29, 0, 4, 25, 4, 25, 4, 25, 4]);
+    // Next to the centre element, symmetric: the centre can't go below zero
+    const three = [{ kind: 'pin', width: 10, locked: false }, { kind: 'tail', width: 100, locked: false }, { kind: 'pin', width: 10, locked: false }];
+    moved = moveBoundary(three, 0, 100, true);
+    assert.deepEqual(widths(moved), [60, 0, 60]);
+    // Locked elements don't move
+    const locked = setElementLocked(elements, 1, true, false);
+    assert.deepEqual(widths(moveBoundary(locked, 0, 6, false)), widths(elements));
+    assert.equal(mirrorIndex(9, 1), 7);
+});
+
+test('setting a width takes the difference from the other tails', () => {
+    const elements = toCustom(design()).layout.elements;
+    // The centre pin to 10: the four tails each lose 1.5
+    let changed = setElementWidth(elements, 4, 10, true);
+    assert.deepEqual(widths(changed), [4, 23.5, 4, 23.5, 10, 23.5, 4, 23.5, 4]);
+    // A tail (and its mirror) to 30: the other two tails lose 5 each
+    changed = setElementWidth(elements, 1, 30, true);
+    assert.deepEqual(widths(changed), [4, 30, 4, 20, 4, 20, 4, 30, 4]);
+    // Not symmetric: just the one tail
+    changed = setElementWidth(elements, 1, 31, false);
+    assert.deepEqual(widths(changed), [4, 31, 4, 23, 4, 23, 4, 23, 4]);
+    // Locked tails don't give up width: with every other tail locked, the
+    // difference comes from the pins
+    const locked = setElementLocked(elements, 3, true, true);
+    changed = setElementWidth(locked, 1, 30, true);
+    assert.deepEqual(widths(changed), [2, 30, 2, 25, 2, 25, 2, 30, 2]);
+    // Only as far as there is room: the pins can give up 20 mm in all
+    changed = setElementWidth(locked, 1, 60, true);
+    assert.deepEqual(widths(changed), [0, 35, 0, 25, 0, 25, 0, 35, 0]);
+});
