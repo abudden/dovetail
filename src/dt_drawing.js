@@ -32,7 +32,7 @@ import { layoutFor } from './dt_layout.js';
 
 // How much of each board is shown beyond the joint: enough to see the
 // boards, but not so much that the joint is small
-function visibleLength(design, actual) {
+export function visibleLength(design, actual) {
     const { width, tailThickness, pinThickness } = design.boards;
     const length = Math.max(3.5 * Math.max(tailThickness, pinThickness), 0.3 * width);
     // A board shorter than that is shown whole

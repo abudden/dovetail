@@ -18,6 +18,12 @@ export const ICONS = {
     // Curved arrows: undo and redo
     undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
     redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
+    // A box in perspective: the whole box (rather than one corner)
+    wholeBox: svg('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'),
+    // Two blocks pulled apart: show the joint apart
+    apart: svg('<rect x="2" y="7" width="5" height="10"/><rect x="17" y="7" width="5" height="10"/><path d="M11 12H8M9.5 10.5L8 12l1.5 1.5M13 12h3M14.5 10.5L16 12l-1.5 1.5"/>'),
+    // A cube seen from a corner, with an arrow round it: the standard view
+    resetView: svg('<path d="M7 9l5-3 5 3v6l-5 3-5-3z"/><path d="M7 9l5 3 5-3M12 12v6"/><path d="M3 12a9 9 0 0 1 15-6.7M18 3v3h-3"/>'),
     // A frame round a square: zoom to fit
     fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>'),
     // A dimension line with arrows and end bars
