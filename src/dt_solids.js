@@ -31,7 +31,7 @@
 // along x by (tail board length) along y, with a pin board at each end of
 // the tail boards and the other way round.
 
-import { layoutFor } from './dt_layout.js';
+import { layoutFor, pinOutline } from './dt_layout.js';
 import { visibleLength } from './dt_drawing.js';
 import { jointShape, mitredStrips, boardOverhangs } from './dt_joint.js';
 
@@ -44,53 +44,29 @@ function hull(wasm, points) {
     return wasm.Manifold.hull(points);
 }
 
-// The (y, z) cross-sections of the pins (or tails) in the joint: for each,
-// [[zAtOutside0, zAtOutside1], [zAtDepth0, zAtDepth1]] (z values), the
-// first pair at y = 0 and the second at y = depth.
-function sections(design, layout, kind) {
-    const width = design.boards.width;
-    const { taper } = layout;
-    const n = layout.elements.length;
+// The pins as solids: prisms along x (from 0 to the tail board's
+// thickness), from the end line (y = endLine) as deep as each pin goes,
+// each side sloping or square (dt_layout.js pinOutline())
+function pinPrisms(wasm, design, layout, endLine) {
+    const { width, tailThickness: tt } = design.boards;
     const z = (p) => (width - p);
     const result = [];
-    layout.elements.forEach((e, i) => {
-        if ((e.kind !== kind) || (e.width <= 1e-9)) {
-            return;
+    for (const e of layout.elements) {
+        if (e.kind !== 'pin') {
+            continue;
         }
-        // Positions at the bottom of the joint (y = depth).  A side on the
-        // top or bottom edge of the boards stays where it is.
-        let base0;
-        let base1;
-        if (kind === 'pin') {
-            // Pins widen with depth
-            base0 = (i === 0) ? e.start : (e.start - taper);
-            base1 = (i === (n - 1)) ? e.end : (e.end + taper);
+        const o = pinOutline(e, layout);
+        if (((o.end - o.start) <= 1e-9) && ((o.baseEnd - o.baseStart) <= 1e-9)) {
+            continue;
         }
-        else {
-            // Tails narrow with depth (they are wider at their ends)
-            base0 = (i === 0) ? e.start : (e.start + taper);
-            base1 = (i === (n - 1)) ? e.end : (e.end - taper);
-            if (base0 > base1) {
-                // No room: the tail comes to a point
-                base0 = (base0 + base1) / 2;
-                base1 = base0;
-            }
-        }
-        result.push({ index: i, outside: [z(e.start), z(e.end)], base: [z(base0), z(base1)] });
-    });
-    return result;
-}
-
-// Prisms (along x, from x0 to x1) with the given cross-sections, the
-// joint being from y = y0 (the end line) to y = y1
-function prisms(wasm, list, y0, y1, x0, x1) {
-    return list.map((s) => {
+        const y1 = endLine + o.depth;
         const points = [];
-        for (const x of [x0, x1]) {
-            points.push([x, y0, s.outside[0]], [x, y0, s.outside[1]], [x, y1, s.base[0]], [x, y1, s.base[1]]);
+        for (const x of [0, tt]) {
+            points.push([x, endLine, z(o.start)], [x, endLine, z(o.end)], [x, y1, z(o.baseStart)], [x, y1, z(o.baseEnd)]);
         }
-        return hull(wasm, points);
-    });
+        result.push(hull(wasm, points));
+    }
+    return result;
 }
 
 // The union of a list of solids (which are freed); null if the list is empty
@@ -123,11 +99,12 @@ export function tailPart(wasm, design, layout) {
     const { width, tailThickness: tt, pinThickness: tp } = design.boards;
     const { endLine, tailLap, mitre } = jointShape(design);
     const big = 1;  // how far cutting shapes reach beyond the block (mm)
-    // The tails, from the end line to the bottom of the joint, right
-    // through the tail board's thickness
-    let part = unionAll(wasm, prisms(wasm, sections(design, layout, 'tail'), endLine, tp, 0, tt));
-    if (part === null) {
-        part = wasm.Manifold.cube([0, 0, 0]);
+    // The tails: the joint block from the end line to the bottom of the
+    // joint, across the part of the width laid out, less the pins
+    let part = box(wasm, 0, endLine, width - layout.span.end, tt, tp, width - layout.span.start);
+    const pins = unionAll(wasm, pinPrisms(wasm, design, layout, endLine));
+    if (pins !== null) {
+        part = consume(part, pins, 'subtract');
     }
     if (tailLap > 0) {
         // The tail board's lap (behind the pin board's lap)

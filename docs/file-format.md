@@ -104,7 +104,7 @@ their widest, and together they exactly fill the board's width.
 | `layout.progression` | Each tail's width as a percentage change on the one outside it (`progression` mode) | −90 to 400 |
 | `layout.chisel` | Width of the narrowest chisel available | 0.5 to 100 |
 | `layout.symmetric` | Whether editing by hand keeps the layout symmetrical | `true` / `false` |
-| `layout.elements` | `custom` mode only (otherwise `null`): the pins and tails from the top edge, `[{ "kind": "pin" \| "tail", "width": w, "locked": false }]`.  They must alternate, be an odd number, and include a tail; the widths are fitted to the width laid out (the board's width less any mitred edges) when read | |
+| `layout.elements` | `custom` mode only (otherwise `null`): the pins and tails from the top edge, `[{ "kind": "pin" \| "tail", "width": w, "locked": false }]`.  A pin may also have `"depth"` (how deep it goes from the end line, in mm, if less than the joint: houndstooth; missing for the full depth) and `"square"` (`"top"` or `"bottom"`: that side is square instead of sloping; missing for both sloping).  They must alternate, be an odd number, and include a tail; the widths are fitted to the width laid out (the board's width less any mitred edges) when read | |
 | `edges.top`, `edges.bottom` | Each edge of the joint (added in version 1; if missing: plain) | |
 | `edges.*.treatment` | `plain`; `mitre` (mitred right through over `mitreWidth` from the edge; the pins and tails are laid out between the mitres); `offset` (the `offsetBoard` boards are wider than the others by `offset` at this edge) | |
 | `edges.*.mitreWidth` | Width of a mitred edge | 0.5 to a quarter of the board's width |

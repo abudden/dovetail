@@ -14,6 +14,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 * The design model and design files (`docs/file-format.md`), and the layout engine: equal spacing, different ends, progressions and custom layouts edited by hand, with pins fitted to the narrowest chisel.
 * Joint styles: through, lapped (half-blind), secret lapped and secret mitre, with pins or tails at the edges.
 * Edges: each edge plain, mitred (with its width, e.g. to hide a groove) or offset (one pair of boards wider); a lid sawn off through a pin, widened for the saw kerf, with the layout balanced over the whole box or the lid and body separately.
+* Houndstooth: any pin can be shorter than the joint, and have a square side, set by selecting it in the layout strip; a preset alternates long and short fine pins.
 * The 3D view: the boards as solids (one corner, or the whole box), which can be shown apart; rotate, pan and zoom as in the STEP Viewer (SolidWorks-style), and a 3Dconnexion SpaceMouse can be used.
 * The controls: the layout strip (drag the boundaries between pins and tails, select one to type its width or lock it), the Boards, Joint and Layout tabs, and presets; undo and redo; saving and opening design files, and the design is remembered by the browser between visits.  When the application fills a wide window, the controls go beside the drawing.
 

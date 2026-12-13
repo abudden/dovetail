@@ -288,10 +288,13 @@ export function layoutFor(design) {
     // Pins: the inner pins are widest (2 × taper wider) at the bottom of the
     // joint, where the waste between the tails is chopped out
     let narrowestPin = null;
+    const shape = { depth, slope };
     for (const e of elements) {
         if ((e.kind === 'pin') && (e.edge === null)) {
-            if ((narrowestPin === null) || (e.width < narrowestPin.atEnd)) {
-                narrowestPin = { atEnd: e.width, atBase: e.width + (2 * taper) };
+            const outline = pinOutline(e, shape);
+            const atBase = outline.baseEnd - outline.baseStart;
+            if ((narrowestPin === null) || (atBase < narrowestPin.atBase)) {
+                narrowestPin = { atEnd: e.width, atBase };
             }
         }
     }
@@ -302,10 +305,20 @@ export function layoutFor(design) {
         });
     }
     // Tails: narrowest at the bottom of the joint (an edge tail only tapers on one side)
-    for (const e of elements) {
+    // (Each neighbouring pin narrows it by however far its side slopes)
+    for (let i = 0; i < elements.length; i++) {
+        const e = elements[i];
         if (e.kind === 'tail') {
-            const sides = (e.edge === null) ? 2 : 1;
-            if ((e.width - (sides * taper)) <= EPSILON) {
+            let base = e.width;
+            if (i > 0) {
+                const o = pinOutline(elements[i - 1], shape);
+                base -= (o.baseEnd - o.end);
+            }
+            if (i < (elements.length - 1)) {
+                const o = pinOutline(elements[i + 1], shape);
+                base -= (o.start - o.baseStart);
+            }
+            if (base <= EPSILON) {
                 warnings.push({ key: 'layout.warning.noRoom', params: {} });
                 break;
             }
@@ -329,6 +342,26 @@ export function layoutFor(design) {
     return { elements, boundaries, depth, slope, taper, narrowestPin, span, cut, warnings };
 }
 
+// The outline of a pin (an element of layoutFor()'s elements) on the tail
+// board's face: { depth, start, end, baseStart, baseEnd }: it is start to
+// end wide on the end line and baseStart to baseEnd at depth (mm from the
+// end line).  A pin is as deep as the joint unless it has its own depth
+// (houndstooth); each of its sides slopes by the taper, unless it is at the
+// edge of the joint or made square (square: 'top' or 'bottom').
+export function pinOutline(e, layout) {
+    const depth = ((e.depth !== undefined) && (e.depth !== null)) ? Math.min(e.depth, layout.depth) : layout.depth;
+    const taper = depth * layout.slope;
+    const squareTop = (e.edge === 'top') || (e.square === 'top');
+    const squareBottom = (e.edge === 'bottom') || (e.square === 'bottom');
+    return {
+        depth,
+        start: e.start,
+        end: e.end,
+        baseStart: squareTop ? e.start : (e.start - taper),
+        baseEnd: squareBottom ? e.end : (e.end + taper),
+    };
+}
+
 // The inner pins' width on the end line that makes their widest part (at
 // the bottom of the joint) the chisel's width, rounded up to 0.1 mm.  (Never
 // less than nothing: with a wide chisel or shallow joint the pins can come
@@ -344,7 +377,8 @@ export function pinWidthForChisel(design) {
 
 // The design switched to a custom layout, starting from its current widths
 export function toCustom(design) {
-    const elements = layoutElements(design).map((e) => ({ kind: e.kind, width: e.width, locked: e.locked }));
+    // (Copies, keeping any pin's own depth and square side)
+    const elements = layoutElements(design).map((e) => ({ ...e }));
     return { ...design, layout: { ...design.layout, mode: 'custom', elements } };
 }
 
@@ -447,6 +481,35 @@ export function setElementWidth(elements, index, width, symmetric) {
 }
 
 // Locks or unlocks an element (and its mirror, if symmetric)
+// Gives a pin its own depth (null: as deep as the joint) and square side
+// ('top', 'bottom' or null), and (if symmetric) its mirror image the same
+// depth and the opposite side square.  Returns the new elements.
+export function setPinShape(elements, index, depth, square, symmetric) {
+    const n = elements.length;
+    const mirror = { top: 'bottom', bottom: 'top' };
+    const shaped = (e, side) => {
+        const result = { ...e };
+        delete result.depth;
+        delete result.square;
+        if ((depth !== null) && (depth > 0)) {
+            result.depth = depth;
+        }
+        if (side) {
+            result.square = side;
+        }
+        return result;
+    };
+    return elements.map((e, i) => {
+        if (i === index) {
+            return shaped(e, square);
+        }
+        if (symmetric && (i === mirrorIndex(n, index))) {
+            return shaped(e, square ? mirror[square] : null);
+        }
+        return { ...e };
+    });
+}
+
 export function setElementLocked(elements, index, locked, symmetric) {
     const n = elements.length;
     return elements.map((e, i) => {

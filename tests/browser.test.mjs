@@ -122,7 +122,7 @@ for (const dev of [false, true]) {
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
         assert.equal(await page.locator('.dt-tab').count(), 4);
-        assert.equal(await page.locator('.dt-preset').count(), 9);
+        assert.equal(await page.locator('.dt-preset').count(), 10);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -256,7 +256,7 @@ test('the layout strip edits the layout', { skip }, async () => {
     assert.ok(await page.locator('.dt-strip-editor').isVisible());
     assert.match(await page.locator('.dt-strip-name').textContent(), /Tail 1/);
     assert.equal(await page.locator('.dt-svg .dt-selected').count(), 1);
-    await page.locator('.dt-strip-editor input.dt-number').fill('20');
+    await page.locator('.dt-strip-editor input.dt-number').first().fill('20');
     const typed = (await design(page)).layout.elements;
     assert.ok(Math.abs(typed[1].width - 20) < 1e-6);
     assert.ok(Math.abs(typed[7].width - 20) < 1e-6);
@@ -448,6 +448,36 @@ test('edges and lids', { skip }, async () => {
     });
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(output, 'offset-3d.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('houndstooth: pins with their own depth', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-preset', { hasText: 'Houndstooth' }).click();
+    const d = await design(page);
+    assert.equal(d.layout.mode, 'custom');
+    assert.ok(d.layout.elements.some((e) => (e.depth !== undefined)));
+    assert.ok((await page.locator('.dt-strip-short').count()) > 0);
+    await page.screenshot({ path: path.join(output, 'houndstooth-2d.png') });
+    // Select the first inner pin and make it shorter, square at the top
+    await page.locator('.dt-strip-element').nth(2).click();
+    await page.locator('.dt-strip-pin input').fill('4');
+    await page.locator('.dt-strip-pin select').selectOption('top');
+    const e = (await design(page)).layout.elements;
+    assert.equal(e[2].depth, 4);
+    assert.equal(e[2].square, 'top');
+    // ... and its mirror image too
+    assert.equal(e[e.length - 3].depth, 4);
+    assert.equal(e[e.length - 3].square, 'bottom');
+    await page.locator('.dt-btn', { hasText: '3D' }).click();
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 2);
+    });
+    await page.locator('.dt-btn[title^="Show the joint apart"]').click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(output, 'houndstooth-3d.png') });
     assert.deepEqual(errors, []);
     await page.close();
 });

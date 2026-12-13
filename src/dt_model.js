@@ -190,7 +190,18 @@ export function validElements(value) {
         if ((i > 0) && (e.kind === elements[i - 1].kind)) {
             return null;
         }
-        elements.push({ kind: e.kind, width: e.width, locked: (e.locked === true) });
+        const element = { kind: e.kind, width: e.width, locked: (e.locked === true) };
+        // Pins can be shorter than the joint (houndstooth) and have a
+        // square side instead of a sloping one
+        if (e.kind === 'pin') {
+            if (isNumber(e.depth) && (e.depth > 0)) {
+                element.depth = e.depth;
+            }
+            if ((e.square === 'top') || (e.square === 'bottom')) {
+                element.square = e.square;
+            }
+        }
+        elements.push(element);
     }
     // A layout needs at least one tail
     if (!elements.some((e) => (e.kind === 'tail'))) {

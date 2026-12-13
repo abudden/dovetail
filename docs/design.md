@@ -247,6 +247,28 @@ number does the same job, and works in every mode).
 **What follows:** the bottom edge isn't drawn in 2D yet (only the top
 edge's view); the marking-out list (m8) gives the cut's position.
 
+## Houndstooth
+
+**Chosen:** (pins only, as agreed) any pin of a custom layout can have its
+own depth (from the end line; shorter than the joint) and either side
+square instead of sloping (`pinOutline()` in `src/dt_layout.js`).  Below a
+short pin the two tails either side of it join, so the tail board's
+socket for it is short: the classic houndstooth.  Selecting a pin in the
+layout strip shows its depth (blank for the full depth) and square side;
+with "Keep symmetrical" its mirror image gets the same depth and the
+opposite side square.  The strip draws a short pin's missing depth in the
+tail board's colour.  The Houndstooth preset makes very fine pins (the
+short ones just as wide as the chisel at their widest) with every other
+pin half as deep, symmetrically.  The solids now make the tails as the
+joint block less the pins (rather than as prisms of their own), which
+handles short and square pins without special cases.
+
+**Alternatives:** a houndstooth "pattern" setting in the generated modes
+(long/short alternation only; the per-pin depths cover it and more, and
+the preset sets it up); tails with their own depth (not wanted).
+
+**What follows:** the marking-out list (m8) gives each short pin's depth.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
