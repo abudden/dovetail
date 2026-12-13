@@ -79,6 +79,40 @@ export const PRESETS = [
         },
     },
     {
+        // A drawer front: lapped (half-blind), so the joint doesn't show on
+        // the front, with fine pins
+        name: 'lapped',
+        labelKey: 'preset.lapped',
+        hintKey: 'preset.lapped.hint',
+        apply(d) {
+            d.joint.style = 'lapped';
+            d.joint.lap = half(Math.max(1.5, 0.3 * d.boards.pinThickness));
+            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.layout.mode = 'ends';
+            d.layout.edges = 'pins';
+            d.layout.tails = tailsFor(d.boards.width, 35);
+            d.layout.edgeWidth = half(Math.max(3, 0.6 * d.boards.pinThickness));
+            d.layout.progression = 0;
+            d.layout.pinWidth = pinWidthForChisel(normaliseDesign(d));
+        },
+    },
+    {
+        // Secret mitre: looks like a plain mitre from outside
+        name: 'secretMitre',
+        labelKey: 'preset.secretMitre',
+        hintKey: 'preset.secretMitre.hint',
+        apply(d) {
+            d.joint.style = 'secretMitre';
+            d.joint.lap = half(Math.max(1.5, 0.3 * Math.min(d.boards.pinThickness, d.boards.tailThickness)));
+            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.layout.mode = 'equal';
+            d.layout.edges = 'pins';
+            d.layout.tails = tailsFor(d.boards.width, 30);
+            d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
+            d.layout.progression = 0;
+        },
+    },
+    {
         // Tails growing towards the centre
         name: 'progression',
         labelKey: 'preset.progression',

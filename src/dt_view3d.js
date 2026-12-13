@@ -26,6 +26,8 @@ const DEFAULT_VIEW_DIRECTION = new THREE.Vector3(1, 1, -0.8).normalize();
 const DEFAULT_UP = new THREE.Vector3(0, 0, 1);
 // How far the boards move apart, as a fraction of the joint's size
 const APART = 1.2;
+// How opaque the faces are when the boards are shown see-through
+const SEE_THROUGH_OPACITY = 0.3;
 
 export class View3D {
     constructor(container) {
@@ -60,6 +62,9 @@ export class View3D {
             polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
         });
         this.edgeMaterial = new THREE.LineBasicMaterial({ color: EDGE_COLOUR });
+        // See-through: the faces are drawn faintly, so that the joint's
+        // hidden parts (e.g. in secret joints) show through, by their edges
+        this.seeThrough = false;
         // The boards: [{ name, group, mesh, edges, box, apart }]
         this.parts = [];
         this.apart = false;
@@ -221,6 +226,17 @@ export class View3D {
         group.add(edges);
         this.modelGroup.add(group);
         return { name: part.name, board: part.board, group, mesh, edges, apart: new THREE.Vector3(...part.apart), fileBox: geometry.boundingBox.clone(), box: geometry.boundingBox.clone() };
+    }
+
+    // Faint faces (true), so that hidden parts show, or solid ones
+    setSeeThrough(seeThrough) {
+        this.seeThrough = seeThrough;
+        const m = this.faceMaterial;
+        m.transparent = seeThrough;
+        m.opacity = seeThrough ? SEE_THROUGH_OPACITY : 1;
+        m.depthWrite = !seeThrough;
+        m.needsUpdate = true;
+        this.requestRender();
     }
 
     // Moves the boards apart (or together)

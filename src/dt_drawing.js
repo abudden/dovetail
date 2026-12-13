@@ -29,6 +29,7 @@
 // milestones.
 
 import { layoutFor } from './dt_layout.js';
+import { jointShape, visibleEndGrain, edgeSection } from './dt_joint.js';
 
 // How much of each board is shown beyond the joint: enough to see the
 // boards, but not so much that the joint is small
@@ -61,27 +62,37 @@ export function drawingFor(design) {
     const shapes = [];
 
     // ---- The faces ----
+    const visible = visibleEndGrain(design);
+    const shape = jointShape(design);
     // Pin board's outside face, above the fold
     shapes.push({ board: 'pin', surface: 'face', view: 'faces', element: null, points: rect(0, -pinShown, width, 0) });
     // Through dovetails: the tails' end grain shows on it, as wide as the
-    // tails on the end line and as deep as the tail board is thick
+    // tails on the end line and as deep as the tail board is thick.  (In
+    // the other styles the pin board's lap hides them.)
     layout.elements.forEach((e, i) => {
-        if (e.kind === 'tail') {
+        if (visible.tailsOnPinFace && (e.kind === 'tail')) {
             shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: i, points: rect(e.start, -tailThickness, e.end, 0) });
         }
     });
     // Tail board's outside face, below the fold
     shapes.push({ board: 'tail', surface: 'face', view: 'faces', element: null, points: rect(0, 0, width, tailShown) });
-    // The pins' end grain shows on it: narrowest on the end line (the
-    // fold), widening by the taper on each sloping side down to the bottom
-    // of the joint.  The outer side of an edge pin is the board's edge.
+    // Lapped and secret lapped joints: the end grain of the pin board's
+    // lap shows along it, from the fold to the end line
+    if (visible.lapOnTailFace) {
+        shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(0, 0, width, shape.endLine) });
+    }
+    // The pins' end grain shows on it (through and lapped joints):
+    // narrowest on the end line, widening by the taper on each sloping side
+    // down to the bottom of the joint.  The outer side of an edge pin is
+    // the board's edge.
+    const y0 = shape.endLine;
     layout.elements.forEach((e, i) => {
-        if (e.kind === 'pin') {
+        if (visible.pinsOnTailFace && (e.kind === 'pin')) {
             const left = (e.edge === 'top') ? e.start : (e.start - taper);
             const right = (e.edge === 'bottom') ? e.end : (e.end + taper);
             shapes.push({
                 board: 'pin', surface: 'end', view: 'faces', element: i,
-                points: [[e.start, 0], [e.end, 0], [right, depth], [left, depth]],
+                points: [[e.start, y0], [e.end, y0], [right, y0 + depth], [left, y0 + depth]],
             });
         }
     });
@@ -94,14 +105,17 @@ export function drawingFor(design) {
     // running right, its outside face at the top
     shapes.push({ board: 'tail', surface: 'face', view: 'edge', element: null, points: rect(ex, pinThickness, ex + tailThickness, edgeShown) });
     shapes.push({ board: 'pin', surface: 'face', view: 'edge', element: null, points: rect(ex + tailThickness, 0, ex + edgeShown, pinThickness) });
-    // The corner itself belongs to whichever board's element is at the top
-    // edge: a half pin (the pin board runs to the tail board's outside
-    // face) or a tail (the tail board runs to the pin board's outside face)
+    // The corner itself (dt_joint.js): through dovetails, it belongs to
+    // whichever board's element is at the top edge (a half pin: the pin
+    // board runs to the tail board's outside face; a tail: the other way
+    // round); the other styles show their laps or mitre too
     const top = layout.elements[0];
-    shapes.push({
-        board: (top.kind === 'pin') ? 'pin' : 'tail', surface: 'face', view: 'edge', element: 0,
-        points: rect(ex, 0, ex + tailThickness, pinThickness),
-    });
+    const section = edgeSection(design, top.kind);
+    for (const board of ['pin', 'tail']) {
+        for (const polygon of section[board]) {
+            shapes.push({ board, surface: 'face', view: 'edge', element: 0, points: polygon.map(([x, y]) => [ex + x, y]) });
+        }
+    }
 
     // ---- Lines, labels and dimensions ----
     const overhang = Math.max(3, 0.03 * width);

@@ -28,6 +28,9 @@ export class Mode3D {
         // toolbar's button; null until then: the whole box if both boards'
         // lengths are given (docs/plan.md, section 3.6)
         this.wholeChoice = null;
+        // See-through, as chosen with the toolbar's button; null until then:
+        // see-through for the secret joints, whose dovetails are hidden
+        this.seeThroughChoice = null;
         // Whether the solids last built were the whole box (to refit the view when that changes)
         this.builtWhole = null;
         this.apart = false;
@@ -111,7 +114,25 @@ export class Mode3D {
         return (this.design !== null) && (this.design.boards.tailLength !== null) && (this.design.boards.pinLength !== null);
     }
 
+    // Whether the boards are shown see-through
+    get seeThrough() {
+        if (this.seeThroughChoice !== null) {
+            return this.seeThroughChoice;
+        }
+        return (this.design !== null) && ((this.design.joint.style === 'secretLap') || (this.design.joint.style === 'secretMitre'));
+    }
+
+    setSeeThrough(seeThrough) {
+        this.seeThroughChoice = seeThrough;
+        if (this.view) {
+            this.view.setSeeThrough(seeThrough);
+        }
+    }
+
     rebuild() {
+        if (this.view.seeThrough !== this.seeThrough) {
+            this.view.setSeeThrough(this.seeThrough);
+        }
         const whole = this.whole;
         if (whole !== this.builtWhole) {
             // A different model: fit the view to it

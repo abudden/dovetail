@@ -85,3 +85,54 @@ test('a whole box: four boards with joints at both ends', () => {
     close(maxX, 300);
     close(maxY, 200);
 });
+
+// The volumes of the two boards' parts of the joint block add up to the
+// block, whatever the style, and the boards don't overlap
+for (const style of ['through', 'lapped', 'secretLap', 'secretMitre']) {
+    test(`${style}: the boards share the joint block exactly`, () => {
+        const design = defaultDesign();
+        design.joint.style = style;
+        design.joint.lap = 3;
+        const d = normaliseDesign(design);
+        const lengths = boardLengths(d, false);
+        const [tail, pin] = meshesFor(wasm, d, false);
+        const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
+        close(tail.volume + pin.volume, blocks, 1e-2);
+    });
+}
+
+test('lapped: the pin board keeps its lap, and the tails are shorter', () => {
+    const design = defaultDesign();
+    design.joint.style = 'lapped';
+    design.joint.lap = 4;
+    const d = normaliseDesign(design);
+    const lengths = boardLengths(d, false);
+    const [tail] = meshesFor(wasm, d, false);
+    // The tail board starts at the lap: its block is 4 mm shorter, less the pins (8 mm deep)
+    close(tail.volume, (12 * (lengths.tail - 4) * 120) - pinVolume(d));
+    // Nothing of the tail board is on the pin board's outside face (y = 0)
+    let minY = Infinity;
+    for (let i = 1; i < tail.mesh.positions.length; i += 3) {
+        minY = Math.min(minY, tail.mesh.positions[i]);
+    }
+    close(minY, 4);
+});
+
+test('secret mitre: neither board shows the other on its outside face', () => {
+    const design = defaultDesign();
+    design.joint.style = 'secretMitre';
+    const d = normaliseDesign(design);
+    const [tail, pin] = meshesFor(wasm, d, false);
+    // Every point of the tail board on the plane y = 0 is at x = 0 (the
+    // mitre's edge), and the pin board on x = 0 only at y = 0
+    for (let i = 0; i < tail.mesh.positions.length; i += 3) {
+        if (Math.abs(tail.mesh.positions[i + 1]) < 1e-6) {
+            close(tail.mesh.positions[i], 0, 1e-6);
+        }
+    }
+    for (let i = 0; i < pin.mesh.positions.length; i += 3) {
+        if (Math.abs(pin.mesh.positions[i]) < 1e-6) {
+            close(pin.mesh.positions[i + 1], 0, 1e-6);
+        }
+    }
+});

@@ -13,13 +13,19 @@
 //       outside face) to its thickness.
 //   The tail board lies along y: y from 0 to its length, x from 0 (its
 //       outside face) to its thickness.
-// So the joint occupies x in [0, tail thickness], y in [0, pin thickness].
+// So the joint occupies x in [0, tail thickness], y in [0, pin thickness]
+// (the "joint block"), which dt_joint.js shares between the boards.
 // The tails' end grain shows on the pin board's outside face (y = 0) and
 // the pins' end grain on the tail board's outside face (x = 0), as in the
 // 2D view.  Through the joint, a pin's sides slope: it is narrowest on the
-// pin board's outside face (y = 0) and widens by the taper on each sloping
-// side to y = depth.  Pins and tails are prisms along x, which is the way
+// end line (y = 0 for through dovetails, y = lap otherwise) and widens by
+// the taper on each sloping side to the bottom of the joint (y = the pin
+// board's thickness).  Pins and tails are prisms along x, which is the way
 // the tail board slides off.
+//
+// Each board is made by cutting the other board's part of the joint block
+// out of a block: the tail board's part is worked out first (tailPart),
+// and the pin board's part is the rest of the joint block.
 //
 // For a whole box, the corner is mirrored: the box is (pin board length)
 // along x by (tail board length) along y, with a pin board at each end of
@@ -27,6 +33,7 @@
 
 import { layoutFor } from './dt_layout.js';
 import { visibleLength } from './dt_drawing.js';
+import { jointShape } from './dt_joint.js';
 
 // Length of each board in a whole box when it isn't given: a box about as
 // long as it is wide, and a bit longer
@@ -75,15 +82,86 @@ function sections(design, layout, kind) {
 }
 
 // Prisms (along x, from x0 to x1) with the given cross-sections, the
-// joint being from y = 0 to y = depth
-function prisms(wasm, list, depth, x0, x1) {
+// joint being from y = y0 (the end line) to y = y1
+function prisms(wasm, list, y0, y1, x0, x1) {
     return list.map((s) => {
         const points = [];
         for (const x of [x0, x1]) {
-            points.push([x, 0, s.outside[0]], [x, 0, s.outside[1]], [x, depth, s.base[0]], [x, depth, s.base[1]]);
+            points.push([x, y0, s.outside[0]], [x, y0, s.outside[1]], [x, y1, s.base[0]], [x, y1, s.base[1]]);
         }
         return hull(wasm, points);
     });
+}
+
+// The union of a list of solids (which are freed); null if the list is empty
+function unionAll(wasm, list) {
+    if (list.length === 0) {
+        return null;
+    }
+    const result = wasm.Manifold.union(list);
+    for (const m of list) {
+        m.delete();
+    }
+    return result;
+}
+
+// Applies an operation (e.g. a.subtract(b)) and frees both operands
+function consume(a, b, operation) {
+    const result = a[operation](b);
+    a.delete();
+    b.delete();
+    return result;
+}
+
+// A box from (x0, y0, z0) to (x1, y1, z1)
+function box(wasm, x0, y0, z0, x1, y1, z1) {
+    return wasm.Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
+}
+
+// The tail board's part of the joint block (dt_joint.js describes the styles)
+export function tailPart(wasm, design, layout) {
+    const { width, tailThickness: tt, pinThickness: tp } = design.boards;
+    const { endLine, tailLap, mitre } = jointShape(design);
+    const big = 1;  // how far cutting shapes reach beyond the block (mm)
+    // The tails, from the end line to the bottom of the joint, right
+    // through the tail board's thickness
+    let part = unionAll(wasm, prisms(wasm, sections(design, layout, 'tail'), endLine, tp, 0, tt));
+    if (part === null) {
+        part = wasm.Manifold.cube([0, 0, 0]);
+    }
+    if (tailLap > 0) {
+        // The tail board's lap (behind the pin board's lap)
+        part = consume(part, box(wasm, 0, endLine, 0, tailLap, tp, width), 'add');
+    }
+    if (mitre) {
+        // Secret mitre: the laps meet in a mitre from the outside corner
+        // (0, 0) to the inside corner (tt, tp); the tail board has the side
+        // of it towards its own length (larger y).  The edge pins (or
+        // tails) are mitred right through.
+        const tailSide = () => hull(wasm, [
+            [0, 0, -big], [tt, tp, -big], [0, tp, -big],
+            [0, 0, width + big], [tt, tp, width + big], [0, tp, width + big],
+        ]);
+        // Inside the laps: the tails (as cut above, less the tail lap)
+        const inner = box(wasm, tailLap, endLine, -big, tt + big, tp + big, width + big);
+        part = consume(part, inner, 'intersect');
+        // The laps: the tail board's side of the mitre
+        const laps = consume(
+            consume(box(wasm, 0, 0, 0, tt, tp, width), box(wasm, tailLap, endLine, -big, tt + big, tp + big, width + big), 'subtract'),
+            tailSide(), 'intersect');
+        part = consume(part, laps, 'add');
+        // The edge elements: the tail board's side of the mitre, whatever
+        // they are, over the width they have on the end line
+        const n = layout.elements.length;
+        const edges = (n === 1) ? [layout.elements[0]] : [layout.elements[0], layout.elements[n - 1]];
+        for (const e of edges) {
+            // The strip of the joint block across the element's width
+            const strip = () => box(wasm, 0, 0, width - e.end, tt, tp, width - e.start);
+            part = consume(part, strip(), 'subtract');
+            part = consume(part, consume(strip(), tailSide(), 'intersect'), 'add');
+        }
+    }
+    return part;
 }
 
 // Subtracts a list of solids from one (and frees them)
@@ -121,17 +199,18 @@ export function solidsFor(wasm, design, whole = false) {
     const { Manifold } = wasm;
     const layout = layoutFor(design);
     const { width, tailThickness, pinThickness } = design.boards;
-    const depth = layout.depth;
     const lengths = boardLengths(design, whole);
-    const pinSections = sections(design, layout, 'pin');
-    const tailSections = sections(design, layout, 'tail');
+    // The joint block, shared between the boards
+    const tailShare = () => tailPart(wasm, design, layout);
+    const pinShare = () => consume(box(wasm, 0, 0, 0, tailThickness, pinThickness, width), tailShare(), 'subtract');
 
-    // Tail board: a block with the pins cut out (at both ends for a box)
+    // Tail board: a block with the pin board's part cut out (at both ends
+    // for a box)
     let tail = Manifold.cube([tailThickness, lengths.tail, width]);
-    tail = subtractAll(tail, prisms(wasm, pinSections, depth, 0, tailThickness));
-    // Pin board: a block with the tails cut out
+    tail = subtractAll(tail, [pinShare()]);
+    // Pin board: a block with the tail board's part cut out
     let pin = Manifold.cube([lengths.pin, pinThickness, width]);
-    pin = subtractAll(pin, prisms(wasm, tailSections, depth, 0, tailThickness));
+    pin = subtractAll(pin, [tailShare()]);
 
     if (!whole) {
         return [
@@ -144,18 +223,12 @@ export function solidsFor(wasm, design, whole = false) {
     // board's middle
     const mirrorY = (m) => m.mirror([0, 1, 0]).translate([0, lengths.tail, 0]);
     const mirrorX = (m) => m.mirror([1, 0, 0]).translate([lengths.pin, 0, 0]);
-    let cutters = prisms(wasm, pinSections, depth, 0, tailThickness).map((p) => {
-        const m = mirrorY(p);
-        p.delete();
-        return m;
-    });
-    tail = subtractAll(tail, cutters);
-    cutters = prisms(wasm, tailSections, depth, 0, tailThickness).map((p) => {
-        const m = mirrorX(p);
-        p.delete();
-        return m;
-    });
-    pin = subtractAll(pin, cutters);
+    const pinCut = pinShare();
+    tail = subtractAll(tail, [mirrorY(pinCut)]);
+    pinCut.delete();
+    const tailCut = tailShare();
+    pin = subtractAll(pin, [mirrorX(tailCut)]);
+    tailCut.delete();
     return [
         { name: 'tail', board: 'tail', grain: [0, 1, 0], apart: [-1, 0, 0], manifold: tail },
         { name: 'tail2', board: 'tail', grain: [0, 1, 0], apart: [1, 0, 0], manifold: mirrorX(tail) },
