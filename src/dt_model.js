@@ -63,6 +63,11 @@ export const LID_BALANCES = ['whole', 'parts'];
 export const CORNER_KINDS = ['sides', 'angle'];
 // Which boards are splayed (lean outwards, as in a hopper)
 export const SPLAYS = ['none', 'tail', 'pin', 'both'];
+// Which edge the exports measure from
+export const EXPORT_FROM = ['top', 'bottom'];
+// The exported drawing's dimensions: each mark from the edge, each pin and
+// tail's width, or none
+export const EXPORT_DIMENSIONS = ['edge', 'chain', 'none'];
 
 // The settings of one edge (top or bottom) of a new design
 function defaultEdge() {
@@ -163,6 +168,16 @@ export function defaultDesign() {
             // The inlay's thickness, measured along the end line (on the
             // sides) and along the tail board (at the shoulder)
             inlay: 1.5,
+        },
+        // How the design is exported (the marking-out list, SVG and DXF)
+        export: {
+            // The edge positions are measured from
+            from: 'top',
+            // Whether the marking-out list gives the positions along the
+            // tail board's baseline too
+            baseline: false,
+            // The exported drawing's dimensions
+            dimensions: 'edge',
         },
     };
 }
@@ -333,6 +348,11 @@ export function normaliseDesign(input) {
     // The inlay at the shoulder must leave most of the tails: at most a
     // quarter of the tail board's thickness
     d.double.inlay = Math.max(LIMITS.inlay[0], Math.min(d.double.inlay, d.boards.tailThickness / 4));
+
+    const ex = object(src.export);
+    d.export.from = choice(ex.from, d.export.from, EXPORT_FROM);
+    d.export.baseline = (ex.baseline === true);
+    d.export.dimensions = choice(ex.dimensions, d.export.dimensions, EXPORT_DIMENSIONS);
 
     // A lid laid out on its own has half pins at its edges (and so does the body)
     if (d.lid.enabled && (d.lid.balance === 'parts')) {

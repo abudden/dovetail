@@ -16,7 +16,9 @@ import { element } from './dt_dom.js';
 import { t, formatNumber } from './dt_i18n.js';
 import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
-import { angleDegrees, STANDARD_RATIOS } from './dt_angles.js';
+import { angleText, elementName } from './dt_names.js';
+
+export { angleText, elementName };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARGIN = 10;          // pixels each side of the bar
@@ -31,30 +33,6 @@ const MODES = [
     { mode: 'progression', labelKey: 'mode.progression', hintKey: 'mode.progression.hint' },
     { mode: 'custom', labelKey: 'mode.custom', hintKey: 'mode.custom.hint' },
 ];
-
-// A short description of the angle: "1:7" or "10°"
-export function angleText(angle) {
-    if (angle.kind === 'ratio') {
-        return t('angle.ratio', { ratio: formatNumber(angle.ratio, STANDARD_RATIOS.includes(angle.ratio) ? 0 : 1) });
-    }
-    return t('angle.degrees', { degrees: formatNumber(angleDegrees(angle), 1) });
-}
-
-// The name of a layout element: "Pin 2", "Tail 1 (at the edge)"
-export function elementName(elements, index) {
-    const kind = elements[index].kind;
-    let n = 0;
-    for (let i = 0; i <= index; i++) {
-        if (elements[i].kind === kind) {
-            n += 1;
-        }
-    }
-    const name = t((kind === 'pin') ? 'strip.pin' : 'strip.tail', { n });
-    if ((index === 0) || (index === (elements.length - 1))) {
-        return t('strip.atEdge', { name });
-    }
-    return name;
-}
 
 export class LayoutStrip {
     // ctx: the application's change interface (dt_form.js), plus

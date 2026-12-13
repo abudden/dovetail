@@ -359,6 +359,62 @@ line, which are true distances.  It should also give the angles to set
 sides to the tail board's face).  The SVG and DXF export the faces as
 drawn (true shapes).  The STEP export writes the mapped solids.
 
+## Exports (marking-out list, SVG and DXF)
+
+The Export tab (`dt_panels.js`) shows the marking-out list as it stands,
+with buttons to copy it and to download it, the SVG and the DXF.  Its
+settings (`export` in the design: the edge measured from, whether to give
+the baseline positions, how to dimension the drawings) are part of the
+design, so they are saved, undone and remembered like any other setting.
+
+**The marking-out list** (`dt_export_text.js`) is plain text, made through
+the string tables.  It gives the gauge lines (each board's baseline from
+its end, measured on its face, so the depths of angled boxes are true
+distances), then every pin and tail along the end line in the order met
+from the chosen edge, with a line of the marks to make; optionally the
+same along the tail board's baseline (where the pins are widest); then
+notes (short pins, square sides, mitred and offset edges, the lid's cut,
+the inlay, and for angled boxes the bevels and the tails' slant), any
+warnings, and a reminder to check before cutting.  One list does for both
+boards: the positions along the end line are the same on each.
+
+*Alternatives:* a table per board (the same numbers twice); a printable
+page (the SVG serves for that).
+
+**The drawing sheet** (`dt_export_sheet.js`) is shared by the SVG and the
+DXF: the 2D view's faces and edge view, full size, moved onto a sheet with
+margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
+title and a description of the joint, the labels, and the dimensions.  The
+dimensions measure the end line (where the faces fold): from the chosen
+edge to every mark, stacked nearest first (`edge`), or along a chain with
+the overall width beneath (`chain`).  Arrowheads go outside a dimension
+too short for them.
+
+**The SVG** (`dt_export_svg.js`) is a Nodus drawing (`urn:nodus-draw:1`):
+a page group, Inkscape layers for the outlines, the text and the
+dimensions, and `generated: true` metadata.  Each dimension is a
+`nodus:dimension` group whose ends are attached (`nodus:anchors`) to
+corners of the outlines, so it follows them when they are edited in Nodus;
+as Nodus does itself, the group also holds the dimension drawn with
+ordinary SVG, so other programs show it.  An anchor is added to the first
+outline with a corner at the point measured (the tail board's shapes
+first).
+
+**The DXF** (`dt_export_dxf.js`) is release 12 (`AC1009`), the version
+that most programs read: the shapes are closed `POLYLINE`s (`LWPOLYLINE`
+came later, in release 14), the fold and saw lines `LINE`s, the text
+`TEXT`, and the dimensions plain lines, `SOLID` arrowheads and text, on
+layers `OUTLINES`, `FOLD`, `SAW`, `TEXT` and `DIMENSIONS`.  Units are
+millimetres (`$MEASUREMENT` 1), y upwards.  Text that isn't ASCII is
+written as `\U+XXXX`.  The files have been checked by reading them with
+ezdxf (not part of the tests, which check the structure).
+
+*Alternatives:* DXF `DIMENSION` entities (each needs an anonymous block
+drawn by the writer, and programs differ in how they redraw them); a newer
+DXF version (more to write, and nothing needed from it).
+
+**What follows:** the STEP export (m9) adds a button to this tab.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
