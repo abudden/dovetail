@@ -1,16 +1,42 @@
 // dt_app.js
 //
-// The application shell: the toolbar, the drawing area and (in later
-// milestones) the layout strip, the settings tabs and the presets below it
-// (see docs/plan.md, section 3).  Features are added to it by the other
-// modules.
+// The application shell (see docs/plan.md, section 3): the toolbar, the
+// drawing area and, below it (or beside it, when the application fills a
+// wide window), the layout strip, the settings tabs and the presets.
+//
+// The design is plain data (dt_model.js).  Every change goes through
+// change(mutate, key): the design is copied, changed, normalised, recorded
+// for undo (dt_history.js), shown everywhere, and saved in the browser
+// (autosave) a moment later.
 
 import { addStyles, BASE_CSS } from './dt_styles.js';
 import { element } from './dt_dom.js';
 import { ICONS } from './dt_icons.js';
-import { t } from './dt_i18n.js';
-import { defaultDesign } from './dt_model.js';
+import { t, formatNumber } from './dt_i18n.js';
+import { defaultDesign, cloneDesign, normaliseDesign, serialiseDesign, parseDesign, DesignFileError } from './dt_model.js';
+import { layoutFor } from './dt_layout.js';
 import { createView2D } from './dt_view2d.js';
+import { History } from './dt_history.js';
+import { FORM_CSS } from './dt_form.js';
+import { Panels, PANELS_CSS } from './dt_panels.js';
+import { LayoutStrip, STRIP_CSS } from './dt_strip.js';
+import { PresetBar, PRESETS_CSS, applyPreset } from './dt_presets.js';
+import { loadSetting, saveSetting } from './dt_storage.js';
+
+// How long after the last change the design is saved in the browser (ms)
+const AUTOSAVE_DELAY = 500;
+// How long a message (e.g. a file that couldn't be read) is shown (ms)
+const TOAST_TIME = 6000;
+// The application is laid out side by side when it fills a window at
+// least this wide (pixels)
+const WIDE = 960;
+
+// The file name for a design: its name (without characters that file
+// systems don't allow), or "dovetail"
+export function fileNameFor(design) {
+    const name = design.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
+    return ((name === '') ? 'dovetail' : name) + '.dovetail.json';
+}
 
 export class App {
     // root: the page's #dovetail element, which the application fills
@@ -25,21 +51,80 @@ export class App {
         root.tabIndex = 0;
         this.buttons = {};
 
+        addStyles('form', FORM_CSS);
+        addStyles('panels', PANELS_CSS);
+        addStyles('strip', STRIP_CSS);
+        addStyles('presets', PRESETS_CSS);
+        addStyles('app', APP_CSS);
+
+        // The design being worked on: the one saved in the browser last
+        // time, if there is one (and it can be read), or a new one
+        this.design = this.restore();
+        this.history = new History(this.design);
+        // The selected pin or tail (index into the layout's elements), or null
+        this.selected = null;
+        // The layout mode to go back to when a generator setting is changed
+        // in a custom layout (see dt_panels.js)
+        this.generatedMode = (this.design.layout.mode === 'custom') ? 'equal' : this.design.layout.mode;
+        this.autosaveTimer = null;
+        this.toastTimer = null;
+
         this.toolbar = element('div', 'dt-toolbar', root);
         this.toolbar.setAttribute('role', 'toolbar');
         this.toolbar.setAttribute('aria-label', t('toolbar.label'));
-        this.view = element('div', 'dt-view', root);
-        // The design being worked on
-        this.design = defaultDesign();
+        this.body = element('div', 'dt-body', root);
+        this.view = element('div', 'dt-view', this.body);
         this.view2d = createView2D(this.view, addStyles);
         this.view2d.onInteract = () => this.root.focus({ preventScroll: true });
+        this.view2d.onSelect = (index) => this.select(index);
+        // Problems with the layout, over the bottom of the view
+        this.status = element('div', 'dt-status', this.view);
+        this.status.setAttribute('role', 'status');
+        // Messages that come and go (e.g. a file that couldn't be read)
+        this.toast = element('div', 'dt-toast', this.view);
+        this.toast.setAttribute('role', 'alert');
+        this.toast.hidden = true;
+
+        // The controls: the layout strip, the settings tabs and the presets
+        this.controls = element('div', 'dt-controls', this.body);
+        const ctx = {
+            change: (mutate, key) => this.change(mutate, key),
+            endGroup: () => this.history.endGroup(),
+            design: () => this.design,
+            lastGeneratedMode: () => this.generatedMode,
+            select: (index) => this.select(index),
+            selection: () => this.selected,
+        };
+        this.strip = new LayoutStrip(this.controls, ctx);
+        this.panels = new Panels(this.controls, ctx);
+        this.presets = new PresetBar(this.controls, (name) => {
+            this.change((d) => applyPreset(d, name));
+            this.history.endGroup();
+        });
+
+        // Design files are opened with a (hidden) file input
+        this.fileInput = element('input', 'dt-file-input', root);
+        this.fileInput.type = 'file';
+        this.fileInput.accept = '.json,application/json';
+        this.fileInput.hidden = true;
+        this.fileInput.addEventListener('change', () => {
+            const file = this.fileInput.files[0];
+            this.fileInput.value = '';
+            if (file) {
+                this.openFile(file);
+            }
+        });
 
         this.buildToolbar();
-        this.view2d.setDesign(this.design);
-        this.updateButtons();
+        this.refresh();
 
         root.addEventListener('keydown', (e) => this.onKeyDown(e));
-        document.addEventListener('fullscreenchange', () => this.updateButtons());
+        document.addEventListener('fullscreenchange', () => {
+            this.updateLayout();
+            this.updateButtons();
+        });
+        new ResizeObserver(() => this.updateLayout()).observe(root);
+        this.updateLayout();
     }
 
     // ---------------------------------------------------------------------
@@ -54,6 +139,12 @@ export class App {
         b.addEventListener('click', () => {
             action();
             this.updateButtons();
+            // A button that has just been disabled (e.g. Undo, with nothing
+            // more to undo) loses the focus, and with it the keyboard
+            // shortcuts: give the focus back to the application
+            if (b.disabled) {
+                this.root.focus({ preventScroll: true });
+            }
         });
         this.buttons[name] = b;
         return b;
@@ -66,6 +157,13 @@ export class App {
     }
 
     buildToolbar() {
+        this.addButton('newDesign', 'toolbar.new', () => this.newDesign());
+        this.addButton('open', 'toolbar.open', () => this.fileInput.click());
+        this.addButton('save', 'toolbar.save', () => this.save());
+        element('span', 'dt-sep', this.toolbar);
+        this.addButton('undo', 'toolbar.undo', () => this.undo());
+        this.addButton('redo', 'toolbar.redo', () => this.redo());
+        element('span', 'dt-sep', this.toolbar);
         this.addButton('fit', 'toolbar.fit', () => this.view2d.fit());
         this.addButton('dimensions', 'toolbar.dimensions', () => this.view2d.setShowDimensions(!this.view2d.showDimensions));
         // Everything else goes before this spacer, on the left; the window
@@ -77,6 +175,8 @@ export class App {
 
     // Shows the buttons' current states (active, icon, tooltip)
     updateButtons() {
+        this.buttons.undo.disabled = !this.history.canUndo();
+        this.buttons.redo.disabled = !this.history.canRedo();
         this.buttons.dimensions.classList.toggle('dt-active', this.view2d.showDimensions);
         this.buttons.dimensions.setAttribute('aria-pressed', String(this.view2d.showDimensions));
         const full = this.root.classList.contains('dt-fullwindow');
@@ -95,7 +195,17 @@ export class App {
         // Stop the page scrolling behind the application
         document.documentElement.style.overflow = full ? 'hidden' : '';
         this.root.focus({ preventScroll: true });
+        this.updateLayout();
         this.updateButtons();
+    }
+
+    // Side by side (view on the left, controls on the right) when the
+    // application fills a wide window; otherwise the controls go below the
+    // view, as on the page
+    updateLayout() {
+        const filling = this.root.classList.contains('dt-fullwindow') || (document.fullscreenElement === this.root);
+        const wide = filling && (this.root.clientWidth >= WIDE);
+        this.root.classList.toggle('dt-wide', wide);
     }
 
     toggleFullScreen() {
@@ -112,11 +222,172 @@ export class App {
     // The design
     // ---------------------------------------------------------------------
 
-    // Replaces the design being worked on, and shows it
-    setDesign(design) {
+    // Makes a change to the design.  mutate(design) changes the copy it is
+    // given (or returns a new design).  key: changes with the same key are
+    // one undo step, until the history's group is ended (dt_history.js).
+    change(mutate, key = null) {
+        const copy = cloneDesign(this.design);
+        const result = mutate(copy);
+        const design = normaliseDesign(result || copy);
+        if (design.layout.mode !== 'custom') {
+            this.generatedMode = design.layout.mode;
+        }
         this.design = design;
-        this.view2d.setDesign(design);
+        this.history.push(design, key);
+        this.refresh();
+        this.scheduleAutosave();
+    }
+
+    // Replaces the design being worked on (as one undo step)
+    setDesign(design) {
+        this.change(() => normaliseDesign(design));
+        this.history.endGroup();
+    }
+
+    // Shows the design everywhere
+    refresh() {
+        const layout = layoutFor(this.design);
+        if ((this.selected !== null) && (this.selected >= layout.elements.length)) {
+            this.selected = null;
+        }
+        this.view2d.selected = this.selected;
+        this.view2d.setDesign(this.design);
+        this.strip.sync(this.design, layout);
+        this.panels.sync(this.design);
+        this.presets.sync(this.design);
+        this.showStatus(layout);
         this.updateButtons();
+    }
+
+    // Problems with the layout (e.g. pins too narrow for the chisel)
+    showStatus(layout) {
+        this.status.innerHTML = '';
+        for (const w of layout.warnings) {
+            const params = {};
+            for (const [name, value] of Object.entries(w.params || {})) {
+                params[name] = (typeof value === 'number') ? formatNumber(value, 1) : value;
+            }
+            element('div', 'dt-chip-warning', this.status).textContent = t(w.key, params);
+        }
+        this.status.hidden = (layout.warnings.length === 0);
+    }
+
+    // Selects a pin or tail (index into the layout's elements), or nothing
+    select(index) {
+        this.selected = index;
+        this.refresh();
+    }
+
+    // Selects the next (step 1) or previous (step -1) pin or tail
+    selectStep(step) {
+        const count = layoutFor(this.design).elements.length;
+        if (this.selected === null) {
+            this.select((step > 0) ? 0 : (count - 1));
+        }
+        else {
+            this.select((((this.selected + step) % count) + count) % count);
+        }
+    }
+
+    undo() {
+        const design = this.history.undo();
+        if (design) {
+            this.design = design;
+            this.refresh();
+            this.scheduleAutosave();
+        }
+    }
+
+    redo() {
+        const design = this.history.redo();
+        if (design) {
+            this.design = design;
+            this.refresh();
+            this.scheduleAutosave();
+        }
+    }
+
+    // A new design (it can be undone, so nothing is lost)
+    newDesign() {
+        this.selected = null;
+        this.setDesign(defaultDesign());
+        this.view2d.fit();
+    }
+
+    // ---------------------------------------------------------------------
+    // Files and autosave
+    // ---------------------------------------------------------------------
+
+    // Downloads the design as a file
+    save() {
+        const blob = new Blob([serialiseDesign(this.design)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileNameFor(this.design);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        // Give the browser time to start the download before the URL goes
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
+    // Reads a design file (a File from the file input or a drop)
+    async openFile(file) {
+        let text;
+        try {
+            text = await file.text();
+        }
+        catch (e) {
+            this.showToast(t('file.error.read'));
+            return;
+        }
+        this.openText(text, file.name);
+    }
+
+    // Opens a design from a file's text; fileName gives the design a name
+    // if it hasn't got one
+    openText(text, fileName = '') {
+        try {
+            const design = parseDesign(text);
+            if ((design.name === '') && fileName) {
+                design.name = fileName.replace(/\.json$/i, '').replace(/\.dovetail$/i, '');
+            }
+            this.selected = null;
+            this.setDesign(design);
+            this.view2d.fit();
+        }
+        catch (e) {
+            this.showToast((e instanceof DesignFileError) ? t(e.key) : t('file.error.read'));
+        }
+    }
+
+    // The design saved in the browser last time, or a new one
+    restore() {
+        const text = loadSetting('design');
+        if (text) {
+            try {
+                return parseDesign(text);
+            }
+            catch (e) {
+                // Unreadable (e.g. saved by a newer version): start afresh
+            }
+        }
+        return defaultDesign();
+    }
+
+    scheduleAutosave() {
+        clearTimeout(this.autosaveTimer);
+        this.autosaveTimer = setTimeout(() => saveSetting('design', serialiseDesign(this.design)), AUTOSAVE_DELAY);
+    }
+
+    showToast(message) {
+        this.toast.textContent = message;
+        this.toast.hidden = false;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+            this.toast.hidden = true;
+        }, TOAST_TIME);
     }
 
     // ---------------------------------------------------------------------
@@ -124,15 +395,72 @@ export class App {
     // ---------------------------------------------------------------------
 
     onKeyDown(e) {
-        // Only keys pressed with the application itself focused (not, say,
-        // typing in a text box in it)
+        const ctrl = (e.ctrlKey || e.metaKey) && (!e.altKey);
+        // Typing in a box: the box has the keys (including its own undo)
+        const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) && (e.target.type !== 'checkbox');
+        // Saving and opening work wherever the focus is in the application
+        if (ctrl && ((e.key === 's') || (e.key === 'S'))) {
+            this.save();
+            e.preventDefault();
+            return;
+        }
+        if (ctrl && ((e.key === 'o') || (e.key === 'O'))) {
+            this.fileInput.click();
+            e.preventDefault();
+            return;
+        }
+        if (typing) {
+            return;
+        }
+        if (ctrl && (e.key.toLowerCase() === 'z')) {
+            if (e.shiftKey) {
+                this.redo();
+            }
+            else {
+                this.undo();
+            }
+            e.preventDefault();
+            return;
+        }
+        if (ctrl && (e.key.toLowerCase() === 'y')) {
+            this.redo();
+            e.preventDefault();
+            return;
+        }
+        // The other keys only with the application itself focused (not a
+        // button or tab in it, which have their own keys)
         if (e.target !== this.root) {
             return;
         }
-        if ((e.key === 'Escape') && this.root.classList.contains('dt-fullwindow')) {
-            this.toggleFullWindow();
+        if (e.key === 'Escape') {
+            if (this.selected !== null) {
+                this.select(null);
+            }
+            else if (this.root.classList.contains('dt-fullwindow')) {
+                this.toggleFullWindow();
+            }
             e.preventDefault();
             return;
+        }
+        if ((!ctrl) && (!e.altKey)) {
+            if ((e.key === ']') || (e.key === '[')) {
+                this.selectStep((e.key === ']') ? 1 : -1);
+                e.preventDefault();
+                return;
+            }
+            if ((e.key === '+') || (e.key === '=') || (e.key === '-')) {
+                const step = (e.key === '-') ? -1 : 1;
+                this.change((d) => {
+                    d.layout.tails += step;
+                    if (d.layout.mode === 'custom') {
+                        d.layout.mode = this.generatedMode;
+                        d.layout.elements = null;
+                    }
+                });
+                this.history.endGroup();
+                e.preventDefault();
+                return;
+            }
         }
         if (this.view2d.onKeyDown(e)) {
             e.preventDefault();
@@ -140,3 +468,20 @@ export class App {
         }
     }
 }
+
+// The layout of the application (the base layout is in dt_styles.js)
+const APP_CSS = `
+.dt-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.dt-controls { background: #fff; }
+.dt-root.dt-fullwindow .dt-body, .dt-root:fullscreen .dt-body { overflow: hidden; }
+.dt-root.dt-fullwindow:not(.dt-wide) .dt-controls, .dt-root:fullscreen:not(.dt-wide) .dt-controls { max-height: 50%; overflow-y: auto; }
+.dt-root.dt-wide .dt-body { flex-direction: row; }
+.dt-root.dt-wide .dt-controls { width: 400px; flex: none; overflow-y: auto; border-left: 1px solid var(--dt-border); }
+.dt-root.dt-wide .dt-controls .dt-strip { border-top: none; }
+.dt-root.dt-wide .dt-panel { grid-template-columns: 1fr; }
+.dt-status { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.dt-status[hidden] { display: none; }
+.dt-chip-warning { padding: 3px 10px; border-radius: 12px; background: #fff4d6; border: 1px solid #e0b84c; color: #5c4300; font-size: 13px; }
+.dt-toast { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 6px 14px; border-radius: 6px; background: #3a2020; color: #fff; font-size: 13px; }
+.dt-toast[hidden] { display: none; }
+`;

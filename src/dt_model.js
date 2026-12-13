@@ -58,6 +58,8 @@ export function defaultDesign() {
             // Thicknesses of the tail board and the pin board
             tailThickness: 12,
             pinThickness: 12,
+            // Keep the two thicknesses the same when either is changed
+            sameThickness: true,
             // Lengths of the boards, for a whole box (optional: null if not given)
             tailLength: null,
             pinLength: null,
@@ -174,6 +176,9 @@ export function normaliseDesign(input) {
     d.boards.width = number(b.width, d.boards.width, LIMITS.width[0], LIMITS.width[1]);
     d.boards.tailThickness = number(b.tailThickness, d.boards.tailThickness, LIMITS.thickness[0], LIMITS.thickness[1]);
     d.boards.pinThickness = number(b.pinThickness, d.boards.pinThickness, LIMITS.thickness[0], LIMITS.thickness[1]);
+    d.boards.sameThickness = (typeof b.sameThickness === 'boolean')
+        ? b.sameThickness
+        : (d.boards.tailThickness === d.boards.pinThickness);
     d.boards.tailLength = optionalNumber(b.tailLength, LIMITS.length[0], LIMITS.length[1]);
     d.boards.pinLength = optionalNumber(b.pinLength, LIMITS.length[0], LIMITS.length[1]);
 

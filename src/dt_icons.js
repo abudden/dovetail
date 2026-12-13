@@ -2,13 +2,22 @@
 //
 // Toolbar icons: 24 x 24 SVG drawings, stroked with the current text colour
 // (so they follow the button's colour when it is active or disabled).
-// These are the STEP Viewer's icons (same author), so the two tools look
-// alike on the website.
+// The window controls are the STEP Viewer's icons (same author), so the
+// two tools look alike on the website; the rest are drawn to match.
 
 const svg = (body) => ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" '
     + 'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>');
 
 export const ICONS = {
+    // A sheet of paper with a folded corner: a new design
+    newDesign: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
+    // An open folder: open a design file
+    open: svg('<path d="M3 7V5h6l2 2h8v3"/><path d="M3 7v12h15l3-9H6l-3 9"/>'),
+    // An arrow down into a tray: save (download) the design
+    save: svg('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/>'),
+    // Curved arrows: undo and redo
+    undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
+    redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
     // A frame round a square: zoom to fit
     fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>'),
     // A dimension line with arrows and end bars

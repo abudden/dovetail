@@ -12,6 +12,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 * All text the application shows comes from a table of strings (`src/strings/en-GB.js`), so it can be translated.
 * The 2D view: the "unfolded corner" (both boards' outside faces, opened out along the joint) and the top edge of the corner, with the positions of the pins and tails; pan and zoom with the mouse, touch or keyboard (see [docs/keyboard.md](docs/keyboard.md)).
 * The design model and design files (`docs/file-format.md`), and the layout engine: equal spacing, different ends, progressions and custom layouts edited by hand, with pins fitted to the narrowest chisel.
+* The controls: the layout strip (drag the boundaries between pins and tails, select one to type its width or lock it), the Boards, Joint and Layout tabs, and presets; undo and redo; saving and opening design files, and the design is remembered by the browser between visits.  When the application fills a wide window, the controls go beside the drawing.
 
 ## How it works
 
@@ -27,7 +28,12 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 |--------|---------|
 | `dovetail.js` | Entry point: checks the browser can run the application and starts it |
 | `dt_main.js` | Creates the application and switches on its features |
-| `dt_app.js` | The application shell: toolbar, drawing area, full window/screen, keyboard |
+| `dt_app.js` | The application shell: toolbar, drawing area, controls, changes to the design, files, autosave, full window/screen, keyboard |
+| `dt_strip.js` | The layout strip: the pins and tails as a bar, dragged, selected and edited |
+| `dt_panels.js`, `dt_form.js` | The settings tabs, and the form controls they are made of |
+| `dt_presets.js` | Presets, with thumbnails |
+| `dt_history.js` | Undo and redo (no browser dependencies) |
+| `dt_storage.js` | Remembering things in the browser (the design) |
 | `dt_drawing.js` | The 2D drawing's geometry, in millimetres (no browser dependencies) |
 | `dt_view2d.js` | The 2D view: draws it as SVG; pan and zoom |
 | `dt_model.js` | The design: defaults, checking, design files (no browser dependencies) |

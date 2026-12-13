@@ -51,6 +51,7 @@ their widest, and together they exactly fill the board's width.
     "width": 120,
     "tailThickness": 12,
     "pinThickness": 12,
+    "sameThickness": true,
     "tailLength": null,
     "pinLength": null
   },
@@ -78,6 +79,7 @@ their widest, and together they exactly fill the board's width.
 | `name` | The design's name | text, up to 200 characters |
 | `boards.width` | Width of the boards across the joint | 5 to 2000 |
 | `boards.tailThickness`, `boards.pinThickness` | Thicknesses of the tail board and pin board | 1 to 200 |
+| `boards.sameThickness` | Keep the two thicknesses the same when either is changed (if missing: whether they are the same) | `true` / `false` |
 | `boards.tailLength`, `boards.pinLength` | Lengths of the boards (for a whole box), or `null` | 10 to 5000, or `null` |
 | `joint.style` | `through`, `lapped` (half-blind), `secretLap`, `secretMitre` | |
 | `joint.lap` | Thickness of the lap (lapped and secret joints) | 0.1 to the thinner board's thickness less 0.5 |
