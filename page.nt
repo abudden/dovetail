@@ -1,0 +1,6 @@
+Title: Dovetail Designer
+Description: layout dovetails to try out different designs before you get the saw out.
+Published: no
+#ScriptProcessing:
+#    Method: script
+#    Script: tools/build.py
