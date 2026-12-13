@@ -210,16 +210,16 @@ function stripSvg(p, w, selected) {
 // The top edge of the corner, seen from above: an "L" of the two board
 // thicknesses.  The corner square shows which board reaches the corner: the
 // pin board (half pin at the edge), or both, split by a mitre.
-function edgeInset(x, y, t, len, kind, label) {
+function edgeInset(x, y, t, len, kind, label, pinFace = WOOD_P, pinEnd = WOOD_P_END) {
     // Outer corner at (x + t, y + t); tail board runs left, pin board runs up
     let s = `<rect x="${x - len}" y="${y}" width="${len}" height="${t}" fill="${WOOD_T}" stroke="${LINE}" stroke-width="0.8"/>`;
-    s += `<rect x="${x}" y="${y - len}" width="${t}" height="${len}" fill="${WOOD_P}" stroke="${LINE}" stroke-width="0.8"/>`;
+    s += `<rect x="${x}" y="${y - len}" width="${t}" height="${len}" fill="${pinFace}" stroke="${LINE}" stroke-width="0.8"/>`;
     if (kind === 'mitre') {
         s += `<polygon points="${x},${y} ${x},${y + t} ${x + t},${y + t}" fill="${WOOD_T}" stroke="${LINE}" stroke-width="0.8"/>`;
-        s += `<polygon points="${x},${y} ${x + t},${y} ${x + t},${y + t}" fill="${WOOD_P}" stroke="${LINE}" stroke-width="0.8"/>`;
+        s += `<polygon points="${x},${y} ${x + t},${y} ${x + t},${y + t}" fill="${pinFace}" stroke="${LINE}" stroke-width="0.8"/>`;
     }
     else {
-        s += `<rect x="${x}" y="${y}" width="${t}" height="${t}" fill="${WOOD_P_END}" stroke="${LINE}" stroke-width="0.8"/>`;
+        s += `<rect x="${x}" y="${y}" width="${t}" height="${t}" fill="${pinEnd}" stroke="${LINE}" stroke-width="0.8"/>`;
     }
     if (label) {
         s += `<text x="${x - len}" y="${y + t + 13}" font-size="10.5" fill="#4a5562" font-family="Segoe UI, sans-serif">${label}</text>`;
@@ -227,11 +227,13 @@ function edgeInset(x, y, t, len, kind, label) {
     return s;
 }
 
-const WOOD_C = '#c8452a';   // contrasting wood (e.g. padauk) for double dovetails: shows against both boards
+// Double dovetails: the two boards in similar woods and the inlay in a very
+// different (dark) one, so that the inlay stands out, as is usual for them.
+const WOOD_C = '#2a1d33';                       // inlay (e.g. ebony or purpleheart)
+const WOOD_P_SIMILAR = '#c79a62', WOOD_P_SIMILAR_END = '#b3854f';   // pin board, close to the tail board
 
 // Houndstooth thumbnail: very fine pins (almost a point at the tail board's
-// end), alternating long and short, each with one square side and one
-// angled side, as in common houndstooth designs.  Pin board above, tail
+// end), alternating long and short, angled equally on both sides.  Pin board above, tail
 // board below, as the other thumbnails.
 function houndstooth(W, T, L, X, Y, rect, poly) {
     const slope = 0.42;           // widening of each pin per mm of depth (exaggerated)
@@ -248,10 +250,10 @@ function houndstooth(W, T, L, X, Y, rect, poly) {
     // Edge half-pins: square on the outside, angled inside
     s += poly([[0, 0], [edge, 0], [edge + (slope * T), T], [0, T]], WOOD_P_END);
     s += poly([[W - edge, 0], [W, 0], [W, T], [W - edge - (slope * T), T]], WOOD_P_END);
-    // Inner pins: square on one side, angled on the other, long and short
+    // Inner pins: symmetrical, long and short
     for (const [x, f] of pins) {
         const d = f * T;
-        s += poly([[x, 0], [x + tip, 0], [x + tip + (slope * d * 2), d], [x, d]], WOOD_P_END);
+        s += poly([[x, 0], [x + tip, 0], [x + tip + (slope * d), d], [x - (slope * d), d]], WOOD_P_END);
     }
     s += `<line x1="${X(-2)}" y1="${Y(0)}" x2="${X(W + 2)}" y2="${Y(0)}" stroke="#2f6fbf" stroke-dasharray="3 2" stroke-width="0.6"/>`;
     return s;
@@ -267,35 +269,39 @@ function presetSvg(kind) {
     const rect = (a, b, y0, y1, fill) => `<rect x="${X(a)}" y="${Y(y0)}" width="${b - a}" height="${y1 - y0}" fill="${fill}" stroke="${LINE}" stroke-width="0.7"/>`;
 
     // Tails (at their wide end) for each preset
-    const n = (kind === 'hound') ? 4 : 3;
+    const n = (kind === 'lid') ? 4 : 3;
     const edge = (kind === 'mitre') ? 8 : 5, pin = 6;
-    let tw = (W - (2 * edge) - ((n - 1) * pin)) / n;
+    // Lid saw gap: the pin the saw cut runs through is a little wider
+    const cutPin = (kind === 'lid') ? 1 : -1, cutExtra = 5;
+    const tw = (W - (2 * edge) - ((n - 1) * pin) - ((cutPin >= 0) ? cutExtra : 0)) / n;
     const tails = [];
     let x = edge;
     for (let i = 0; i < n; i++) {
-        let w = tw, gap = pin;
-        if (kind === 'lid') { w = (i === 1) ? tw - 6 : tw - 3; }
-        tails.push([x, x + w]);
-        x += w + gap + ((kind === 'lid' && i === 1) ? 12 : 0);
-    }
-    if (kind === 'lid') {   // re-centre after changing widths
-        const shift = (W - x + pin) / 2 - edge;
-        tails.forEach((t) => { t[0] += shift; t[1] += shift; });
+        tails.push([x, x + tw]);
+        x += tw + pin + ((i === cutPin) ? cutExtra : 0);
     }
     const pinW = (kind === 'offset') ? W + 7 : W;   // offset edges: wider pin boards
     const lap = (kind === 'lapped') ? 4 : 0;
-    const liner = (kind === 'double') ? 2.2 : 0;
+    const liner = (kind === 'double') ? 1.6 : 0;
+    const wp = liner ? WOOD_P_SIMILAR : WOOD_P, wpe = liner ? WOOD_P_SIMILAR_END : WOOD_P_END;
 
     let s = '<svg viewBox="0 0 120 62">';
     if (kind === 'hound') {
         return s + houndstooth(W, T, L, X, Y, rect, poly) + edgeInset(108, 36, 8, 12, kind) + '</svg>';
     }
     // Pin board face (above the fold)
-    s += rect(0, pinW, -L, 0, WOOD_P);
+    s += rect(0, pinW, -L, 0, wp);
     if (kind !== 'lapped') {
         for (const [a, b] of tails) {
-            if (liner) { s += rect(a - liner, b + liner, -T - liner, 0, WOOD_C); }
-            s += rect(a, b, -T, 0, WOOD_T_END);
+            if (liner) {
+                // The inlay is within the tail's outline, so the tail's end
+                // grain here is exactly as wide as the tail on the tail board
+                s += rect(a, b, -T, 0, WOOD_C);
+                s += rect(a + liner, b - liner, -T + liner, 0, WOOD_T_END);
+            }
+            else {
+                s += rect(a, b, -T, 0, WOOD_T_END);
+            }
         }
     }
     // Tail board face (below the fold)
@@ -321,17 +327,17 @@ function presetSvg(kind) {
             s += poly([[l, 0], [r, 0], [r + (taper * 0.5), h], [mid + k, h], [mid + k, y1], [mid - k, y1], [mid - k, h], [l - (taper * 0.5), h]], WOOD_P_END);
         }
         else {
-            s += poly([[l, y0], [r, y0], [rb, y1], [lb, y1]], WOOD_P_END);
+            s += poly([[l, y0], [r, y0], [rb, y1], [lb, y1]], wpe);
         }
     }
     if (kind === 'lid') {
-        const cut = (tails[1][1] + tails[2][0]) / 2;
+        const cut = (tails[cutPin][1] + tails[cutPin + 1][0]) / 2;
         s += `<line x1="${X(cut)}" y1="${Y(-L) - 2}" x2="${X(cut)}" y2="${Y(L) + 2}" stroke="#c0392b" stroke-width="1" stroke-dasharray="3 2"/>`;
     }
     // Fold line
     s += `<line x1="${X(-2)}" y1="${Y(0)}" x2="${X(pinW + 2)}" y2="${Y(0)}" stroke="#2f6fbf" stroke-dasharray="3 2" stroke-width="0.6"/>`;
     // Top edge of the corner
-    s += edgeInset(108, 36, 8, 12, kind);
+    s += edgeInset(108, 36, 8, 12, kind, undefined, wp, wpe);
     return s + '</svg>';
 }
 

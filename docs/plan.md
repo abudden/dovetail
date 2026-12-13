@@ -14,7 +14,7 @@ architecture parts move into `docs/design.md` and this file tracks progress.
 | SVG export | Nodus SVG (`abudden/nodus`, `userguide/file-format.md`), with `nodus:dimension` objects for the dimensions, also drawn as ordinary SVG so other programs show them (as Nodus itself does) |
 | Offset edges | One pair of boards (tails or pins) wider than the other, so the end tail or pin projects into free space (as the tea caddies) |
 | Lid saw gap | Added, and flexible: the user chooses which gap the cut falls in, the kerf allowance, and whether the layout is balanced over the whole box (lid shut) or the lid and body are each balanced on their own |
-| Houndstooth | Pins only, and flexible: each pin has its own depth (from long/short alternation to any pattern); each side of a pin can be angled or square; pins can be very fine (almost a point at the tail board's end); works with through and lapped joints |
+| Houndstooth | Pins only, and flexible: each pin has its own depth (from long/short alternation to any pattern); pins are symmetrical by default (either side can be made square if wanted); pins can be very fine (almost a point at the tail board's end); works with through and lapped joints |
 | Mitred edges | Look like a mitre from the edge, dovetails from the face; mitre width is specified (to allow for groove offset and width) |
 | Marking out | Positions along the end of each board; along the tail baseline optional |
 | Repository and licence notice | Public once ready for publication; the notice wording in section 6 is agreed, with the source link added when the repository is public |
