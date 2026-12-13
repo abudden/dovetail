@@ -11,13 +11,13 @@ architecture parts move into `docs/design.md` and this file tracks progress.
 | UI layout | Option B: view on top, layout strip, tabs, presets (section 3) |
 | 3D solids and STEP | Option A (manifold-3d + own STEP writer); can move to Open CASCADE later if A falls short (section 2.3) |
 | Bevelled boxes | Splayed (hopper) sides, one or both boards leaning; **and** corners other than 90° in plan (e.g. hexagonal boxes) |
-| SVG export | Nodus SVG (`abudden/nodus`, `userguide/file-format.md`), with `nodus:dimension` objects for the dimensions |
+| SVG export | Nodus SVG (`abudden/nodus`, `userguide/file-format.md`), with `nodus:dimension` objects for the dimensions, also drawn as ordinary SVG so other programs show them (as Nodus itself does) |
 | Offset edges | One pair of boards (tails or pins) wider than the other, so the end tail or pin projects into free space (as the tea caddies) |
-| Lid saw gap | Added: a wider gap at a chosen position so the lid can be sawn off |
-| Houndstooth | Flexible: each tail/pin can have its own depth (from simple long/short alternation to any pattern) |
+| Lid saw gap | Added, and flexible: the user chooses which gap the cut falls in, the kerf allowance, and whether the layout is balanced over the whole box (lid shut) or the lid and body are each balanced on their own |
+| Houndstooth | Pins only, and flexible: each pin has its own depth (from long/short alternation to any pattern); each side of a pin can be angled or square; pins can be very fine (almost a point at the tail board's end); works with through and lapped joints |
 | Mitred edges | Look like a mitre from the edge, dovetails from the face; mitre width is specified (to allow for groove offset and width) |
 | Marking out | Positions along the end of each board; along the tail baseline optional |
-| Repository | Public once ready for publication: the licence notice will link to it |
+| Repository and licence notice | Public once ready for publication; the notice wording in section 6 is agreed, with the source link added when the repository is public |
 | Saving | Downloadable design files first; autosave in the browser next; shareable links possibly later |
 
 
@@ -199,8 +199,9 @@ tails (pale) in proportion, with their widths written in them.
   switches to "Custom" (the chips above it show which mode is in force).
 * Tap a tail or pin to select it (also highlighted in the 2D/3D view) and
   type an exact width, or lock it so the generators keep it fixed.
-* For houndstooth designs, the selected pin's (or tail's) depth can be set
-  too, so any pattern of long and short dovetails can be built up.
+* For houndstooth designs, the selected pin's depth (and whether each of
+  its sides is angled or square) can be set too, so any pattern of long and
+  short pins can be built up.
 * Symmetry is kept by default (dragging one handle moves its mirror image);
   a toggle turns this off.
 
@@ -214,8 +215,8 @@ finger as well as a mouse.
 | Boards | Width across the joint; tail and pin board thicknesses (linked by default); optional board lengths (for whole-box 3D/STEP); wood colours |
 | Joint | Style (through / lapped / secret lap / secret mitre) with lap thickness; dovetail angle (1:8, 1:7, 1:6, custom ratio or degrees); corner angle in plan (90°, or by number of sides, e.g. 6 for a hexagonal box, or any angle); splay (none / tail boards / pin boards / both, with angle) |
 | Layout | Number of tails (stepper + slider); at the edges (half pins / half tails); narrowest pin; edge half-pin width; progression (%); smallest chisel and "Fit pins to chisel" |
-| Edges | Each edge (top / bottom) independently: plain, or mitred with its width (e.g. to cover a groove: offset + groove width).  Offset edges: which boards are wider (tail or pin boards) and by how much at each edge.  Lid saw gap: position (from the top edge), width of the gap, saw kerf |
-| Decoration | Double (inlay) dovetails: liner thickness and contrasting wood colour.  Houndstooth: a pattern of depths (e.g. long/short alternating, or a repeating list), the neck width of the short ones, and per-element depths set from the strip |
+| Edges | Each edge (top / bottom) independently: plain, or mitred with its width (e.g. to cover a groove: offset + groove width).  Offset edges: which boards are wider (tail or pin boards) and by how much at each edge.  Lid saw gap: which gap the cut falls in, the kerf allowance, and the balance: over the whole box with the lid shut, or the lid and body each laid out on their own |
+| Decoration | Double (inlay) dovetails: liner thickness and contrasting wood colour.  Houndstooth: a pattern of pin depths (e.g. long/short alternating, or a repeating list), which sides of the pins are angled or square, the width of the pins at their narrow end (down to almost nothing), and per-pin depths set from the strip |
 | Export | Marking-out list (positions along the end of each board, from the chosen edge; tail baseline optional), Nodus SVG with dimensions, DXF, STEP (corner or whole box) |
 
 Each tab heading shows a one-line summary ("Through, 1:7") so the state is
@@ -273,30 +274,24 @@ choices along the way will be offered as mock-ups for review first.
 * **Nodus SVG:** a Nodus drawing (SVG, 1 user unit = 1 mm, `nodus:role`
   pages and Inkscape layers) of the two faces and the edge view, drawn to
   size, with a layer each for outlines and dimensions.  Dimensions are
-  `nodus:dimension` objects attached to anchor points on the outlines, so
-  they stay attached when edited in Nodus.  The document is marked
-  `"generated": true` so Nodus draws the dimensions when it opens the file.
+  `nodus:dimension` groups attached to anchor points on the outlines, so
+  they stay attached when edited in Nodus.  As Nodus does itself, each group
+  holds its description and is also drawn with ordinary SVG (lines,
+  arrowheads, text), so the file looks right in a browser or Inkscape too.
 * **DXF:** the same outlines (R12 `LINE`/`LWPOLYLINE` entities on layers,
   millimetres), with dimensions as plain lines and text.
 * **STEP:** AP214 solids of the corner, or of the whole box when the board
   lengths are given, each board a named, coloured part.
 
-## 6. Remaining questions
+## 6. Licence notice (agreed)
 
-1. **Nodus dimensions in other programs:** dimensions written as empty
-   `nodus:dimension` groups only appear when the file is opened in Nodus.
-   Is that fine, or should the export also draw them as ordinary lines and
-   text (so the SVG looks right in a browser or Inkscape too)?
-2. **Houndstooth on tails as well as pins?** The photo has pins of different
-   depths; the same idea could apply to tails (short tails with the pin
-   board's material filling the rest).  The plan allows both; is either
-   unnecessary?
-3. **Lid saw gap:** is a single wider pin (or tail) at the cut line what
-   you had in mind, or a pair of half-pins either side of the cut (so each
-   part of the box keeps a complete joint)?
-4. **Licence notice wording**, suggested: "Dovetail Designer is free
-   software, © 2026 A. S. Budden, licensed under the GNU GPL v3; the source
-   is on GitHub.  It is provided as is, without warranty: check dimensions
-   before cutting.  It uses three.js (MIT licence) and manifold-3d (Apache
-   2.0 licence)." plus the 3Dconnexion attribution.  Until the repository
-   is public the source link is left out.
+"Dovetail Designer is free software, © 2026 A. S. Budden, licensed under
+the GNU GPL v3; the source is on GitHub.  It is provided as is, without
+warranty: check dimensions before cutting.  It uses three.js (MIT licence)
+and manifold-3d (Apache 2.0 licence)." followed by the 3Dconnexion
+attribution.  The source link is added when the repository is public.
+
+## 7. Remaining questions
+
+None at present; questions about UI details will come with mock-ups as each
+milestone is built.

@@ -227,7 +227,35 @@ function edgeInset(x, y, t, len, kind, label) {
     return s;
 }
 
-const WOOD_C = '#3b1d33';   // contrasting wood (e.g. purpleheart) for double dovetails
+const WOOD_C = '#c8452a';   // contrasting wood (e.g. padauk) for double dovetails: shows against both boards
+
+// Houndstooth thumbnail: very fine pins (almost a point at the tail board's
+// end), alternating long and short, each with one square side and one
+// angled side, as in common houndstooth designs.  Pin board above, tail
+// board below, as the other thumbnails.
+function houndstooth(W, T, L, X, Y, rect, poly) {
+    const slope = 0.42;           // widening of each pin per mm of depth (exaggerated)
+    const tip = 0.7;              // width of each pin at the tail board's end
+    const edge = 3;               // edge half-pins at the narrow end
+    const pins = [[20, 0.55], [37, 1.0], [54, 0.55]];   // [left side, depth as a fraction of T]
+    let s = rect(0, W, -L, 0, WOOD_P);
+    // Tails' end grain on the pin board face, between the fine pins
+    const cuts = [edge].concat(pins.flatMap(([x]) => [x, x + tip])).concat([W - edge]);
+    for (let i = 0; i < cuts.length; i += 2) {
+        s += rect(cuts[i], cuts[i + 1], -T, 0, WOOD_T_END);
+    }
+    s += rect(0, W, 0, L, WOOD_T);
+    // Edge half-pins: square on the outside, angled inside
+    s += poly([[0, 0], [edge, 0], [edge + (slope * T), T], [0, T]], WOOD_P_END);
+    s += poly([[W - edge, 0], [W, 0], [W, T], [W - edge - (slope * T), T]], WOOD_P_END);
+    // Inner pins: square on one side, angled on the other, long and short
+    for (const [x, f] of pins) {
+        const d = f * T;
+        s += poly([[x, 0], [x + tip, 0], [x + tip + (slope * d * 2), d], [x, d]], WOOD_P_END);
+    }
+    s += `<line x1="${X(-2)}" y1="${Y(0)}" x2="${X(W + 2)}" y2="${Y(0)}" stroke="#2f6fbf" stroke-dasharray="3 2" stroke-width="0.6"/>`;
+    return s;
+}
 
 // Small thumbnails for the preset gallery: miniature versions of the 2D view
 // (unfolded corner, pin board above the fold, tail board below) with the top
@@ -256,9 +284,12 @@ function presetSvg(kind) {
     }
     const pinW = (kind === 'offset') ? W + 7 : W;   // offset edges: wider pin boards
     const lap = (kind === 'lapped') ? 4 : 0;
-    const liner = (kind === 'double') ? 1.6 : 0;
+    const liner = (kind === 'double') ? 2.2 : 0;
 
     let s = '<svg viewBox="0 0 120 62">';
+    if (kind === 'hound') {
+        return s + houndstooth(W, T, L, X, Y, rect, poly) + edgeInset(108, 36, 8, 12, kind) + '</svg>';
+    }
     // Pin board face (above the fold)
     s += rect(0, pinW, -L, 0, WOOD_P);
     if (kind !== 'lapped') {
