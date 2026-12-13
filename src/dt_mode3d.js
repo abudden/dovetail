@@ -11,6 +11,7 @@ import { View3D, VIEW3D_CSS } from './dt_view3d.js';
 import { Controls3D } from './dt_controls3d.js';
 import { loadManifold } from './dt_manifold.js';
 import { meshesFor } from './dt_solids.js';
+import { wholeBox } from './dt_corner.js';
 
 export class Mode3D {
     // container: the application's view area; addStyles: dt_styles.js's;
@@ -107,7 +108,11 @@ export class Mode3D {
     }
 
     // Whether the whole box is shown
+    // (never for a shape of box that can't be shown whole: dt_corner.js)
     get whole() {
+        if ((this.design !== null) && !wholeBox(this.design).available) {
+            return false;
+        }
         if (this.wholeChoice !== null) {
             return this.wholeChoice;
         }

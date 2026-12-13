@@ -83,6 +83,13 @@ their widest, and together they exactly fill the board's width.
     "height": 30,
     "tails": 1
   },
+  "box": {
+    "corner": "sides",
+    "sides": 4,
+    "angle": 90,
+    "splay": "none",
+    "splayAngle": 15
+  },
   "double": {
     "enabled": false,
     "inlay": 1.5
@@ -93,10 +100,10 @@ their widest, and together they exactly fill the board's width.
 | Field | Meaning | Limits / choices |
 |-------|---------|------------------|
 | `name` | The design's name | text, up to 200 characters |
-| `boards.width` | Width of the boards across the joint | 5 to 2000 |
+| `boards.width` | Width of the boards across the joint, measured along the corner (the end line): for splayed boards, a little more than their width square to their edges | 5 to 2000 |
 | `boards.tailThickness`, `boards.pinThickness` | Thicknesses of the tail board and pin board | 1 to 200 |
 | `boards.sameThickness` | Keep the two thicknesses the same when either is changed (if missing: whether they are the same) | `true` / `false` |
-| `boards.tailLength`, `boards.pinLength` | Lengths of the boards (for a whole box), or `null` | 10 to 5000, or `null` |
+| `boards.tailLength`, `boards.pinLength` | Lengths of the boards (for a whole box), or `null`: along the outside face at the bottom edge (for splayed boards, which are longer at the top) | 10 to 5000, or `null` |
 | `joint.style` | `through`, `lapped` (half-blind), `secretLap`, `secretMitre` | |
 | `joint.lap` | Thickness of the lap (lapped and secret joints) | 0.1 to the thinner board's thickness less 0.5 |
 | `joint.angle` | `{ "kind": "ratio", "ratio": n }` for 1:n, or `{ "kind": "degrees", "degrees": a }` | 1° to 40° |
@@ -121,6 +128,12 @@ their widest, and together they exactly fill the board's width.
 | `lid.pin` | `whole`: which inner pin the cut goes through, from the top edge (1 = the first after the edge pin) | 1 to 100 |
 | `lid.height` | `parts`: from the top edge to the middle of the cut | 1 to the board's width |
 | `lid.tails` | `parts`: how many of the tails are in the lid (the rest are in the body) | 1 to the number of tails less 1 |
+| `box` | The shape of the box (added in version 1; if missing: a square box with upright boards) | |
+| `box.corner` | How the corner's angle in plan is given: `sides` (a regular box with that many sides) or `angle` | |
+| `box.sides` | `sides`: the number of sides (4: a square corner; 6: 120°) | 3 to 12 |
+| `box.angle` | `angle`: the corner's angle in plan, inside the box, in degrees | 40 to 160 |
+| `box.splay` | Which boards lean outwards (as in a hopper): `none`, `tail`, `pin` or `both` | |
+| `box.splayAngle` | How far they lean, in degrees from upright | 0 to 40 |
 | `double` | Double (inlay) dovetails (added in version 1; if missing: none) | |
 | `double.enabled` | Whether a contrasting inlay lines each socket in the pin board | `true` / `false` |
 | `double.inlay` | The inlay's thickness: across each sloping side (measured along the end line) and at the shoulder; the tails are slimmer and shorter by it | 0.2 to 5, and at most a quarter of the tail board's thickness |

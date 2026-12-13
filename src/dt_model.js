@@ -42,6 +42,9 @@ export const LIMITS = {
     offset: [0.5, 1000],        // how much wider one board is at an offset edge
     kerf: [0, 20],              // the saw cut for a lid (with any allowance)
     inlay: [0.2, 5],            // the inlay lining the sockets of a double dovetail
+    sides: [3, 12],             // sides of a polygonal box
+    cornerAngle: [40, 160],     // the corner's angle in plan (degrees), when given as an angle
+    splay: [0, 40],             // how far splayed boards lean (degrees from upright)
 };
 
 // Choices
@@ -55,6 +58,11 @@ export const EDGE_TREATMENTS = ['plain', 'mitre', 'offset'];
 export const OFFSET_BOARDS = ['tail', 'pin'];
 // How a lid's saw gap is balanced
 export const LID_BALANCES = ['whole', 'parts'];
+// How the corner's angle (in plan) is given: by the number of sides of a
+// regular box, or as an angle
+export const CORNER_KINDS = ['sides', 'angle'];
+// Which boards are splayed (lean outwards, as in a hopper)
+export const SPLAYS = ['none', 'tail', 'pin', 'both'];
 
 // The settings of one edge (top or bottom) of a new design
 function defaultEdge() {
@@ -132,6 +140,19 @@ export function defaultDesign() {
             // and how many of the tails are in the lid
             height: 30,
             tails: 1,
+        },
+        // The shape of the box: the corner's angle in plan (between the
+        // boards' outside faces) and whether the boards lean outwards.  A
+        // square box has four sides; a hexagonal box six (120° corners).
+        box: {
+            corner: 'sides',
+            sides: 4,
+            // The corner's angle (degrees) when corner is 'angle'
+            angle: 90,
+            // Which boards lean outwards (as in a hopper), and how far
+            // (degrees from upright)
+            splay: 'none',
+            splayAngle: 15,
         },
         // Double (inlay) dovetails: a thin layer of a contrasting wood lines
         // each socket in the pin board (both sloping sides and the
@@ -299,6 +320,13 @@ export function normaliseDesign(input) {
     d.lid.pin = Math.round(number(lid.pin, d.lid.pin, 1, LIMITS.tails[1]));
     d.lid.height = number(lid.height, Math.min(d.lid.height, width / 2), 1, width);
     d.lid.tails = Math.round(number(lid.tails, d.lid.tails, 1, LIMITS.tails[1]));
+    const bx = object(src.box);
+    d.box.corner = choice(bx.corner, d.box.corner, CORNER_KINDS);
+    d.box.sides = Math.round(number(bx.sides, d.box.sides, LIMITS.sides[0], LIMITS.sides[1]));
+    d.box.angle = number(bx.angle, d.box.angle, LIMITS.cornerAngle[0], LIMITS.cornerAngle[1]);
+    d.box.splay = choice(bx.splay, d.box.splay, SPLAYS);
+    d.box.splayAngle = number(bx.splayAngle, d.box.splayAngle, LIMITS.splay[0], LIMITS.splay[1]);
+
     const dbl = object(src.double);
     d.double.enabled = (dbl.enabled === true);
     d.double.inlay = number(dbl.inlay, d.double.inlay, LIMITS.inlay[0], LIMITS.inlay[1]);

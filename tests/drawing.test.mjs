@@ -161,3 +161,33 @@ test('double dovetails: the inlay outlines the tails and lines the pins\' sides'
     assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge' }).length, 1);
     assert.equal(find(drawing, { board: 'inlay', view: 'edge' }).length, 0);
 });
+
+test('angled boxes: each face in its true shape, the positions along the end line unchanged', () => {
+    const square = drawingFor(design());
+    const hex = drawingFor(design({ box: { sides: 6 } }));
+    // The same marks along the end line
+    assert.deepEqual(hex.dimensions.ticks, square.dimensions.ticks);
+    // The faces stretched away from the corner by 1 / sin 120°
+    const stretch = 1 / Math.sin((120 * Math.PI) / 180);
+    const tails = (d) => find(d, { board: 'tail', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
+    tails(hex).forEach((s, k) => close(polygonArea(s.points), stretch * polygonArea(tails(square)[k].points)));
+    const pins = (d) => find(d, { board: 'pin', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
+    pins(hex).forEach((s, k) => close(polygonArea(s.points), stretch * polygonArea(pins(square)[k].points)));
+    // The top edge, seen from above: the pin board runs off at 120° to the tail board
+    const edge = find(hex, { view: 'edge', board: 'pin' })[0].points;
+    const [x0, y0] = edge[0];
+    const [x1, y1] = edge[1];
+    close(Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI), -30);
+    // ... to the right of the faces
+    const facesRight = Math.max(...hex.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x)));
+    const edgeLeft = Math.min(...hex.shapes.filter((s) => (s.view === 'edge')).flatMap((s) => s.points.map(([x]) => x)));
+    assert.ok(edgeLeft > facesRight);
+    // Splayed: the faces are sheared, the corner still along the x axis
+    const hopper = drawingFor(design({ box: { splay: 'both', splayAngle: 20 } }));
+    assert.deepEqual(hopper.dimensions.ticks, square.dimensions.ticks);
+    const tailFace = find(hopper, { board: 'tail', surface: 'face', view: 'faces' })[0].points;
+    // (The top edge's corner on the fold stays put; further along the
+    // board, the top edge has moved along: the board is wider at the top)
+    close(tailFace[0][1], 0);
+    assert.ok(tailFace[3][0] > tailFace[0][0]);
+});

@@ -10,6 +10,10 @@ import { numberField, textField, selectField, segmentedField, checkboxField, but
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
 import { pinWidthForChisel, fitElements } from './dt_layout.js';
 import { LIMITS } from './dt_model.js';
+import { cornerAngle } from './dt_corner.js';
+
+// The numbers of sides offered in the corner select (any other can be typed)
+const COMMON_SIDES = [3, 4, 5, 6, 8];
 
 // When a setting used by the layout generators is changed while the layout
 // is custom, the layout goes back to being generated (in the last
@@ -31,6 +35,9 @@ export class Panels {
         // degrees (the design only says ratio or degrees, so whether the
         // user wants to type another ratio is kept here)
         this.angleChoice = null;
+        // Likewise for the box's corner: a common number of sides, another
+        // number of sides, or an angle
+        this.cornerChoice = null;
 
         this.tabBar = element('div', 'dt-tabs', parent);
         this.tabBar.setAttribute('role', 'tablist');
@@ -155,6 +162,19 @@ export class Panels {
         return 'ratio';
     }
 
+    // The corner select's value for a design: one of the common numbers
+    // of sides, 'sides' (another number) or 'angle'
+    cornerChoiceFor(design) {
+        const box = design.box;
+        if (box.corner === 'angle') {
+            return 'angle';
+        }
+        if ((this.cornerChoice !== 'sides') && COMMON_SIDES.includes(box.sides)) {
+            return String(box.sides);
+        }
+        return 'sides';
+    }
+
     buildJoint(panel) {
         const ctx = this.ctx;
         const s = element('div', 'dt-column', panel);
@@ -234,6 +254,75 @@ export class Panels {
             visible: (d) => (this.angleChoiceFor(d) === 'degrees'),
             get: (d) => ((d.joint.angle.kind === 'degrees') ? d.joint.angle.degrees : ratioToDegrees(d.joint.angle.ratio)),
             set: (d, v) => { d.joint.angle = { kind: 'degrees', degrees: v }; },
+        }));
+        this.buildBox(element('div', 'dt-column', panel));
+    }
+
+    // The shape of the box (dt_corner.js): the corner's angle in plan and
+    // any splay
+    buildBox(c) {
+        const ctx = this.ctx;
+        this.add(selectField(c, ctx, {
+            labelKey: 'box.corner', hintKey: 'box.cornerHint',
+            choices: [
+                { value: '4', labelKey: 'box.corner.4' },
+                { value: '6', labelKey: 'box.corner.6' },
+                { value: '8', labelKey: 'box.corner.8' },
+                { value: '3', labelKey: 'box.corner.3' },
+                { value: '5', labelKey: 'box.corner.5' },
+                { value: 'sides', labelKey: 'box.corner.sides' },
+                { value: 'angle', labelKey: 'box.corner.angle' },
+            ],
+            get: (d) => this.cornerChoiceFor(d),
+            set: (d, v) => {
+                this.cornerChoice = v;
+                if (v === 'angle') {
+                    // Start from the current corner's angle
+                    d.box.angle = Math.round(cornerAngle(d) * 10) / 10;
+                    d.box.corner = 'angle';
+                }
+                else if (v === 'sides') {
+                    // Start from the number of sides nearest the current angle
+                    d.box.sides = Math.max(LIMITS.sides[0], Math.min(LIMITS.sides[1], Math.round(360 / (180 - Math.min(179, cornerAngle(d))))));
+                    d.box.corner = 'sides';
+                }
+                else {
+                    d.box.sides = Number(v);
+                    d.box.corner = 'sides';
+                }
+            },
+        }));
+        this.add(numberField(c, ctx, {
+            labelKey: 'box.sides', unitKey: 'unit.none', decimals: 0, step: 1, min: LIMITS.sides[0], max: LIMITS.sides[1],
+            visible: (d) => (this.cornerChoiceFor(d) === 'sides'),
+            get: (d) => d.box.sides,
+            set: (d, v) => { d.box.sides = Math.round(v); },
+        }));
+        this.add(numberField(c, ctx, {
+            labelKey: 'box.angle', unitKey: 'unit.degrees', decimals: 1, min: LIMITS.cornerAngle[0], max: LIMITS.cornerAngle[1],
+            slider: { min: LIMITS.cornerAngle[0], max: LIMITS.cornerAngle[1], step: 0.5 },
+            visible: (d) => (d.box.corner === 'angle'),
+            get: (d) => d.box.angle,
+            set: (d, v) => { d.box.angle = v; },
+        }));
+        this.add(selectField(c, ctx, {
+            labelKey: 'box.splay', hintKey: 'box.splayHint',
+            choices: [
+                { value: 'none', labelKey: 'box.splay.none' },
+                { value: 'tail', labelKey: 'box.splay.tail' },
+                { value: 'pin', labelKey: 'box.splay.pin' },
+                { value: 'both', labelKey: 'box.splay.both' },
+            ],
+            get: (d) => d.box.splay,
+            set: (d, v) => { d.box.splay = v; },
+        }));
+        this.add(numberField(c, ctx, {
+            labelKey: 'box.splayAngle', hintKey: 'box.splayAngleHint', unitKey: 'unit.degrees', decimals: 1,
+            min: LIMITS.splay[0], max: LIMITS.splay[1],
+            slider: { min: 0, max: LIMITS.splay[1], step: 0.5 },
+            visible: (d) => (d.box.splay !== 'none'),
+            get: (d) => d.box.splayAngle,
+            set: (d, v) => { d.box.splayAngle = v; },
         }));
     }
 

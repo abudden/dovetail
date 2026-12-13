@@ -3,7 +3,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadManifold } from '../src/dt_manifold.js';
-import { meshesFor, boardLengths } from '../src/dt_solids.js';
+import { meshesFor, boardLengths, solidsFor } from '../src/dt_solids.js';
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { layoutFor, toCustom, setPinShape } from '../src/dt_layout.js';
 
@@ -232,4 +232,90 @@ test('double dovetails: the inlay lines the sockets, taken from the tails', () =
     const lappedParts = meshesFor(wasm, lapped, false);
     assert.ok(lappedParts[2].volume > 0);
     assert.ok(lappedParts[2].volume < expected);
+});
+
+// The largest volume shared by any two of the parts, each moved along its
+// apart direction by distance
+function worstOverlap(parts, distance) {
+    const moved = parts.map((p) => p.manifold.translate(p.apart.map((v) => v * distance)));
+    let worst = 0;
+    for (let i = 0; i < moved.length; i++) {
+        for (let j = i + 1; j < moved.length; j++) {
+            const common = moved[i].intersect(moved[j]);
+            worst = Math.max(worst, common.volume());
+            common.delete();
+        }
+    }
+    for (const m of moved) {
+        m.delete();
+    }
+    return worst;
+}
+
+test('angled corners: the boards fit and slide apart', () => {
+    const boxes = [
+        { corner: 'sides', sides: 6 },
+        { corner: 'sides', sides: 3 },
+        { corner: 'angle', angle: 100, splay: 'pin', splayAngle: 25 },
+        { corner: 'sides', sides: 4, splay: 'both', splayAngle: 20 },
+    ];
+    for (const box of boxes) {
+        for (const style of ['through', 'lapped', 'secretMitre']) {
+            const d = normaliseDesign({ box, joint: { style }, double: { enabled: (style === 'through') } });
+            const parts = solidsFor(wasm, d, false);
+            assert.equal(parts.length, (style === 'through') ? 3 : 2);
+            for (const p of parts) {
+                assert.ok(p.manifold.volume() > 0);
+            }
+            close(worstOverlap(parts, 0), 0);
+            close(worstOverlap(parts, 1), 0);
+            close(worstOverlap(parts, 20), 0);
+            for (const p of parts) {
+                p.manifold.delete();
+            }
+        }
+    }
+});
+
+test('an angled corner: the joint is the square one, mapped', () => {
+    // Upright boards at 120°: the square joint stretched by 1 / sin 120°
+    // across the corner (level), so the pins take that much more of the
+    // tail board
+    const square = normaliseDesign({});
+    const hex = normaliseDesign({ box: { sides: 6 } });
+    const stretch = 1 / Math.sin((120 * Math.PI) / 180);
+    const pins = pinVolume(square);
+    const length = boardLengths(hex, false).tail;
+    const [tail] = meshesFor(wasm, hex, false);
+    // In plan, the tail board runs from the pin board's outside face (its
+    // end, for through dovetails, is flush with it) to where it is cut
+    // square, length mm along its outside face: beyond the outside
+    // corner, the pin board's face (at 30° to the tail board's end) adds a
+    // triangle 12 mm by 12 tan 30°
+    const triangle = (12 * (12 * Math.tan(Math.PI / 6))) / 2;
+    close(tail.volume, (((12 * length) + triangle) * 120) - (pins * stretch), 1e-2);
+});
+
+test('whole angled boxes: every board fits, and the box comes apart', () => {
+    for (const box of [{ sides: 6 }, { sides: 8, splay: 'both', splayAngle: 10 }, { sides: 4, splay: 'tail', splayAngle: 15 }]) {
+        const d = normaliseDesign({ box, boards: { tailLength: 150, pinLength: 120 } });
+        const parts = solidsFor(wasm, d, true);
+        assert.equal(parts.length, box.sides);
+        assert.equal(parts.filter((p) => (p.board === 'tail')).length, box.sides / 2);
+        close(worstOverlap(parts, 0), 0);
+        close(worstOverlap(parts, 5), 0);
+        // All the tail boards are alike, and so are the pin boards
+        const volumes = parts.map((p) => p.manifold.volume());
+        parts.forEach((p, i) => {
+            const like = parts.findIndex((q) => (q.board === p.board));
+            close(volumes[i], volumes[like], 1e-3);
+            p.manifold.delete();
+        });
+    }
+    // A box with an odd number of sides can only be shown as a corner
+    const odd = solidsFor(wasm, normaliseDesign({ box: { sides: 5 } }), true);
+    assert.deepEqual(odd.map((p) => p.name), ['tail', 'pin']);
+    for (const p of odd) {
+        p.manifold.delete();
+    }
 });

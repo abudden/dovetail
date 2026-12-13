@@ -50,6 +50,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_model.js` | The design: defaults, checking, design files (no browser dependencies) |
 | `dt_layout.js` | The layout engine: the widths of the pins and tails, and editing them (no browser dependencies) |
 | `dt_angles.js` | Dovetail angles: ratios, degrees and slopes (no browser dependencies) |
+| `dt_corner.js` | Angled boxes: maps the square corner onto corners of any angle and splayed boards (no browser dependencies) |
 | `dt_i18n.js` | Translation: `t(key, params)` and number formatting (no browser dependencies) |
 | `strings/en-GB.js` | Every piece of text the application shows, in UK English |
 | `dt_styles.js`, `dt_icons.js`, `dt_dom.js` | Helpers: CSS, toolbar icons, building elements |

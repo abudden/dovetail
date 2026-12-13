@@ -31,11 +31,15 @@
 // shoulder), and on the tail board's face it runs along each pin's
 // sloping sides.  The tails are slimmer by it; the pins are as laid out.
 //
-// Only through dovetails are drawn so far; other styles are added in later
-// milestones.
+// Angled boxes (dt_corner.js): everything is worked out for a square
+// corner, as above, and then each face is mapped to its true shape,
+// unfolded about the corner (which stays along the x axis, so positions
+// along the end line are unchanged), and the edge view to the top edge's
+// true shape, seen from above.
 
 import { layoutFor, pinOutline } from './dt_layout.js';
 import { jointShape, visibleEndGrain, edgeSection, boardOverhangs } from './dt_joint.js';
+import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 
 // How much of each board is shown beyond the joint: enough to see the
 // boards, but not so much that the joint is small
@@ -148,10 +152,23 @@ export function drawingFor(design) {
         }
     });
 
+    // ---- Angled boxes: the faces in their true shapes ----
+    const maps = faceMaps(cornerGeometry(design));
+    for (const s of shapes) {
+        // (Each shape is on one face or the other: y <= 0 is the pin
+        // board's, y >= 0 the tail board's)
+        const map = s.points.every(([, y]) => (y <= 1e-9)) ? maps.pin : maps.tail;
+        s.points = s.points.map((point) => mapPoint(map, point));
+    }
+    const facesRight = Math.max(...shapes.map((s) => Math.max(...s.points.map(([x]) => x))));
+
     // ---- The edge view (the top edge of the corner) ----
+    // Drawn with the outer corner at x = 0 and then moved to the right of
+    // the faces
     const gap = Math.max(12, 0.12 * width);
-    const ex = width + Math.max(over.tail.bottom, over.pin.bottom) + gap;    // the outer corner
+    const ex = 0;    // the outer corner
     const edgeShown = 3 * Math.max(tailThickness, pinThickness);
+    const firstEdgeShape = shapes.length;
     // Tail board running down, its outside face on the left; pin board
     // running right, its outside face at the top
     shapes.push({ board: 'tail', surface: 'face', view: 'edge', element: null, points: rect(ex, pinThickness, ex + tailThickness, edgeShown) });
@@ -172,24 +189,42 @@ export function drawingFor(design) {
     if ((inlay > 0) && (top.kind === 'tail') && (design.edges.top.treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
         shapes.push({ board: 'inlay', surface: 'face', view: 'edge', element: null, points: rect(ex + tailThickness - inlay, shape.endLine, ex + tailThickness, pinThickness) });
     }
+    // The top edge's true shape, seen from above, to the right of the faces
+    const edgeShapes = shapes.slice(firstEdgeShape);
+    for (const s of edgeShapes) {
+        s.points = s.points.map((point) => mapPoint(maps.edge, point));
+    }
+    const edgeLeft = Math.min(...edgeShapes.map((s) => Math.min(...s.points.map(([x]) => x))));
+    const shift = (facesRight + gap) - edgeLeft;
+    for (const s of edgeShapes) {
+        s.points = s.points.map(([x, y]) => [x + shift, y]);
+    }
+    const edgeBottom = Math.max(...edgeShapes.map((s) => Math.max(...s.points.map(([, y]) => y))));
+    const edgeMiddle = (Math.min(...edgeShapes.map((s) => Math.min(...s.points.map(([x]) => x))))
+        + Math.max(...edgeShapes.map((s) => Math.max(...s.points.map(([x]) => x))))) / 2;
 
     // ---- Lines, labels and dimensions ----
     const overhang = Math.max(3, 0.03 * width);
     // The view's lines: 'fold' (the joint line) and 'saw' (a lid's saw cut)
     const lines = [{ style: 'fold', points: [[-overhang, 0], [width + overhang, 0]] }];
-    // A lid's saw cut: its two sides, across both faces
+    // A lid's saw cut: its two sides, across both faces (bent at the fold,
+    // where the faces are at an angle)
     if (layout.cut !== null) {
         for (const x of [layout.cut.centre - (layout.cut.kerf / 2), layout.cut.centre + (layout.cut.kerf / 2)]) {
-            lines.push({ style: 'saw', points: [[x, -pinShown], [x, tailShown]] });
+            lines.push({ style: 'saw', points: [mapPoint(maps.pin, [x, -pinShown]), [x, 0], mapPoint(maps.tail, [x, tailShown])] });
         }
     }
+    // The faces' furthest extents, for the labels and dimensions
+    const faceShapes = shapes.filter((s) => (s.view === 'faces'));
+    const facesTop = Math.min(...faceShapes.map((s) => Math.min(...s.points.map(([, y]) => y))));
+    const facesBottom = Math.max(...faceShapes.map((s) => Math.max(...s.points.map(([, y]) => y))));
     const labels = [
-        { key: 'view.pinBoard', x: width / 2, y: -pinShown, anchor: 'middle', place: 'above' },
-        { key: 'view.tailBoard', x: width / 2, y: tailShown, anchor: 'middle', place: 'below' },
-        { key: 'view.topEdge', x: ex + (edgeShown / 2), y: edgeShown, anchor: 'middle', place: 'below' },
+        { key: 'view.pinBoard', x: width / 2, y: facesTop, anchor: 'middle', place: 'above' },
+        { key: 'view.tailBoard', x: width / 2, y: facesBottom, anchor: 'middle', place: 'below' },
+        { key: 'view.topEdge', x: edgeMiddle, y: edgeBottom, anchor: 'middle', place: 'below' },
     ];
     const dimensions = {
-        y: tailShown,
+        y: facesBottom,
         x0: 0,
         x1: width,
         // The boundaries between the pins and tails, and of any mitres

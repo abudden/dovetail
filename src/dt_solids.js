@@ -33,13 +33,26 @@
 // shoulder (x = the tail board's thickness).  The tails are what is left;
 // the pin board is cut away for both.
 //
-// For a whole box, the corner is mirrored: the box is (pin board length)
-// along x by (tail board length) along y, with a pin board at each end of
-// the tail boards and the other way round.
+// Angled boxes (corners other than 90° in plan, splayed boards): the
+// corner is made as above, in "square coordinates", and then mapped onto
+// the real corner (dt_corner.js), so the tails slide along the pin board
+// there too.  The boards are made long enough in square coordinates
+// that, once mapped, they can be cut square to their length (in plan) at
+// their true lengths.
+//
+// For a whole box, each board is cut at its middle and mirrored there, so
+// it has the same joint at both ends; then the other boards are copies
+// of these two, turned about the box's centre (dt_corner.js wholeBox()).
+// A box with four square corners is (pin board length) along x by (tail
+// board length) along y.
 
 import { layoutFor, pinOutline } from './dt_layout.js';
 import { visibleLength } from './dt_drawing.js';
 import { jointShape, mitredStrips, boardOverhangs } from './dt_joint.js';
+import {
+    cornerGeometry, cornerMatrix, toWorld, wholeBox, reflection, compose, applyLinear, transformMatrix, IDENTITY,
+    apartDirections,
+} from './dt_corner.js';
 
 // Length of each board in a whole box when it isn't given: a box about as
 // long as it is wide, and a bit longer
@@ -198,29 +211,67 @@ function subtractAll(solid, cutters) {
     return result;
 }
 
-// The lengths of the boards: as given, or (if not) enough to show the
-// joint (a corner) or a box about twice as long as it is wide
+// How far the joint reaches along each board (in the world, from the
+// corner, along the board's level direction): what the boards must be
+// longer than
+export function jointReach(design) {
+    const geometry = cornerGeometry(design);
+    const { width, tailThickness: tt, pinThickness: tp } = design.boards;
+    let tail = 0;
+    let pin = 0;
+    for (const a of [0, tt]) {
+        for (const s of [0, tp]) {
+            for (const z of [0, width]) {
+                const p = toWorld(geometry, [a, s, z]);
+                tail = Math.max(tail, dotProduct(p, geometry.tailAlong));
+                pin = Math.max(pin, dotProduct(p, geometry.pinAlong));
+            }
+        }
+    }
+    return { tail, pin };
+}
+
+function dotProduct(u, v) {
+    return (u[0] * v[0]) + (u[1] * v[1]) + (u[2] * v[2]);
+}
+
+// The lengths of the boards (along their outside faces, at the bottom
+// edge): as given, or (if not) enough to show the joint (a corner) or a
+// box about twice as long as it is wide
 export function boardLengths(design, whole) {
     const b = design.boards;
+    const reach = jointReach(design);
     if (whole) {
         const fallback = DEFAULT_BOX_LENGTH * b.width;
         // A box needs room for the joints at both ends
-        const tail = Math.max(b.tailLength ?? fallback, (2 * b.pinThickness) + 1);
-        const pin = Math.max(b.pinLength ?? fallback, (2 * b.tailThickness) + 1);
+        const tail = Math.max(b.tailLength ?? fallback, (2 * reach.tail) + 1);
+        const pin = Math.max(b.pinLength ?? fallback, (2 * reach.pin) + 1);
         return { tail, pin };
     }
-    return { tail: visibleLength(design, b.tailLength), pin: visibleLength(design, b.pinLength) };
+    // A corner shows enough of each board to see the joint (which
+    // reaches further along the boards at an angled corner; for a square
+    // corner this is just the visible length), or the whole board if it
+    // is shorter than that
+    const extra = 2 * Math.max(b.tailThickness, b.pinThickness);
+    const shown = (given, joint) => ((given === null)
+        ? Math.max(visibleLength(design, null), joint + extra)
+        : visibleLength(design, given));
+    return { tail: shown(b.tailLength, reach.tail), pin: shown(b.pinLength, reach.pin) };
 }
 
-// The solids of a design.  whole: a whole box (four boards), otherwise
-// one corner.  Returns [{ name, board ('tail', 'pin' or 'inlay'), grain
-// (the direction of the grain), apart (the direction the board moves when
-// the joints are shown apart), manifold }]; the caller must delete() the
-// manifolds when it has finished with them.
+// The solids of a design.  whole: a whole box (if the box's shape allows
+// one: dt_corner.js wholeBox()), otherwise one corner.  Returns [{ name,
+// board ('tail', 'pin' or 'inlay'), grain (the direction of the grain),
+// apart (the direction the board moves when the joints are shown apart),
+// manifold }]; the caller must delete() the manifolds when it has
+// finished with them.
 export function solidsFor(wasm, design, whole = false) {
     const layout = layoutFor(design);
+    const geometry = cornerGeometry(design);
     const { width, tailThickness, pinThickness } = design.boards;
-    const lengths = boardLengths(design, whole);
+    const shape = wholeBox(design);
+    const isWhole = (whole && shape.available);
+    const lengths = boardLengths(design, isWhole);
     // The joint block, shared between the boards (and any inlay).  What
     // the pin board loses is the tail board's part and the inlay; what
     // the tail board loses is the rest of the block (the pins and inlay).
@@ -240,19 +291,41 @@ export function solidsFor(wasm, design, whole = false) {
     // Offset edges: a board wider than the joint reaches beyond its top
     // (z > width) or bottom (z < 0), right to the corner
     const over = boardOverhangs(design);
-    // Tail board: a block with the pin board's part cut out (at both ends
-    // for a box)
-    let tail = box(wasm, 0, 0, -over.tail.bottom, tailThickness, lengths.tail, width + over.tail.top);
+    // How long the boards are made in square coordinates: their lengths
+    // if the corner is square, and otherwise long enough to reach the
+    // true lengths everywhere once mapped (they are then cut there)
+    //   length      the board's true length
+    //   along       its level direction in the world
+    //   lengthwise  the square coordinates' axis along it (S or A)
+    //   across      the axis through it (A or S), and its thickness
+    const reachFor = (length, along, lengthwise, across, thickness) => {
+        if (geometry.square) {
+            return length;
+        }
+        // The end in square coordinates is slanted in the world: find how
+        // far back from the end its nearest point is (through the board's
+        // thickness and up its width)
+        const zs = [-Math.max(over.tail.bottom, over.pin.bottom), width + Math.max(over.tail.top, over.pin.top)];
+        const lowest = Math.min(0, thickness * dotProduct(across, along))
+            + Math.min(...zs.map((zz) => (zz * dotProduct(geometry.Z, along))));
+        return ((length - lowest) / dotProduct(lengthwise, along)) + 1;
+    };
+    const reach = {
+        tail: reachFor(lengths.tail, geometry.tailAlong, geometry.S, geometry.A, tailThickness),
+        pin: reachFor(lengths.pin, geometry.pinAlong, geometry.A, geometry.S, pinThickness),
+    };
+    // Tail board: a block with the pin board's part cut out
+    let tail = box(wasm, 0, 0, -over.tail.bottom, tailThickness, reach.tail, width + over.tail.top);
     tail = subtractAll(tail, [pinShare()]);
     // Pin board: a block with the tail board's part cut out
-    let pin = box(wasm, 0, 0, -over.pin.bottom, lengths.pin, pinThickness, width + over.pin.top);
+    let pin = box(wasm, 0, 0, -over.pin.bottom, reach.pin, pinThickness, width + over.pin.top);
     pin = subtractAll(pin, [tailShare()]);
     // A lid: the saw cut (the kerf) taken out of both boards, so the lid
     // is shown sawn off
     if (layout.cut !== null) {
         const z0 = width - (layout.cut.centre + (layout.cut.kerf / 2));
         const z1 = width - (layout.cut.centre - (layout.cut.kerf / 2));
-        const slab = () => box(wasm, -1, -1, z0, Math.max(lengths.pin, tailThickness) + 1, Math.max(lengths.tail, pinThickness) + 1, z1);
+        const slab = () => box(wasm, -1, -1, z0, Math.max(reach.pin, tailThickness) + 1, Math.max(reach.tail, pinThickness) + 1, z1);
         if (z1 > z0) {
             tail = subtractAll(tail, [slab()]);
             pin = subtractAll(pin, [slab()]);
@@ -261,48 +334,90 @@ export function solidsFor(wasm, design, whole = false) {
             }
         }
     }
-    // The inlay's grain runs across the joint (it is cut from a thin
-    // strip, as a veneer), and when the joint is shown apart it comes
-    // half way out of the sockets, between the two boards
-    const inlayPart = (name, manifold, apart) => ({ name, board: 'inlay', grain: [0, 0, 1], apart, manifold });
 
-    if (!whole) {
+    // Onto the real corner, and cut to length (in a whole box, at the
+    // middle of each board, which is then mirrored)
+    const cut = isWhole ? 0.5 : 1;
+    if (!geometry.square) {
+        const matrix = cornerMatrix(geometry);
+        const map = (m) => {
+            const result = m.transform(matrix);
+            m.delete();
+            return result;
+        };
+        tail = map(tail);
+        pin = map(pin);
+        if (inlay !== null) {
+            inlay = map(inlay);
+        }
+    }
+    const trim = (m, along, length) => {
+        const result = m.trimByPlane(along.map((v) => -v), -length);
+        m.delete();
+        return result;
+    };
+    if (isWhole || !geometry.square) {
+        tail = trim(tail, geometry.tailAlong, cut * lengths.tail);
+        pin = trim(pin, geometry.pinAlong, cut * lengths.pin);
+    }
+
+    // How the parts come apart (dt_corner.js).  The inlay's grain runs
+    // along the corner (it is cut from a thin strip, as a veneer).
+    const apart = apartDirections(geometry, isWhole);
+    if (!isWhole) {
         const parts = [
-            { name: 'tail', board: 'tail', grain: [0, 1, 0], apart: [-1, 0, 0], manifold: tail },
-            { name: 'pin', board: 'pin', grain: [1, 0, 0], apart: [0, 0, 0], manifold: pin },
+            { name: 'tail', board: 'tail', grain: geometry.tailAlong, apart: apart.tail, manifold: tail },
+            { name: 'pin', board: 'pin', grain: geometry.pinAlong, apart: apart.pin, manifold: pin },
         ];
         if (inlay !== null) {
-            parts.push(inlayPart('inlay', inlay, [-0.5, 0, 0]));
+            parts.push({ name: 'inlay', board: 'inlay', grain: geometry.Z, apart: apart.inlay, manifold: inlay });
         }
         return parts;
     }
 
-    // The other end of each board: the same joint, mirrored about the
-    // board's middle
-    const mirrorY = (m) => m.mirror([0, 1, 0]).translate([0, lengths.tail, 0]);
-    const mirrorX = (m) => m.mirror([1, 0, 0]).translate([lengths.pin, 0, 0]);
-    const pinCut = pinShare();
-    tail = subtractAll(tail, [mirrorY(pinCut)]);
-    pinCut.delete();
-    const tailCut = tailShare();
-    pin = subtractAll(pin, [mirrorX(tailCut)]);
-    tailCut.delete();
-    const parts = [
-        { name: 'tail', board: 'tail', grain: [0, 1, 0], apart: [-1, 0, 0], manifold: tail },
-        { name: 'tail2', board: 'tail', grain: [0, 1, 0], apart: [1, 0, 0], manifold: mirrorX(tail) },
-        { name: 'pin', board: 'pin', grain: [1, 0, 0], apart: [0, 0, 0], manifold: pin },
-        { name: 'pin2', board: 'pin', grain: [1, 0, 0], apart: [0, 0, 0], manifold: mirrorY(pin) },
-    ];
-    if (inlay !== null) {
-        // One at each corner, each coming out with its tail board
-        const other = mirrorY(inlay);
-        parts.push(
-            inlayPart('inlay', inlay, [-0.5, 0, 0]),
-            inlayPart('inlay2', other, [-0.5, 0, 0]),
-            inlayPart('inlay3', mirrorX(inlay), [0.5, 0, 0]),
-            inlayPart('inlay4', mirrorX(other), [0.5, 0, 0]),
-        );
+    // The whole box.  Each board is mirrored about its middle (a plane
+    // square to it), so it has the same joint at both ends
+    const mirrorTail = reflection(geometry.tailAlong, lengths.tail / 2);
+    const mirrorPin = reflection(geometry.pinAlong, lengths.pin / 2);
+    const whole2 = (m, mirror) => {
+        const other = m.transform(transformMatrix(mirror));
+        const result = m.add(other);
+        m.delete();
+        other.delete();
+        return result;
+    };
+    tail = whole2(tail, mirrorTail);
+    pin = whole2(pin, mirrorPin);
+    // The other boards: turned about the box's centre by mirroring in one
+    // board's middle and then the other's (for a box with four square
+    // corners, a half turn)
+    const turn = compose(mirrorPin, mirrorTail);
+    const turns = [IDENTITY];
+    for (let k = 1; k < (shape.sides / 2); k++) {
+        turns.push(compose(turn, turns[k - 1]));
     }
+    const name = (base, k) => ((k === 0) ? base : (base + String(k + 1)));
+    const copy = (m, transform) => ((transform === IDENTITY) ? m : m.transform(transformMatrix(transform)));
+    const parts = [];
+    turns.forEach((g, k) => {
+        parts.push({ name: name('tail', k), board: 'tail', grain: applyLinear(g, geometry.tailAlong), apart: applyLinear(g, apart.tail), manifold: copy(tail, g) });
+    });
+    turns.forEach((g, k) => {
+        parts.push({ name: name('pin', k), board: 'pin', grain: applyLinear(g, geometry.pinAlong), apart: applyLinear(g, apart.pin), manifold: copy(pin, g) });
+    });
+    if (inlay !== null) {
+        // One at each corner: at both ends of each tail board
+        const far = inlay.transform(transformMatrix(mirrorTail));
+        let n = 0;
+        turns.forEach((g) => {
+            for (const m of [inlay, far]) {
+                const corner = (m === inlay) ? g : compose(g, mirrorTail);
+                parts.push({ name: name('inlay', n), board: 'inlay', grain: applyLinear(corner, geometry.Z), apart: applyLinear(corner, apart.inlay), manifold: copy(m, g) });
+                n += 1;
+            }
+        });
+    }
+    // (The first turn's solids are the originals, so nothing is left to free)
     return parts;
 }
 
