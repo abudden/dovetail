@@ -173,3 +173,61 @@ test('setting a width takes the difference from the other tails', () => {
     changed = setElementWidth(locked, 1, 60, true);
     assert.deepEqual(widths(changed), [0, 35, 0, 25, 0, 25, 0, 35, 0]);
 });
+
+// ---- Edges and lids ----
+
+test('mitred edges: the pins and tails are laid out between the mitres', () => {
+    const d = defaultDesign();
+    d.edges.top.treatment = 'mitre';
+    d.edges.top.mitreWidth = 6;
+    d.edges.bottom.treatment = 'mitre';
+    d.edges.bottom.mitreWidth = 10;
+    const layout = layoutFor(normaliseDesign(d));
+    assert.deepEqual(layout.span, { start: 6, end: 110, width: 104 });
+    assert.equal(layout.elements[0].start, 6);
+    assert.ok(Math.abs(layout.elements[layout.elements.length - 1].end - 110) < 1e-9);
+    // Offset edges don't change the layout
+    d.edges.top.treatment = 'offset';
+    d.edges.bottom.treatment = 'offset';
+    assert.equal(layoutFor(normaliseDesign(d)).span.width, 120);
+});
+
+test('a lid laid out with the whole box: the cut pin is wider by the kerf', () => {
+    const d = defaultDesign();
+    d.lid.enabled = true;
+    d.lid.kerf = 2;
+    d.lid.pin = 1;
+    const layout = layoutFor(normaliseDesign(d));
+    const widths = layout.elements.map((e) => e.width);
+    // Four tails: the first inner pin (index 2) is 4 + 2; the tails are all equal
+    assert.equal(widths[2], 6);
+    const tails = widths.filter((w, i) => ((i % 2) === 1));
+    assert.ok(tails.every((w) => (Math.abs(w - tails[0]) < 1e-9)));
+    assert.ok(Math.abs(tails[0] - ((120 - (4 * 4) - 6) / 4)) < 1e-9);
+    assert.equal(layout.cut.index, 2);
+    assert.ok(Math.abs(layout.cut.centre - (layout.elements[2].start + 3)) < 1e-9);
+    // A pin that doesn't exist: a warning, and no cut
+    d.lid.pin = 9;
+    const none = layoutFor(normaliseDesign(d));
+    assert.equal(none.cut, null);
+    assert.ok(none.warnings.some((w) => (w.key === 'layout.warning.noCutPin')));
+});
+
+test('a lid and body laid out on their own', () => {
+    const d = defaultDesign();
+    d.layout.mode = 'ends';
+    d.layout.edgeWidth = 6;
+    d.lid.enabled = true;
+    d.lid.balance = 'parts';
+    d.lid.height = 40;
+    d.lid.tails = 1;
+    d.lid.kerf = 2;
+    const layout = layoutFor(normaliseDesign(d));
+    const widths = layout.elements.map((e) => e.width);
+    // Lid: 6 + tail + (6 + 2 + 6) + three tails of the body + 6
+    assert.equal(widths.length, 9);
+    assert.equal(widths[2], 14);
+    assert.ok(Math.abs(widths[1] - (39 - 12)) < 1e-9);
+    // The cut is at the lid's height
+    assert.ok(Math.abs(layout.cut.centre - 40) < 1e-9);
+});

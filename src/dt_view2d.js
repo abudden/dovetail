@@ -27,6 +27,7 @@ export const WOOD_COLOURS = {
 const OUTLINE = '#3b2a1e';
 const FOLD = '#2f6fbf';
 const DIMENSION = '#4a5260';
+const SAW = '#c0392b';              // a lid's saw cut
 const SELECTED = '#2f6fbf';         // the selected pin or tail's outline
 const TAP_DISTANCE = 6;            // pixels a tap may move before it's a pan
 
@@ -184,7 +185,12 @@ export class View2D {
         }
         for (const line of this.drawing.lines) {
             const points = line.points.map(([x, y]) => this.toScreen(x, y).map((v) => v.toFixed(2)).join(',')).join(' ');
-            parts.push(`<polyline points="${points}" fill="none" stroke="${FOLD}" stroke-width="1" stroke-dasharray="6 4" class="dt-fold"/>`);
+            if (line.style === 'saw') {
+                parts.push(`<polyline points="${points}" fill="none" stroke="${SAW}" stroke-width="1.2" stroke-dasharray="2 3" class="dt-saw"/>`);
+            }
+            else {
+                parts.push(`<polyline points="${points}" fill="none" stroke="${FOLD}" stroke-width="1" stroke-dasharray="6 4" class="dt-fold"/>`);
+            }
         }
         for (const label of this.drawing.labels) {
             const [x, y] = this.toScreen(label.x, label.y);

@@ -33,7 +33,7 @@
 
 import { layoutFor } from './dt_layout.js';
 import { visibleLength } from './dt_drawing.js';
-import { jointShape } from './dt_joint.js';
+import { jointShape, mitredStrips, boardOverhangs } from './dt_joint.js';
 
 // Length of each board in a whole box when it isn't given: a box about as
 // long as it is wide, and a bit longer
@@ -133,15 +133,14 @@ export function tailPart(wasm, design, layout) {
         // The tail board's lap (behind the pin board's lap)
         part = consume(part, box(wasm, 0, endLine, 0, tailLap, tp, width), 'add');
     }
+    // The tail board's side of a mitre from the outside corner (0, 0) to
+    // the inside corner (tt, tp): the side towards its own length (larger y)
+    const tailSide = () => hull(wasm, [
+        [0, 0, -big], [tt, tp, -big], [0, tp, -big],
+        [0, 0, width + big], [tt, tp, width + big], [0, tp, width + big],
+    ]);
     if (mitre) {
-        // Secret mitre: the laps meet in a mitre from the outside corner
-        // (0, 0) to the inside corner (tt, tp); the tail board has the side
-        // of it towards its own length (larger y).  The edge pins (or
-        // tails) are mitred right through.
-        const tailSide = () => hull(wasm, [
-            [0, 0, -big], [tt, tp, -big], [0, tp, -big],
-            [0, 0, width + big], [tt, tp, width + big], [0, tp, width + big],
-        ]);
+        // Secret mitre: the laps meet in the mitre
         // Inside the laps: the tails (as cut above, less the tail lap)
         const inner = box(wasm, tailLap, endLine, -big, tt + big, tp + big, width + big);
         part = consume(part, inner, 'intersect');
@@ -150,16 +149,17 @@ export function tailPart(wasm, design, layout) {
             consume(box(wasm, 0, 0, 0, tt, tp, width), box(wasm, tailLap, endLine, -big, tt + big, tp + big, width + big), 'subtract'),
             tailSide(), 'intersect');
         part = consume(part, laps, 'add');
-        // The edge elements: the tail board's side of the mitre, whatever
-        // they are, over the width they have on the end line
-        const n = layout.elements.length;
-        const edges = (n === 1) ? [layout.elements[0]] : [layout.elements[0], layout.elements[n - 1]];
-        for (const e of edges) {
-            // The strip of the joint block across the element's width
-            const strip = () => box(wasm, 0, 0, width - e.end, tt, tp, width - e.start);
-            part = consume(part, strip(), 'subtract');
-            part = consume(part, consume(strip(), tailSide(), 'intersect'), 'add');
+    }
+    // Strips mitred right through (mitred edges, and a secret mitre's edge
+    // pins or tails): the tail board has its side of the mitre
+    for (const [start, end] of mitredStrips(design, layout)) {
+        if ((end - start) <= 1e-9) {
+            continue;
         }
+        // The strip of the joint block across those positions
+        const strip = () => box(wasm, 0, 0, width - end, tt, tp, width - start);
+        part = consume(part, strip(), 'subtract');
+        part = consume(part, consume(strip(), tailSide(), 'intersect'), 'add');
     }
     return part;
 }
@@ -196,7 +196,6 @@ export function boardLengths(design, whole) {
 // joints are shown apart), manifold }]; the caller must delete() the
 // manifolds when it has finished with them.
 export function solidsFor(wasm, design, whole = false) {
-    const { Manifold } = wasm;
     const layout = layoutFor(design);
     const { width, tailThickness, pinThickness } = design.boards;
     const lengths = boardLengths(design, whole);
@@ -204,13 +203,27 @@ export function solidsFor(wasm, design, whole = false) {
     const tailShare = () => tailPart(wasm, design, layout);
     const pinShare = () => consume(box(wasm, 0, 0, 0, tailThickness, pinThickness, width), tailShare(), 'subtract');
 
+    // Offset edges: a board wider than the joint reaches beyond its top
+    // (z > width) or bottom (z < 0), right to the corner
+    const over = boardOverhangs(design);
     // Tail board: a block with the pin board's part cut out (at both ends
     // for a box)
-    let tail = Manifold.cube([tailThickness, lengths.tail, width]);
+    let tail = box(wasm, 0, 0, -over.tail.bottom, tailThickness, lengths.tail, width + over.tail.top);
     tail = subtractAll(tail, [pinShare()]);
     // Pin board: a block with the tail board's part cut out
-    let pin = Manifold.cube([lengths.pin, pinThickness, width]);
+    let pin = box(wasm, 0, 0, -over.pin.bottom, lengths.pin, pinThickness, width + over.pin.top);
     pin = subtractAll(pin, [tailShare()]);
+    // A lid: the saw cut (the kerf) taken out of both boards, so the lid
+    // is shown sawn off
+    if (layout.cut !== null) {
+        const z0 = width - (layout.cut.centre + (layout.cut.kerf / 2));
+        const z1 = width - (layout.cut.centre - (layout.cut.kerf / 2));
+        const slab = () => box(wasm, -1, -1, z0, Math.max(lengths.pin, tailThickness) + 1, Math.max(lengths.tail, pinThickness) + 1, z1);
+        if (z1 > z0) {
+            tail = subtractAll(tail, [slab()]);
+            pin = subtractAll(pin, [slab()]);
+        }
+    }
 
     if (!whole) {
         return [

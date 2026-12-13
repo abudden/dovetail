@@ -70,6 +70,18 @@ their widest, and together they exactly fill the board's width.
     "chisel": 2,
     "symmetric": true,
     "elements": null
+  },
+  "edges": {
+    "top": { "treatment": "plain", "mitreWidth": 6, "offsetBoard": "tail", "offset": 6 },
+    "bottom": { "treatment": "plain", "mitreWidth": 6, "offsetBoard": "tail", "offset": 6 }
+  },
+  "lid": {
+    "enabled": false,
+    "kerf": 2,
+    "balance": "whole",
+    "pin": 1,
+    "height": 30,
+    "tails": 1
   }
 }
 ```
@@ -92,4 +104,16 @@ their widest, and together they exactly fill the board's width.
 | `layout.progression` | Each tail's width as a percentage change on the one outside it (`progression` mode) | −90 to 400 |
 | `layout.chisel` | Width of the narrowest chisel available | 0.5 to 100 |
 | `layout.symmetric` | Whether editing by hand keeps the layout symmetrical | `true` / `false` |
-| `layout.elements` | `custom` mode only (otherwise `null`): the pins and tails from the top edge, `[{ "kind": "pin" \| "tail", "width": w, "locked": false }]`.  They must alternate, be an odd number, and include a tail; the widths are fitted to the board's width when read | |
+| `layout.elements` | `custom` mode only (otherwise `null`): the pins and tails from the top edge, `[{ "kind": "pin" \| "tail", "width": w, "locked": false }]`.  They must alternate, be an odd number, and include a tail; the widths are fitted to the width laid out (the board's width less any mitred edges) when read | |
+| `edges.top`, `edges.bottom` | Each edge of the joint (added in version 1; if missing: plain) | |
+| `edges.*.treatment` | `plain`; `mitre` (mitred right through over `mitreWidth` from the edge; the pins and tails are laid out between the mitres); `offset` (the `offsetBoard` boards are wider than the others by `offset` at this edge) | |
+| `edges.*.mitreWidth` | Width of a mitred edge | 0.5 to a quarter of the board's width |
+| `edges.*.offsetBoard` | Which boards are wider at an offset edge: `tail` or `pin` | |
+| `edges.*.offset` | How much wider | 0.5 to 1000 |
+| `lid` | A lid to be sawn off the box (added in version 1; if missing: none) | |
+| `lid.enabled` | Whether there is one | `true` / `false` |
+| `lid.kerf` | Width of the saw cut, with any allowance for cleaning up: the cut pin is this much wider | 0 to 20 |
+| `lid.balance` | `whole`: laid out over the whole width (the box shut), with the cut pin wider; `parts`: the lid and the body each laid out on its own, with half pins at the cut (and at the edges) | |
+| `lid.pin` | `whole`: which inner pin the cut goes through, from the top edge (1 = the first after the edge pin) | 1 to 100 |
+| `lid.height` | `parts`: from the top edge to the middle of the cut | 1 to the board's width |
+| `lid.tails` | `parts`: how many of the tails are in the lid (the rest are in the body) | 1 to the number of tails less 1 |

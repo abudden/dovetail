@@ -38,6 +38,9 @@ export const LIMITS = {
     tails: [1, 100],
     progression: [-90, 400],     // per cent
     chisel: [0.5, 100],
+    mitre: [0.5, 500],          // width of a mitred edge
+    offset: [0.5, 1000],        // how much wider one board is at an offset edge
+    kerf: [0, 20],              // the saw cut for a lid (with any allowance)
 };
 
 // Choices
@@ -45,6 +48,24 @@ export const STYLES = ['through', 'lapped', 'secretLap', 'secretMitre'];
 export const LAYOUT_MODES = ['equal', 'ends', 'progression', 'custom'];
 export const EDGE_KINDS = ['pins', 'tails'];
 export const ELEMENT_KINDS = ['pin', 'tail'];
+// What is done at each edge of the joint (top and bottom)
+export const EDGE_TREATMENTS = ['plain', 'mitre', 'offset'];
+// Which board is wider at an offset edge
+export const OFFSET_BOARDS = ['tail', 'pin'];
+// How a lid's saw gap is balanced
+export const LID_BALANCES = ['whole', 'parts'];
+
+// The settings of one edge (top or bottom) of a new design
+function defaultEdge() {
+    return {
+        // plain, mitre (the corner mitred over mitreWidth from the edge),
+        // or offset (one board wider than the other by offset)
+        treatment: 'plain',
+        mitreWidth: 6,
+        offsetBoard: 'tail',
+        offset: 6,
+    };
+}
 
 // A new design: a small box corner with four tails, through dovetails at 1:7
 export function defaultDesign() {
@@ -92,6 +113,24 @@ export function defaultDesign() {
             // The pins and tails, in order from the top edge ('custom' mode
             // only; null otherwise): [{ kind: 'pin'|'tail', width, locked }]
             elements: null,
+        },
+        // The top and bottom edges of the joint
+        edges: { top: defaultEdge(), bottom: defaultEdge() },
+        // A lid to be sawn off the box: the saw cut goes through one of the
+        // pins, made wider by the kerf (and any allowance for cleaning up)
+        lid: {
+            enabled: false,
+            kerf: 2,
+            // whole: laid out over the whole width (box shut), the cut
+            // pin made wider; parts: the lid and the body each laid out on
+            // their own, each with half pins at the cut
+            balance: 'whole',
+            // whole: which inner pin is cut (1 = nearest the top edge)
+            pin: 1,
+            // parts: the lid's height (top edge to the middle of the cut)
+            // and how many of the tails are in the lid
+            height: 30,
+            tails: 1,
         },
     };
 }
@@ -215,6 +254,35 @@ export function normaliseDesign(input) {
     }
     if (d.layout.mode !== 'custom') {
         d.layout.elements = null;
+    }
+
+    const e = object(src.edges);
+    for (const side of ['top', 'bottom']) {
+        const s = object(e[side]);
+        const edge = d.edges[side];
+        edge.treatment = choice(s.treatment, edge.treatment, EDGE_TREATMENTS);
+        edge.mitreWidth = number(s.mitreWidth, edge.mitreWidth, LIMITS.mitre[0], LIMITS.mitre[1]);
+        edge.offsetBoard = choice(s.offsetBoard, edge.offsetBoard, OFFSET_BOARDS);
+        edge.offset = number(s.offset, edge.offset, LIMITS.offset[0], LIMITS.offset[1]);
+    }
+    // The mitres leave at least half the width for the dovetails
+    for (const side of ['top', 'bottom']) {
+        d.edges[side].mitreWidth = Math.min(d.edges[side].mitreWidth, width / 4);
+    }
+
+    const lid = object(src.lid);
+    d.lid.enabled = (lid.enabled === true);
+    d.lid.kerf = number(lid.kerf, d.lid.kerf, LIMITS.kerf[0], LIMITS.kerf[1]);
+    d.lid.balance = choice(lid.balance, d.lid.balance, LID_BALANCES);
+    d.lid.pin = Math.round(number(lid.pin, d.lid.pin, 1, LIMITS.tails[1]));
+    d.lid.height = number(lid.height, Math.min(d.lid.height, width / 2), 1, width);
+    d.lid.tails = Math.round(number(lid.tails, d.lid.tails, 1, LIMITS.tails[1]));
+    // A lid laid out on its own has half pins at its edges (and so does the body)
+    if (d.lid.enabled && (d.lid.balance === 'parts')) {
+        d.layout.edges = 'pins';
+        // ... and at least one tail in each part
+        d.layout.tails = Math.max(2, d.layout.tails);
+        d.lid.tails = Math.min(d.lid.tails, d.layout.tails - 1);
     }
     return d;
 }

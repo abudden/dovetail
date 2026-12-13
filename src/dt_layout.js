@@ -89,11 +89,83 @@ function shareWidth(total, weights) {
     return weights.map((w) => ((total * w) / sum));
 }
 
-// The widths generated from the settings (any mode but custom), as a list
-// of elements { kind, width, locked }
-export function generateElements(design) {
+// The part of the width that is laid out with pins and tails: all of it,
+// less any mitred edges (docs/design.md, "Edges").  { start, end, width }
+// in mm from the top edge.
+export function layoutSpan(design) {
     const { width } = design.boards;
-    const { mode, edges, tails: count, pinWidth, progression } = design.layout;
+    const top = design.edges.top;
+    const bottom = design.edges.bottom;
+    const start = (top.treatment === 'mitre') ? top.mitreWidth : 0;
+    const end = width - ((bottom.treatment === 'mitre') ? bottom.mitreWidth : 0);
+    return { start, end, width: end - start };
+}
+
+// The index of the pin the lid's saw cut goes through, among elements
+// (null if there's no lid, or no such pin).  Laid out as a whole, it's
+// the lid.pin'th inner pin from the top; with the lid and body laid out on
+// their own, it's the pin between them.
+export function cutPinIndex(design, elements) {
+    const lid = design.lid;
+    if (!lid.enabled) {
+        return null;
+    }
+    const n = elements.length;
+    let index;
+    if (lid.balance === 'parts') {
+        index = 2 * lid.tails;
+    }
+    else {
+        // The inner pins (not at the edges), from the top
+        const inner = [];
+        for (let i = 1; i < (n - 1); i++) {
+            if (elements[i].kind === 'pin') {
+                inner.push(i);
+            }
+        }
+        index = (lid.pin <= inner.length) ? inner[lid.pin - 1] : null;
+    }
+    if ((index === null) || (index <= 0) || (index >= (n - 1)) || (elements[index].kind !== 'pin')) {
+        return null;
+    }
+    return index;
+}
+
+// The widths generated from the settings (any mode but custom), as a list
+// of elements { kind, width, locked }, for a lid's saw gap if there is one
+export function generateElements(design) {
+    const span = layoutSpan(design);
+    const lid = design.lid;
+    if (!lid.enabled) {
+        return generateRow(design, span.width, design.layout.tails);
+    }
+    if (lid.balance === 'parts') {
+        // The lid (from the top of the span to the cut) and the body (from
+        // the cut to the bottom), each laid out on its own with half pins
+        // at both ends; the pins either side of the cut, with the kerf
+        // between them, make the cut pin
+        const lidWidth = (lid.height - span.start) - (lid.kerf / 2);
+        const bodyWidth = (span.end - lid.height) - (lid.kerf / 2);
+        const top = generateRow(design, lidWidth, lid.tails);
+        const bottom = generateRow(design, bodyWidth, design.layout.tails - lid.tails);
+        const cut = { kind: 'pin', width: top[top.length - 1].width + lid.kerf + bottom[0].width, locked: false };
+        return top.slice(0, -1).concat([cut]).concat(bottom.slice(1));
+    }
+    // The whole width laid out less the kerf, which is then added to the
+    // cut pin (so that, once sawn, its halves are like the others)
+    const elements = generateRow(design, span.width - lid.kerf, design.layout.tails);
+    const index = cutPinIndex(design, elements);
+    if (index === null) {
+        // No such pin: laid out as if there were no lid (layoutFor warns)
+        return generateRow(design, span.width, design.layout.tails);
+    }
+    elements[index].width += lid.kerf;
+    return elements;
+}
+
+// One row of elements generated from the settings, width wide with count tails
+function generateRow(design, width, count) {
+    const { mode, edges, pinWidth, progression } = design.layout;
     // The edge pins/tails' width: in 'equal' mode the same as the others
     const edgeWidth = (mode === 'equal') ? null : design.layout.edgeWidth;
     const usesProgression = (mode === 'progression');
@@ -164,7 +236,7 @@ export function fitElements(elements, width) {
 // The elements of a design's layout, whatever the mode
 export function layoutElements(design) {
     if ((design.layout.mode === 'custom') && (design.layout.elements !== null)) {
-        return fitElements(design.layout.elements, design.boards.width);
+        return fitElements(design.layout.elements, layoutSpan(design).width);
     }
     return generateElements(design);
 }
@@ -183,16 +255,20 @@ export function layoutElements(design) {
 //   taper      depth × slope
 //   narrowestPin   the narrowest inner pin's width at the end line and at
 //              the bottom of the joint (null if there are no inner pins)
+//   span       the part of the width laid out (layoutSpan())
+//   cut        the lid's saw cut: { index (of the cut pin), centre
+//              (position of the middle of the cut), kerf }, or null
 //   warnings   [{ key, params }]: problems to tell the user about (keys of
 //              the string tables)
 export function layoutFor(design) {
     const raw = layoutElements(design);
+    const span = layoutSpan(design);
     const depth = jointDepth(design);
     const slope = angleSlope(design.joint.angle);
     const taper = depth * slope;
     const elements = [];
     const boundaries = [];
-    let position = 0;
+    let position = span.start;
     raw.forEach((e, i) => {
         let edge = null;
         if (i === 0) {
@@ -235,7 +311,22 @@ export function layoutFor(design) {
             }
         }
     }
-    return { elements, boundaries, depth, slope, taper, narrowestPin, warnings };
+    // The lid's saw cut, in the middle of its pin
+    let cut = null;
+    if (design.lid.enabled) {
+        const index = cutPinIndex(design, elements);
+        if (index === null) {
+            warnings.push({ key: 'layout.warning.noCutPin', params: {} });
+        }
+        else {
+            const e = elements[index];
+            cut = { index, centre: (e.start + e.end) / 2, kerf: design.lid.kerf };
+            if (e.width < design.lid.kerf) {
+                warnings.push({ key: 'layout.warning.kerf', params: { width: e.width, kerf: design.lid.kerf } });
+            }
+        }
+    }
+    return { elements, boundaries, depth, slope, taper, narrowestPin, span, cut, warnings };
 }
 
 // The inner pins' width on the end line that makes their widest part (at
@@ -294,7 +385,8 @@ function addChange(changes, i, c) {
 }
 
 // Moves the boundary between elements index and index + 1 to a new
-// position (mm from the top edge), resizing those two elements (and, if
+// position (mm from the start of the elements: the top edge, or the end of
+// a mitre there), resizing those two elements (and, if
 // symmetric, the mirror image of the boundary the other way).  Locked
 // elements don't change: if one would, nothing moves.  Returns the new
 // elements.

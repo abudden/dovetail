@@ -27,6 +27,17 @@
 //
 // The end line (where the layout is measured) is where the tail board's
 // end meets the pin board: y = 0 for through dovetails, y = lap otherwise.
+//
+// Each edge (top and bottom) of the joint can also be:
+//   mitre         the corner is mitred right through over mitreWidth from
+//                 the edge (e.g. to hide a groove for a bottom panel): it
+//                 looks like a mitre from the edge and like dovetails from
+//                 the faces.  The pins and tails are laid out between the
+//                 mitres (dt_layout.js layoutSpan()).
+//   offset        one board (offsetBoard) is wider than the other by
+//                 offset, so the end pin or tail projects into free space
+//                 (as on some tea caddies); beyond the other board's edge
+//                 the wider board runs right to the corner.
 
 // The joint's dimensions for a design:
 //   endLine    y of the end line
@@ -57,15 +68,56 @@ export function visibleEndGrain(design) {
     };
 }
 
-// The joint block's cross-section on the top (or bottom) edge, where the
-// element at the edge (a pin or a tail) is cut: { pin: [polygons], tail:
-// [polygons] }, each polygon a list of [x, y] points.
-export function edgeSection(design, edgeKind) {
+// The positions (along the end line, from the top edge) that are mitred
+// right through: [[start, end], ...]: mitred edges, and a secret mitre's
+// edge elements.  layout: from layoutFor().
+export function mitredStrips(design, layout) {
+    const strips = [];
+    const { width } = design.boards;
+    if (design.edges.top.treatment === 'mitre') {
+        strips.push([0, layout.span.start]);
+    }
+    if (design.edges.bottom.treatment === 'mitre') {
+        strips.push([layout.span.end, width]);
+    }
+    if (design.joint.style === 'secretMitre') {
+        const n = layout.elements.length;
+        strips.push([layout.elements[0].start, layout.elements[0].end]);
+        if (n > 1) {
+            strips.push([layout.elements[n - 1].start, layout.elements[n - 1].end]);
+        }
+    }
+    return strips;
+}
+
+// How far each board reaches beyond the joint's top and bottom edges (the
+// offset edges): { tail: { top, bottom }, pin: { top, bottom } }
+export function boardOverhangs(design) {
+    const result = { tail: { top: 0, bottom: 0 }, pin: { top: 0, bottom: 0 } };
+    for (const side of ['top', 'bottom']) {
+        const edge = design.edges[side];
+        if (edge.treatment === 'offset') {
+            result[edge.offsetBoard][side] = edge.offset;
+        }
+    }
+    return result;
+}
+
+// The joint block's cross-section on the top (or bottom, side) edge, where
+// the element at the edge (a pin or a tail) is cut: { pin: [polygons],
+// tail: [polygons] }, each polygon a list of [x, y] points.
+export function edgeSection(design, edgeKind, side = 'top') {
     const { tailThickness: tt, pinThickness: tp } = design.boards;
     const { style, endLine, tailLap } = jointShape(design);
     const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     const result = { pin: [], tail: [] };
-    if (style === 'secretMitre') {
+    const edge = design.edges[side];
+    if (edge.treatment === 'offset') {
+        // Seen from the edge, the wider board covers the corner
+        result[edge.offsetBoard].push(rect(0, 0, tt, tp));
+        return result;
+    }
+    if ((style === 'secretMitre') || (edge.treatment === 'mitre')) {
         // A mitre from the outside corner to the inside corner
         result.pin.push([[0, 0], [tt, 0], [tt, tp]]);
         result.tail.push([[0, 0], [tt, tp], [0, tp]]);
