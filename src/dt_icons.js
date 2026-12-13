@@ -9,6 +9,10 @@ const svg = (body) => ('<svg viewBox="0 0 24 24" width="20" height="20" fill="no
     + 'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>');
 
 export const ICONS = {
+    // A frame round a square: zoom to fit
+    fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/>'),
+    // A dimension line with arrows and end bars
+    dimensions: svg('<path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/>'),
     // A window with a smaller frame inside it
     fullWindow: svg('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 9V8h3M17 9V8h-3M7 15v1h3M17 15v1h-3"/>'),
     // Corners pointing outwards, and inwards to exit

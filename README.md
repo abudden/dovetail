@@ -10,6 +10,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 
 * The application shell: toolbar, drawing area, full window and full screen.
 * All text the application shows comes from a table of strings (`src/strings/en-GB.js`), so it can be translated.
+* The 2D view: the "unfolded corner" (both boards' outside faces, opened out along the joint) and the top edge of the corner, with the positions of the pins and tails; pan and zoom with the mouse, touch or keyboard (see [docs/keyboard.md](docs/keyboard.md)).
 * The design model and design files (`docs/file-format.md`), and the layout engine: equal spacing, different ends, progressions and custom layouts edited by hand, with pins fitted to the narrowest chisel.
 
 ## How it works
@@ -27,6 +28,8 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dovetail.js` | Entry point: checks the browser can run the application and starts it |
 | `dt_main.js` | Creates the application and switches on its features |
 | `dt_app.js` | The application shell: toolbar, drawing area, full window/screen, keyboard |
+| `dt_drawing.js` | The 2D drawing's geometry, in millimetres (no browser dependencies) |
+| `dt_view2d.js` | The 2D view: draws it as SVG; pan and zoom |
 | `dt_model.js` | The design: defaults, checking, design files (no browser dependencies) |
 | `dt_layout.js` | The layout engine: the widths of the pins and tails, and editing them (no browser dependencies) |
 | `dt_angles.js` | Dovetail angles: ratios, degrees and slopes (no browser dependencies) |

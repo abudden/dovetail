@@ -87,10 +87,12 @@ export const BASE_CSS = `
     position: relative;
     flex: 1;
     min-height: 330px;
+    height: 420px;
     overflow: hidden;
     background: linear-gradient(#f6f8fb, #e9edf2);
     touch-action: none;
 }
+.dt-root.dt-fullwindow .dt-view, .dt-root:fullscreen .dt-view { height: auto; }
 .dt-message {
     position: absolute;
     inset: 0;

@@ -9,6 +9,8 @@ import { addStyles, BASE_CSS } from './dt_styles.js';
 import { element } from './dt_dom.js';
 import { ICONS } from './dt_icons.js';
 import { t } from './dt_i18n.js';
+import { defaultDesign } from './dt_model.js';
+import { createView2D } from './dt_view2d.js';
 
 export class App {
     // root: the page's #dovetail element, which the application fills
@@ -27,10 +29,13 @@ export class App {
         this.toolbar.setAttribute('role', 'toolbar');
         this.toolbar.setAttribute('aria-label', t('toolbar.label'));
         this.view = element('div', 'dt-view', root);
-        this.message = element('div', 'dt-message', this.view);
+        // The design being worked on
+        this.design = defaultDesign();
+        this.view2d = createView2D(this.view, addStyles);
+        this.view2d.onInteract = () => this.root.focus({ preventScroll: true });
 
         this.buildToolbar();
-        this.showPlaceholder();
+        this.view2d.setDesign(this.design);
         this.updateButtons();
 
         root.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -61,6 +66,8 @@ export class App {
     }
 
     buildToolbar() {
+        this.addButton('fit', 'toolbar.fit', () => this.view2d.fit());
+        this.addButton('dimensions', 'toolbar.dimensions', () => this.view2d.setShowDimensions(!this.view2d.showDimensions));
         // Everything else goes before this spacer, on the left; the window
         // controls stay on the right
         this.toolbarFeatures = element('span', 'dt-spacer', this.toolbar);
@@ -70,6 +77,8 @@ export class App {
 
     // Shows the buttons' current states (active, icon, tooltip)
     updateButtons() {
+        this.buttons.dimensions.classList.toggle('dt-active', this.view2d.showDimensions);
+        this.buttons.dimensions.setAttribute('aria-pressed', String(this.view2d.showDimensions));
         const full = this.root.classList.contains('dt-fullwindow');
         this.buttons.fullWindow.classList.toggle('dt-active', full);
         this.setButtonTitle(this.buttons.fullWindow, full ? 'toolbar.exitFullWindow' : 'toolbar.fullWindow');
@@ -100,14 +109,14 @@ export class App {
     }
 
     // ---------------------------------------------------------------------
-    // The drawing area
+    // The design
     // ---------------------------------------------------------------------
 
-    // Until the 2D view exists (milestone 2), say what is coming
-    showPlaceholder() {
-        this.message.innerHTML = '';
-        element('div', 'dt-big', this.message).textContent = t('app.placeholder.title');
-        element('div', '', this.message).textContent = t('app.placeholder.body');
+    // Replaces the design being worked on, and shows it
+    setDesign(design) {
+        this.design = design;
+        this.view2d.setDesign(design);
+        this.updateButtons();
     }
 
     // ---------------------------------------------------------------------
@@ -115,9 +124,19 @@ export class App {
     // ---------------------------------------------------------------------
 
     onKeyDown(e) {
+        // Only keys pressed with the application itself focused (not, say,
+        // typing in a text box in it)
+        if (e.target !== this.root) {
+            return;
+        }
         if ((e.key === 'Escape') && this.root.classList.contains('dt-fullwindow')) {
             this.toggleFullWindow();
             e.preventDefault();
+            return;
+        }
+        if (this.view2d.onKeyDown(e)) {
+            e.preventDefault();
+            this.updateButtons();
         }
     }
 }

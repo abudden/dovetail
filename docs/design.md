@@ -75,6 +75,27 @@ are properties of the elements; marking-out positions on the other lines
 (tail baseline, inside face) are the end-line positions moved by the
 taper.
 
+## The 2D view
+
+**Chosen:** the drawing's geometry (`src/dt_drawing.js`, no browser
+dependencies) is worked out in millimetres: the "unfolded corner" (both
+outside faces opened out along the joint line, the tail board below and
+the pin board above, sharing the width across the page, the top edge on
+the left) and, to its right, the top edge of the corner seen end on.  The
+view (`src/dt_view2d.js`) keeps a centre and a scale, and redraws the
+whole SVG in screen pixels whenever either changes; text and lines then
+stay the same size at any zoom.  The view refits itself when the design or
+the window's size changes, until the user pans or zooms.
+
+**Alternatives:** an SVG drawn once in millimetres and scaled with its
+`viewBox` (text and line widths would grow and shrink with the zoom, and
+need correcting); a canvas (no easy hit-testing of shapes for selecting
+pins and tails).
+
+**What follows:** the same geometry is used by the SVG and DXF exports;
+shapes carry their board, surface (face or end grain) and layout element,
+so they can be coloured, labelled and selected.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
