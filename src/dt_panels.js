@@ -54,8 +54,10 @@ export class Panels {
         this.buildJoint(this.addTab('joint', 'tab.joint'));
         this.buildLayout(this.addTab('layout', 'tab.layout'));
         this.buildEdges(this.addTab('edges', 'tab.edges'));
-        // (The export settings are in the export window, dt_export_window.js:
-        // the application builds them there with buildExport())
+        // The export settings are on the Export tab, and in the export window
+        // (dt_export_window.js), which the application builds with
+        // buildExport() too: some people look for one, some for the other
+        this.buildExport(this.addTab('export', 'tab.export'));
         this.select('layout');
     }
 
@@ -619,15 +621,16 @@ export class Panels {
         }));
     }
 
-    // The export window's contents (issue 26: they were the Export tab's): the marking-out list (shown, to copy or download) and
+    // The Export tab's contents, and the export window's: the marking-out list (shown, to copy or download) and
     // the drawing as a Nodus SVG or a DXF.  The settings (measured from
     // which edge, the baseline, the dimensions) are kept in the design.
-    buildExport(panel) {
+    // idSuffix: added to the fields' ids, for the second copy (the window)
+    buildExport(panel, idSuffix = '') {
         const ctx = this.ctx;
         const column = element('div', 'dt-column', panel);
         element('div', 'dt-column-title', column).textContent = t('export.settings');
         this.add(segmentedField(column, ctx, {
-            labelKey: 'export.from', hintKey: 'export.fromHint',
+            labelKey: 'export.from', hintKey: 'export.fromHint', idSuffix,
             choices: [
                 { value: 'top', labelKey: 'export.from.top' },
                 { value: 'bottom', labelKey: 'export.from.bottom' },
@@ -636,12 +639,12 @@ export class Panels {
             set: (d, v) => { d.export.from = v; },
         }));
         this.add(checkboxField(column, ctx, {
-            labelKey: 'export.baseline', hintKey: 'export.baselineHint',
+            labelKey: 'export.baseline', hintKey: 'export.baselineHint', idSuffix,
             get: (d) => d.export.baseline,
             set: (d, v) => { d.export.baseline = v; },
         }));
         this.add(selectField(column, ctx, {
-            labelKey: 'export.dimensions', hintKey: 'export.dimensionsHint',
+            labelKey: 'export.dimensions', hintKey: 'export.dimensionsHint', idSuffix,
             choices: [
                 { value: 'edge', labelKey: 'export.dimensions.edge' },
                 { value: 'chain', labelKey: 'export.dimensions.chain' },

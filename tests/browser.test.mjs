@@ -125,7 +125,7 @@ for (const dev of [false, true]) {
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
-        assert.equal(await page.locator('.dt-tab').count(), 4);
+        assert.equal(await page.locator('.dt-tab').count(), 5);
         // The toolbar (issue 26): New and Export first; Open and Download
         // last before the gap
         const titles = await page.locator('.dt-toolbar > .dt-btn').evaluateAll((bs) => bs.filter((b) => (!b.hidden)).map((b) => b.title));
@@ -723,20 +723,22 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     assert.equal(await page.locator('.dt-export-window').isVisible(), true);
     assert.equal(await exportButton.getAttribute('aria-pressed'), 'true');
     assert.ok(await page.evaluate(() => document.querySelector('.dt-export-window').contains(document.activeElement)));
+    // (The same controls are on the Export tab: these are the window's)
+    const win = page.locator('.dt-export-window');
     // The marking list as it stands, updated as the design changes
-    const list = page.locator('.dt-marking-list');
+    const list = win.locator('.dt-marking-list');
     assert.match(await list.textContent(), /measured from the top edge/);
-    await page.locator('.dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
+    await win.locator('.dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
     assert.equal((await design(page)).export.from, 'bottom');
     assert.match(await list.textContent(), /measured from the bottom edge/);
-    await page.locator('.dt-field', { hasText: 'Positions along the baseline' }).locator('input').check();
+    await win.locator('.dt-field', { hasText: 'Positions along the baseline' }).locator('input').check();
     assert.match(await list.textContent(), /Along the tail board's baseline/);
     await page.screenshot({ path: path.join(output, 'export-tab.png') });
     // The downloads, named after the design
     const fetch = async (label, fileName) => {
         const [download] = await Promise.all([
             page.waitForEvent('download'),
-            page.locator('button', { hasText: label }).click(),
+            win.locator('button', { hasText: label }).click(),
         ]);
         assert.equal(download.suggestedFilename(), fileName);
         const file = path.join(output, fileName);
@@ -776,10 +778,10 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     await page.locator('.dt-tab', { hasText: 'Joint' }).click();
     await page.locator('.dt-field', { hasText: 'Corner' }).locator('select').selectOption('5');
     await exportButton.click();
-    assert.equal(await page.locator('button', { hasText: 'Download STEP: whole box' }).isDisabled(), true);
+    assert.equal(await win.locator('button', { hasText: 'Download STEP: whole box' }).isDisabled(), true);
     // Copy: the clipboard needs permission (granted here)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.locator('button', { hasText: 'Copy marking list' }).click();
+    await win.locator('button', { hasText: 'Copy marking list' }).click();
     await page.waitForSelector('.dt-toast:not([hidden])');
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Dovetail Designer: marking out/);
     // A click on the shaded background closes it too; E opens it again
@@ -788,6 +790,34 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     await page.locator('.dt-svg').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('e');
     assert.equal(await page.locator('.dt-export-window').isVisible(), true);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('the Export tab has the same settings and downloads as the window', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    const tab = page.locator('.dt-panel[data-tab="export"]');
+    assert.equal(await tab.isVisible(), true);
+    assert.match(await tab.locator('.dt-marking-list').textContent(), /measured from the top edge/);
+    // A setting changed on the tab shows in the window too (one design)
+    await tab.locator('.dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
+    assert.equal((await design(page)).export.from, 'bottom');
+    await page.locator('.dt-toolbar .dt-btn[title^="Export"]').click();
+    const win = page.locator('.dt-export-window');
+    assert.match(await win.locator('.dt-marking-list').textContent(), /measured from the bottom edge/);
+    assert.equal(await win.locator('.dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).getAttribute('aria-pressed'), 'true');
+    // Each label still belongs to its own box (the ids differ)
+    const ids = await page.locator('[id^="dt-field-export-"]').evaluateAll((els) => els.map((e) => e.id));
+    assert.equal(new Set(ids).size, ids.length);
+    assert.deepEqual(ids.sort(), ['dt-field-export-dimensions', 'dt-field-export-dimensions-window']);
+    // The tab's downloads work as the window's do
+    await page.keyboard.press('Escape');
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        tab.locator('button', { hasText: 'Download marking list' }).click(),
+    ]);
+    assert.match(download.suggestedFilename(), /\.txt$/);
     assert.deepEqual(errors, []);
     await page.close();
 });

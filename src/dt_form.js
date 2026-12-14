@@ -25,7 +25,9 @@ function numberText(value, decimals) {
 // Common: a row with a label, hidden or disabled as the design requires
 function fieldRow(parent, labelKey, options) {
     const row = element('div', 'dt-field', parent);
-    const id = 'dt-field-' + labelKey.replace(/\./g, '-');
+    // (idSuffix: for a field shown in two places, e.g. the export settings
+    // on the Export tab and in the export window, so the ids stay unique)
+    const id = 'dt-field-' + labelKey.replace(/\./g, '-') + (options.idSuffix || '');
     const label = element('label', 'dt-field-label', row);
     label.textContent = t(labelKey);
     label.htmlFor = id;
