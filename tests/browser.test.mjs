@@ -230,6 +230,47 @@ test('a tip on start-up points at the full-window button (issue 49)', { skip }, 
     await page.close();
 });
 
+test('a long press on a toolbar button shows its tooltip, and does nothing else (issue 52)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    // (The start-up tip goes first)
+    const hide = () => page.locator('.dt-tip').evaluate((e) => e.classList.remove('dt-show'));
+    await page.waitForFunction(() => document.querySelector('.dt-tip').classList.contains('dt-show'));
+    await hide();
+    // A finger held on the 3D button: its tooltip, and still the 2D view
+    const press = (selector, type, extra = {}) => page.locator(selector).evaluate((b, [t, x]) => {
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent(t, {
+            bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true,
+            clientX: r.left + (r.width / 2) + (x.dx || 0), clientY: r.top + (r.height / 2),
+        }));
+    }, [type, extra]);
+    const button = '.dt-btn[title^="The boards in 3D"]';
+    const title = await page.locator(button).getAttribute('title');
+    await press(button, 'pointerdown');
+    await page.waitForTimeout(700);
+    await press(button, 'pointerup');
+    const tip = page.locator('.dt-tip');
+    assert.equal(await tip.evaluate((e) => e.classList.contains('dt-show')), true);
+    assert.equal(await tip.textContent(), title);
+    // The click the browser may send as the finger lifts is swallowed
+    await page.locator(button).evaluate((b) => b.click());
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.viewMode), '2d');
+    assert.equal(await tip.evaluate((e) => e.classList.contains('dt-show')), true);
+    // A quick tap is a press as usual
+    await press(button, 'pointerdown');
+    await press(button, 'pointerup');
+    await page.locator(button).evaluate((b) => b.click());
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.viewMode), '3d');
+    // A finger that moves (a scroll) isn't a long press
+    await hide();
+    await press('.dt-btn[title^="The joint in 2D"]', 'pointerdown');
+    await press('.dt-btn[title^="The joint in 2D"]', 'pointermove', { dx: 30 });
+    await page.waitForTimeout(700);
+    assert.equal(await tip.evaluate((e) => e.classList.contains('dt-show')), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('fits a phone screen', { skip }, async () => {
     const { page, errors } = await openPage(false, { width: 390, height: 844 });
     const box = await page.locator('#dovetail').boundingBox();

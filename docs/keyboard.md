@@ -17,6 +17,9 @@ The keyboard shortcuts work when the application has the keyboard focus
 
 (On a Mac, Cmd works in place of Ctrl.)
 
+On a touch screen, holding a finger on a toolbar button for half a second
+shows what the button does (its tooltip), without pressing it.
+
 ## Layout
 
 | Action | Mouse or touch | Keyboard |

@@ -24,6 +24,7 @@ import { FORM_CSS } from './dt_form.js';
 import { Panels, PANELS_CSS } from './dt_panels.js';
 import { Help, HELP_CSS } from './dt_help.js';
 import { LayoutStrip, STRIP_CSS } from './dt_strip.js';
+import { addLongPressTips } from './dt_longpress.js';
 import { PresetBar, PRESETS_CSS, applyPreset } from './dt_presets.js';
 import { loadSetting, saveSetting } from './dt_storage.js';
 import { Mode3D } from './dt_mode3d.js';
@@ -34,6 +35,8 @@ const AUTOSAVE_DELAY = 500;
 const TOAST_TIME = 6000;
 // How long the start-up tip about the full-window button stays (ms)
 const TIP_TIME = 5000;
+// How long a long-pressed button's tooltip stays (ms)
+const LONG_PRESS_TIP_TIME = 4000;
 // The application is laid out side by side when it fills a window at
 // least this wide (pixels)
 const WIDE = 960;
@@ -153,6 +156,9 @@ export class App {
         });
 
         this.buildToolbar();
+        // On a touch screen, holding a toolbar button shows its tooltip
+        // (issue 52)
+        addLongPressTips(this.toolbar, (button, text) => this.showTip(button, text, LONG_PRESS_TIP_TIME));
         this.refresh();
 
         root.addEventListener('keydown', (e) => this.onKeyDown(e));

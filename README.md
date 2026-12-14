@@ -55,6 +55,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_export_svg.js`, `dt_export_dxf.js` | The drawing as a Nodus SVG and as a DXF (no browser dependencies) |
 | `dt_export_window.js` | The export window: the export settings, downloads and marking-out list, over the application |
 | `dt_help.js` | The help panel and the first-visit welcome card |
+| `dt_longpress.js` | Long-press tips: a toolbar button's tooltip, on a touch screen (shared with the STEP Viewer) |
 | `dt_brep.js` | A solid's triangles as flat faces bounded by loops of edges, for the STEP export (no browser dependencies) |
 | `dt_export_step.js` | The boards as a STEP file (AP214): an assembly of solids (no browser dependencies) |
 | `dt_panels.js`, `dt_form.js` | The settings tabs, and the form controls they are made of |
