@@ -449,6 +449,38 @@ test('rounding the layout to the rule\'s marks: previewed, then applied (issue 2
     await page.close();
 });
 
+test('Reset to defaults puts every setting back, keeping the name (issue 29)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const defaults = await page.evaluate(() => JSON.stringify(window.dovetailDesigner.design));
+    await page.evaluate(() => {
+        const app = window.dovetailDesigner;
+        app.change((d) => {
+            d.name = 'Tea caddy';
+            d.boards.width = 90;
+            d.layout.tails = 6;
+            d.joint.style = 'lapped';
+        });
+        app.history.endGroup();
+    });
+    const changed = await page.evaluate(() => JSON.stringify(window.dovetailDesigner.design));
+    // There from every tab, beside them
+    for (const tab of ['Boards', 'Export']) {
+        await page.locator('.dt-tab', { hasText: tab }).click();
+        assert.equal(await page.locator('.dt-reset').isVisible(), true);
+    }
+    await page.locator('.dt-reset').click();
+    const reset = await design(page);
+    assert.equal(reset.name, 'Tea caddy');
+    assert.deepEqual({ ...reset, name: '' }, JSON.parse(defaults));
+    await page.waitForSelector('.dt-toast:not([hidden])');
+    assert.match(await page.locator('.dt-toast').textContent(), /back to its default/);
+    // One step to undo
+    await page.evaluate(() => window.dovetailDesigner.undo());
+    assert.equal(await page.evaluate(() => JSON.stringify(window.dovetailDesigner.design)), changed);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('presets change the layout but keep the boards', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-preset', { hasText: 'Tails at edges' }).click();

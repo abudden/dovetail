@@ -117,6 +117,8 @@ export class App {
             // Shows a design in the drawing without changing anything (null:
             // back to the design itself), with a note over the drawing
             preview: (design, note = null) => this.preview(design, note),
+            // The Reset to defaults button (under the view, by the tabs)
+            resetDefaults: () => this.resetDefaults(),
         };
         this.strip = new LayoutStrip(this.controls, ctx);
         this.panels = new Panels(this.controls, ctx);
@@ -469,6 +471,17 @@ export class App {
         this.selected = null;
         this.setDesign(defaultDesign());
         this.refitViews();
+    }
+
+    // Every setting back to its default (issue 29), keeping the design's
+    // name (unlike New, which starts a new design): one step to undo, and
+    // a message says so
+    resetDefaults() {
+        const name = this.design.name;
+        this.selected = null;
+        this.setDesign({ ...defaultDesign(), name });
+        this.refitViews();
+        this.showToast(t('reset.done'));
     }
 
     // ---------------------------------------------------------------------

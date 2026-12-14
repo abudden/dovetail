@@ -46,7 +46,15 @@ export class Panels {
         // number of sides, or an angle
         this.cornerChoice = null;
 
-        this.tabBar = element('div', 'dt-tabs', parent);
+        // The row of tabs, with the Reset to defaults button at its right-hand
+        // end (issue 29: there from every tab, but apart from the tabs)
+        const tabRow = element('div', 'dt-tabs-row', parent);
+        this.tabBar = element('div', 'dt-tabs', tabRow);
+        const reset = element('button', 'dt-reset', tabRow);
+        reset.type = 'button';
+        reset.textContent = t('reset.button');
+        reset.title = t('reset.hint');
+        reset.addEventListener('click', () => ctx.resetDefaults());
         this.tabBar.setAttribute('role', 'tablist');
         this.body = element('div', 'dt-tab-panels', parent);
         this.tabs = [];
@@ -726,7 +734,14 @@ export class Panels {
 }
 
 export const PANELS_CSS = `
-.dt-tabs { display: flex; flex-wrap: wrap; border-top: 1px solid var(--dt-border); border-bottom: 1px solid #dde2e8; background: #fafbfc; padding: 0 6px; }
+.dt-tabs-row { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--dt-border); border-bottom: 1px solid #dde2e8; background: #fafbfc; padding: 0 6px; }
+.dt-tabs { display: flex; flex-wrap: wrap; flex: 1 1 auto; }
+.dt-root button.dt-reset {
+    all: unset; margin: 3px 4px 3px auto; padding: 3px 10px; border: 1px solid var(--dt-border); border-radius: 5px;
+    --dt-fg: var(--dt-muted); background: #fff; cursor: pointer; font: inherit; font-size: 13px; pointer-events: auto;
+}
+.dt-root button.dt-reset:hover { border-color: var(--dt-accent); --dt-fg: var(--dt-accent); }
+.dt-root button.dt-reset:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: 1px; }
 .dt-root button.dt-tab { all: unset; padding: 7px 12px; --dt-fg: var(--dt-muted); border-bottom: 2px solid transparent; cursor: pointer; font: inherit; pointer-events: auto; }
 .dt-root button.dt-tab.dt-on { --dt-fg: #1d4f91; border-bottom-color: var(--dt-accent); font-weight: 600; }
 .dt-root button.dt-tab:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: -2px; }
