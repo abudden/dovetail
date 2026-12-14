@@ -348,6 +348,7 @@ export default {
     'view.pinBoard': 'Pin board (outside face)',
     'view.tailBoard': 'Tail board (outside face)',
     'view.topEdge': 'Top edge',
+    'view.bottomEdge': 'Bottom edge',
 
     // The 3D view
     'view3d.description': 'The boards in 3D',

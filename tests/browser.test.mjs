@@ -116,11 +116,11 @@ for (const dev of [false, true]) {
         // The loading message has been replaced by the application
         assert.equal(await page.locator('.dovetail-starting').count(), 0);
         assert.equal(await page.locator('#dovetail.dt-root .dt-toolbar').count(), 1);
-        // The 2D view: the two boards' faces, the end grain in the joint and the edge view
+        // The 2D view: the two boards' faces, the end grain in the joint and the edge views
         assert.equal(await page.locator('.dt-svg polygon[data-board="tail"][data-surface="end"]').count(), 4);
         assert.equal(await page.locator('.dt-svg polygon[data-board="pin"][data-surface="end"]').count(), 5);
-        assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 3);
-        assert.match(await page.locator('.dt-svg').textContent(), /Pin board.*Tail board.*Top edge/);
+        assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 6);
+        assert.match(await page.locator('.dt-svg').textContent(), /Pin board.*Tail board.*Top edge.*Bottom edge/);
         // The buttons have their (translated) tooltips
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
         // The controls: the layout strip, the tabs and the presets

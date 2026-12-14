@@ -10,7 +10,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 
 * The application shell: toolbar, drawing area, full window and full screen.
 * All text the application shows comes from a table of strings (`src/strings/en-GB.js`), so it can be translated.
-* The 2D view: the "unfolded corner" (both boards' outside faces, opened out along the joint) and the top edge of the corner, with the positions of the pins and tails; pan and zoom with the mouse, touch or keyboard (see [docs/keyboard.md](docs/keyboard.md)).
+* The 2D view: the "unfolded corner" (both boards' outside faces, opened out along the joint) and the top and bottom edges of the corner, either side, with the positions of the pins and tails; pan and zoom with the mouse, touch or keyboard (see [docs/keyboard.md](docs/keyboard.md)).
 * The design model and design files (`docs/file-format.md`), and the layout engine: equal spacing, different ends, progressions and custom layouts edited by hand, with pins fitted to the narrowest chisel.
 * Joint styles: through, lapped (half-blind), secret lapped and secret mitre, with pins or tails at the edges.
 * Edges: each edge plain, mitred (with its width, e.g. to hide a groove) or offset (one pair of boards wider); a lid sawn off through a pin, widened for the saw kerf, with the layout balanced over the whole box or the lid and body separately.
