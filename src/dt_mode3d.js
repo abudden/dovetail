@@ -32,6 +32,9 @@ export class Mode3D {
         // See-through, as chosen with the toolbar's button; null until then:
         // see-through for the secret joints, whose dovetails are hidden
         this.seeThroughChoice = null;
+        // The projection, as chosen with the toolbar's button (issue 53):
+        // perspective on every visit (it isn't saved)
+        this.projection = 'perspective';
         // Whether the solids last built were the whole box (to refit the view when that changes)
         this.builtWhole = null;
         this.apart = false;
@@ -47,6 +50,7 @@ export class Mode3D {
             this.view = new View3D(this.container);
             this.view.renderer.domElement.setAttribute('role', 'img');
             this.view.renderer.domElement.setAttribute('aria-label', t('view3d.description'));
+            this.view.setProjection(this.projection);
             this.showCanvas(this.shown);
             this.controls = new Controls3D(this.view, this.view.renderer.domElement, {
                 zoomToFit: () => this.view.zoomToFit(),
@@ -125,6 +129,14 @@ export class Mode3D {
             return this.seeThroughChoice;
         }
         return (this.design !== null) && ((this.design.joint.style === 'secretLap') || (this.design.joint.style === 'secretMitre'));
+    }
+
+    // 'perspective' or 'orthographic'
+    setProjection(projection) {
+        this.projection = projection;
+        if (this.view) {
+            this.view.setProjection(projection);
+        }
     }
 
     setSeeThrough(seeThrough) {

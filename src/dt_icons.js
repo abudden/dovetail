@@ -27,6 +27,10 @@ export const ICONS = {
     apart: svg('<rect x="2" y="7" width="5" height="10"/><rect x="17" y="7" width="5" height="10"/><path d="M11 12H8M9.5 10.5L8 12l1.5 1.5M13 12h3M14.5 10.5L16 12l-1.5 1.5"/>'),
     // A box drawn with its hidden edges dashed: see-through
     seeThrough: svg('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12v8M4 8l8 4 8-4"/><path d="M4 16l8-4M20 16l-8-4" stroke-dasharray="2 2"/>'),
+    // The STEP viewer's projection icons (issue 53): a frustum narrowing
+    // away (perspective) and a box with parallel edges (orthographic)
+    perspective: svg('<path d="M3 6l7-3v18l-7-3z"/><path d="M10 3l11 4v10l-11 4"/>'),
+    orthographic: svg('<rect x="3" y="5" width="12" height="12"/><path d="M3 5l6-3h12l-6 3M21 2v12l-6 3"/>'),
     // A cube seen from a corner, with an arrow round it: the standard view
     resetView: svg('<path d="M7 9l5-3 5 3v6l-5 3-5-3z"/><path d="M7 9l5 3 5-3M12 12v6"/><path d="M3 12a9 9 0 0 1 15-6.7M18 3v3h-3"/>'),
     // A frame round a square: zoom to fit
