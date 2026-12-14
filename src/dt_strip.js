@@ -17,6 +17,7 @@ import { t } from './dt_i18n.js';
 import { lengthNumber, parseLength, boxText, suitBox, unitLabel, stepLength } from './dt_units.js';
 import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
+import { DEFAULT_PROGRESSION } from './dt_model.js';
 import { angleText, elementName } from './dt_names.js';
 
 export { angleText, elementName };
@@ -144,6 +145,12 @@ export class LayoutStrip {
         }
         else {
             this.ctx.change((d) => {
+                // Choosing Progression with no progression set would look
+                // as if nothing had happened (issue 48): start it from the
+                // default instead (e.g. for designs saved before it was 50%)
+                if ((mode === 'progression') && (d.layout.mode !== 'progression') && (d.layout.progression === 0)) {
+                    d.layout.progression = DEFAULT_PROGRESSION;
+                }
                 d.layout.mode = mode;
                 d.layout.elements = null;
             });

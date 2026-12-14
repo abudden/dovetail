@@ -12,7 +12,7 @@ import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
 import { drawingFor } from './dt_drawing.js';
 import { woodColours } from './dt_view2d.js';
-import { normaliseDesign, cloneDesign, defaultDesign } from './dt_model.js';
+import { normaliseDesign, cloneDesign, defaultDesign, DEFAULT_RATIO, DEFAULT_PROGRESSION } from './dt_model.js';
 import { pinWidthForChisel, jointDepth, jointTaper, toCustom } from './dt_layout.js';
 
 // Rounds to the nearest half millimetre
@@ -30,12 +30,12 @@ function tailsFor(width, spacing) {
 // evenly spaced tails with fairly stout pins
 function standard(d) {
     d.joint.style = 'through';
-    d.joint.angle = { kind: 'ratio', ratio: 7 };
+    d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
     d.layout.mode = 'equal';
     d.layout.edges = 'pins';
     d.layout.tails = tailsFor(d.boards.width, 30);
     d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
-    d.layout.progression = 0;
+    d.layout.progression = DEFAULT_PROGRESSION;
 }
 
 // Each preset: name, the keys of its name and tooltip, and apply(design),
@@ -59,12 +59,12 @@ export const PRESETS = [
         hintKey: 'preset.fine.hint',
         apply(d) {
             d.joint.style = 'through';
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
             d.layout.mode = 'ends';
             d.layout.edges = 'pins';
             d.layout.tails = tailsFor(d.boards.width, 35);
             d.layout.edgeWidth = half(Math.max(3, 0.6 * d.boards.pinThickness));
-            d.layout.progression = 0;
+            d.layout.progression = DEFAULT_PROGRESSION;
             d.layout.pinWidth = pinWidthForChisel(normaliseDesign(d));
         },
     },
@@ -76,12 +76,12 @@ export const PRESETS = [
         hintKey: 'preset.tailsAtEdges.hint',
         apply(d) {
             d.joint.style = 'through';
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
             d.layout.mode = 'equal';
             d.layout.edges = 'tails';
             d.layout.tails = Math.max(2, tailsFor(d.boards.width, 30) + 1);
             d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
-            d.layout.progression = 0;
+            d.layout.progression = DEFAULT_PROGRESSION;
         },
     },
     {
@@ -93,12 +93,12 @@ export const PRESETS = [
         apply(d) {
             d.joint.style = 'lapped';
             d.joint.lap = half(Math.max(1.5, 0.3 * d.boards.pinThickness));
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
             d.layout.mode = 'ends';
             d.layout.edges = 'pins';
             d.layout.tails = tailsFor(d.boards.width, 35);
             d.layout.edgeWidth = half(Math.max(3, 0.6 * d.boards.pinThickness));
-            d.layout.progression = 0;
+            d.layout.progression = DEFAULT_PROGRESSION;
             d.layout.pinWidth = pinWidthForChisel(normaliseDesign(d));
         },
     },
@@ -110,12 +110,12 @@ export const PRESETS = [
         apply(d) {
             d.joint.style = 'secretMitre';
             d.joint.lap = half(Math.max(1.5, 0.3 * Math.min(d.boards.pinThickness, d.boards.tailThickness)));
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
             d.layout.mode = 'equal';
             d.layout.edges = 'pins';
             d.layout.tails = tailsFor(d.boards.width, 30);
             d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
-            d.layout.progression = 0;
+            d.layout.progression = DEFAULT_PROGRESSION;
         },
     },
     {
@@ -213,7 +213,7 @@ export const PRESETS = [
         hintKey: 'preset.progression.hint',
         apply(d) {
             d.joint.style = 'through';
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
+            d.joint.angle = { kind: 'ratio', ratio: DEFAULT_RATIO };
             d.layout.mode = 'progression';
             d.layout.edges = 'pins';
             d.layout.tails = Math.max(3, tailsFor(d.boards.width, 30));

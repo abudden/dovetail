@@ -88,30 +88,33 @@ test('every layout fills the board and is symmetrical', () => {
 
 test('depth and taper depend on the style and angle', () => {
     close(jointDepth(design()), 12);
-    close(jointTaper(design()), 12 / 7);
+    close(jointTaper(design()), 12 / 8);
     const lapped = design({ joint: { style: 'lapped', lap: 4 } });
     close(jointDepth(lapped), 8);
-    close(jointTaper(lapped), 8 / 7);
+    close(jointTaper(lapped), 8 / 8);
 });
 
 test('pins are fitted to the chisel', () => {
-    // 12 mm deep at 1:7: each side moves 12/7 = 1.714 mm.  A 6 mm chisel
-    // needs 6 - 3.43 = 2.57, rounded up to 2.6 mm on the end line
-    const d = design({ layout: { chisel: 6 } });
-    close(pinWidthForChisel(d), 2.6);
+    // 12 mm deep at 1:8: each side moves 12/8 = 1.5 mm.  A 6.5 mm chisel
+    // needs 6.5 - 3 = 3.5 mm on the end line
+    const d = design({ layout: { chisel: 6.5 } });
+    close(pinWidthForChisel(d), 3.5);
     // A 2 mm chisel fits pins that come to a point
     close(pinWidthForChisel(design()), 0);
     // The fitted pins no longer cause a warning
-    const fitted = design({ layout: { chisel: 6, pinWidth: pinWidthForChisel(d) } });
+    const fitted = design({ layout: { chisel: 6.5, pinWidth: pinWidthForChisel(d) } });
     assert.deepEqual(layoutFor(fitted).warnings, []);
-    close(layoutFor(fitted).narrowestPin.atBase, 2.6 + (24 / 7));
+    close(layoutFor(fitted).narrowestPin.atBase, 3.5 + (24 / 8));
+    // ... and a part millimetre is rounded up to the next tenth: a 6.37 mm
+    // chisel needs 3.37, so 3.4
+    close(pinWidthForChisel(design({ layout: { chisel: 6.37 } })), 3.4);
 });
 
 test('problems are reported', () => {
     // Pins too narrow at their widest for the chisel
     const narrow = layoutFor(design({ layout: { chisel: 10 } }));
     assert.equal(narrow.warnings[0].key, 'layout.warning.chisel');
-    close(narrow.warnings[0].params.width, 4 + (24 / 7));
+    close(narrow.warnings[0].params.width, 4 + (24 / 8));
     // Pins so wide that the tails come to nothing
     const crowded = layoutFor(design({ layout: { tails: 10, pinWidth: 10 } }));
     assert.ok(crowded.warnings.some((w) => (w.key === 'layout.warning.noRoom')));
@@ -303,7 +306,7 @@ test('pin outlines: depth and square sides', () => {
     const o = pinOutline(layout.elements[4], layout);
     assert.equal(o.depth, 6);
     assert.equal(o.baseStart, o.start);
-    assert.ok(Math.abs((o.baseEnd - o.end) - (6 / 7)) < 1e-9);
+    assert.ok(Math.abs((o.baseEnd - o.end) - (6 / 8)) < 1e-9);
     // Symmetrical: its mirror image (element 4 of 9 is the centre, so try 2)
     const e = setPinShape(d.layout.elements, 2, 5, 'top', true);
     assert.equal(e[2].depth, 5);

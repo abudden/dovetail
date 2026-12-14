@@ -187,8 +187,8 @@ test('houndstooth: a short pin leaves more of the tail board', () => {
     const shaped = normaliseDesign(d);
     const [tail, pin] = meshesFor(wasm, shaped, false);
     // The part of the pin no longer there: from 6 to 12 mm deep, 4 mm wide
-    // at the end line and widening 1/7 each side per mm
-    const missing = 12 * (((4 + (2 * (6 / 7))) + (4 + (2 * (12 / 7)))) / 2) * 6;
+    // at the end line and widening 1/8 each side per mm
+    const missing = 12 * (((4 + (2 * (6 / 8))) + (4 + (2 * (12 / 8)))) / 2) * 6;
     close(tail.volume, fullTail.volume + missing, 1e-2);
     const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
     close(tail.volume + pin.volume, blocks, 1e-2);
