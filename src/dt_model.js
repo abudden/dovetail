@@ -68,8 +68,8 @@ export const SPLAYS = ['none', 'tail', 'pin', 'both'];
 export const UNITS = ['mm', 'in'];
 // The defaults for a design in inches (issue 38), used when a design still
 // at the metric defaults is changed to inches (and back): 5" boards, 1/2"
-// thick, and a 1/8" chisel; in millimetres
-export const INCH_DEFAULTS = { width: 127, thickness: 12.7, chisel: 3.175 };
+// thick, 5/32" pins and a 1/8" chisel; in millimetres
+export const INCH_DEFAULTS = { width: 127, thickness: 12.7, pinWidth: 3.96875, chisel: 3.175 };
 // Which edge the exports measure from
 export const EXPORT_FROM = ['top', 'bottom'];
 // The exported drawing's dimensions: each mark from the edge, each pin and
@@ -208,8 +208,8 @@ export function defaultDesign() {
 
 // (issue 38) Changes the units a design is shown in.  A design still at
 // the defaults for the units it was in gets the other units' defaults (a
-// new design changed to inches is 5" wide and 1/2" thick, with a 1/8"
-// chisel, not 4.724" and 0.472"); anything already changed is kept, and
+// new design changed to inches is 5" wide and 1/2" thick, with 5/32" pins
+// and a 1/8" chisel, not 4.724" and 0.472"); anything already changed is kept, and
 // shown in the new units.  The chisel's units follow (they can then be
 // changed on their own).  Mutates the design.
 export function setUnits(d, units) {
@@ -217,7 +217,12 @@ export function setUnits(d, units) {
         return;
     }
     const base = defaultDesign();
-    const metric = { width: base.boards.width, thickness: base.boards.tailThickness, chisel: base.layout.chisel };
+    const metric = {
+        width: base.boards.width,
+        thickness: base.boards.tailThickness,
+        pinWidth: base.layout.pinWidth,
+        chisel: base.layout.chisel,
+    };
     const [from, to] = (units === 'in') ? [metric, INCH_DEFAULTS] : [INCH_DEFAULTS, metric];
     const close = (a, b) => (Math.abs(a - b) < 1e-9);
     const boardsAtDefaults = (close(d.boards.width, from.width)
@@ -227,6 +232,10 @@ export function setUnits(d, units) {
         d.boards.width = to.width;
         d.boards.tailThickness = to.thickness;
         d.boards.pinThickness = to.thickness;
+        // (The pins and the chisel too, each if still at its default)
+        if (close(d.layout.pinWidth, from.pinWidth)) {
+            d.layout.pinWidth = to.pinWidth;
+        }
         if (close(d.layout.chisel, from.chisel)) {
             d.layout.chisel = to.chisel;
         }

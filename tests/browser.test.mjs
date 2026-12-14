@@ -469,7 +469,24 @@ test('lengths in inches: the Units choice, fractions, the chisel\'s units and ro
     assert.equal(await boards.locator('.dt-field').last().textContent(), await units.textContent());
     assert.equal(await units.locator('button', { hasText: 'Millimetres' }).getAttribute('aria-pressed'), 'true');
     const width = page.locator('#dt-field-boards-width');
-    assert.equal(await width.getAttribute('type'), 'number');
+    // (A text box, which takes fractions and units)
+    assert.equal(await width.getAttribute('type'), 'text');
+    // In millimetres, a length typed in inches is turned into millimetres
+    await width.fill('4 1/4"');
+    await width.press('Tab');
+    assert.equal((await design(page)).boards.width, 107.95);
+    assert.equal(await width.inputValue(), '107.95');
+    // Up and Down step it to the next whole millimetre
+    await width.focus();
+    await width.press('ArrowUp');
+    assert.equal(await width.inputValue(), '108');
+    assert.equal((await design(page)).boards.width, 108);
+    await width.press('ArrowDown');
+    await width.press('ArrowDown');
+    assert.equal((await design(page)).boards.width, 106);
+    // (Back to the default, so that inches give their defaults)
+    await width.fill('120');
+    await width.press('Tab');
     // Inches: the defaults become 5" wide, 1/2" thick, a 1/8" chisel
     await units.locator('button', { hasText: 'Inches' }).click();
     let d = await design(page);
@@ -477,6 +494,7 @@ test('lengths in inches: the Units choice, fractions, the chisel\'s units and ro
     assert.equal(d.boards.width, 127);
     assert.equal(d.boards.tailThickness, 12.7);
     assert.equal(d.layout.chisel, 3.175);
+    assert.equal(d.layout.pinWidth, 3.96875);
     assert.equal(await width.inputValue(), '5');
     assert.equal(await width.getAttribute('type'), 'text');
     assert.equal(await boards.locator('.dt-field', { has: width }).locator('.dt-unit').textContent(), 'in');
@@ -486,6 +504,14 @@ test('lengths in inches: the Units choice, fractions, the chisel\'s units and ro
     await width.press('Tab');
     assert.equal((await design(page)).boards.width, 114.3);
     assert.equal(await width.inputValue(), '4 1/2');
+    // ... and millimetres, turned into inches
+    const thickness = page.locator('#dt-field-boards-tailThickness');
+    await thickness.fill('6 mm');
+    await thickness.press('Tab');
+    assert.equal((await design(page)).boards.tailThickness, 6);
+    assert.equal(await thickness.inputValue(), '0.236');
+    await thickness.fill('1/2');
+    await thickness.press('Tab');
     // The drawing's dimensions are in inches (the thicknesses: 1/2")
     assert.ok((await page.locator('.dt-dim-text').allTextContents()).includes('1/2'));
     // The chisel: its own mm / in switch, in inches now
@@ -513,7 +539,6 @@ test('lengths in inches: the Units choice, fractions, the chisel\'s units and ro
     assert.equal(d.boards.units, 'mm');
     assert.equal(d.layout.chiselUnits, 'mm');
     assert.equal(await width.inputValue(), '120');
-    assert.equal(await width.getAttribute('type'), 'number');
     await page.locator('.dt-tab', { hasText: 'Layout' }).click();
     assert.deepEqual(await round.allTextContents(), ['Whole mm', 'Half mm']);
     assert.deepEqual(errors, []);

@@ -122,7 +122,7 @@ export default {
     'boards.pinLength': 'Pin board length',
     'boards.lengthHint': 'Only needed to show a whole box',
     'boards.units': 'Units',
-    'boards.unitsHint': 'The units lengths are shown and typed in (inches can be typed as fractions, e.g. 4 1/2)',
+    'boards.unitsHint': 'The units lengths are shown in.  Any box takes fractions (4 1/2) and a length in other units (1 1/4" or 6 mm)',
     'boards.units.mm': 'Millimetres',
     'boards.units.in': 'Inches',
 
@@ -212,7 +212,7 @@ export default {
     'help.start': 'Getting started',
     'help.start.p1': 'The drawing shows one corner of the box opened out flat: the pin board\'s outside face above, the tail board\'s below, folded along the end line (dashed), where the two boards meet at the outside of the corner.  Either side of it are the top and bottom edges of the corner, as seen from above and below, with the boards\' thicknesses: click a thickness to change it.',
     'help.start.h1': '1. The boards',
-    'help.start.p2': 'In the Boards tab, give the width of the boards (across the joint) and the thickness of each.  The tail board has the tails, and the pin board the pins: in a drawer, the sides usually have the tails and the front the pins.  The lengths of the boards are only needed for the whole box in 3D.  Units, at the end, shows every length in millimetres (the default) or inches; inches can be typed as fractions, such as 4 1/2.',
+    'help.start.p2': 'In the Boards tab, give the width of the boards (across the joint) and the thickness of each.  The tail board has the tails, and the pin board the pins: in a drawer, the sides usually have the tails and the front the pins.  The lengths of the boards are only needed for the whole box in 3D.  Units, at the end, shows every length in millimetres (the default) or inches.  Any length can be typed as a fraction, such as 4 1/2, or with its unit, such as 1 1/4" or 6 mm, whatever the units shown; Up and Down step it by a millimetre (or 1/16").',
     'help.start.h2': '2. The joint',
     'help.start.p3': 'The Joint tab chooses the style (through, lapped, secret lapped or secret mitre), the angle of the tails (1:6, 1:8 and so on, or in degrees) and the shape of the box.  The presets below the tabs set up a whole joint at once, keeping your boards; Reset to defaults, beside the tabs, puts every setting back to its default.',
     'help.start.h3': '3. The layout',

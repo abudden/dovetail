@@ -14,7 +14,7 @@
 
 import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
-import { lengthNumber, parseLength, boxText, suitBox, unitLabel } from './dt_units.js';
+import { lengthNumber, parseLength, boxText, suitBox, unitLabel, stepLength } from './dt_units.js';
 import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
 import { angleText, elementName } from './dt_names.js';
@@ -71,10 +71,11 @@ export class LayoutStrip {
         this.editorName = element('span', 'dt-strip-name', this.editor);
         const box = element('span', 'dt-field-input', this.editor);
         this.widthInput = element('input', 'dt-number', box);
-        this.widthInput.type = 'number';
-        this.widthInput.step = 'any';
-        this.widthInput.min = '0';
         this.widthInput.setAttribute('aria-label', t('strip.width'));
+        // (issue 38) Text boxes: a length in the design's units, a
+        // fraction, or a length with its unit ("1 1/4"", "6 mm")
+        suitBox(this.widthInput);
+        this.widthInput.addEventListener('keydown', (event) => this.stepBox(event, this.widthInput, () => this.typeWidth()));
         // (issue 38) The units (and the boxes' kind) follow the design's: see sync
         this.widthUnit = element('span', 'dt-unit', box);
         this.widthUnit.textContent = t('unit.mm');
@@ -90,10 +91,9 @@ export class LayoutStrip {
         depthLabel.title = t('strip.depthHint');
         const depthBox = element('span', 'dt-field-input', depthLabel);
         this.depthInput = element('input', 'dt-number', depthBox);
-        this.depthInput.type = 'number';
-        this.depthInput.step = 'any';
-        this.depthInput.min = '0.5';
         this.depthInput.placeholder = t('strip.depthFull');
+        suitBox(this.depthInput);
+        this.depthInput.addEventListener('keydown', (event) => this.stepBox(event, this.depthInput, () => this.shapePin('strip-depth')));
         this.depthUnit = element('span', 'dt-unit', depthBox);
         this.depthUnit.textContent = t('unit.mm');
         this.squareSelect = element('select', 'dt-select', this.pinControls);
@@ -208,6 +208,23 @@ export class LayoutStrip {
     // Drawing
     // ---------------------------------------------------------------------
 
+    // Up and Down in a length box (issue 38: a text box, without a number
+    // box's own arrow keys): the next whole millimetre (or 1/16"), then
+    // apply it as if typed
+    stepBox(event, input, apply) {
+        if ((event.key !== 'ArrowUp') && (event.key !== 'ArrowDown')) {
+            return;
+        }
+        const current = parseLength(input.value, this.units());
+        if (!Number.isFinite(current)) {
+            return;
+        }
+        event.preventDefault();
+        const next = Math.max(0, stepLength(current, this.units(), (event.key === 'ArrowUp') ? 1 : -1));
+        input.value = boxText(next, this.units(), 2);
+        apply();
+    }
+
     // The design's units (issue 38)
     units() {
         return this.design ? this.design.boards.units : 'mm';
@@ -217,9 +234,6 @@ export class LayoutStrip {
         this.design = design;
         this.layout = layout;
         const units = design.boards.units;
-        for (const input of [this.widthInput, this.depthInput]) {
-            suitBox(input, units);
-        }
         this.widthUnit.textContent = unitLabel(units);
         this.depthUnit.textContent = unitLabel(units);
         const tails = layout.elements.filter((e) => (e.kind === 'tail')).length;

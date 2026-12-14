@@ -7,7 +7,9 @@
 //
 // Inches are shown as fractions where they are exact to 1/64" (as on a
 // rule: "4 15/16"), otherwise as decimals; they can be typed either way
-// ("1.5", "1 1/2", "1-1/2", "3/4", with or without a trailing ").
+// ("1.5", "1 1/2", "1-1/2", "3/4").  Any length box takes a unit after the
+// length, whatever the box's units ("1 1/4"" in a millimetre box, "6 mm"
+// in an inch box).
 //
 // Metric is always the default (AGENTS.md): a new design, and Reset to
 // defaults, are in millimetres.  No browser dependencies.
@@ -90,24 +92,45 @@ export function unitsName(units) {
     return (units === 'in') ? t('units.inches') : t('units.millimetres');
 }
 
-// Reads a length typed in the given units: millimetres or inches,
-// decimals or (in inches) fractions.  The length in millimetres, or NaN
-// if it isn't one
+// The units that can be typed after a length (any box, whatever its
+// units: "1 1/4"" in a millimetre box is 31.75 mm, "6 mm" in an inch box
+// is 0.236"), and how many millimetres each is
+const TYPED_UNITS = [
+    { pattern: /(millimetres?|millimeters?|mm)$/i, mm: 1 },
+    { pattern: /(centimetres?|centimeters?|cm)$/i, mm: 10 },
+    { pattern: /(inches|inch|in|\u2033|''|")$/i, mm: MM_PER_INCH },
+];
+
+// A length converted from what was typed, without the conversion's
+// rounding error (4 1/4" is 107.95 mm, not 107.94999999999999), so that
+// it is saved as typed: to a millionth of a micrometre
+function clean(mm) {
+    return Math.round(mm * 1e9) / 1e9;
+}
+
+// Reads a length typed in a box shown in the given units: a decimal or a
+// fraction ("1 1/2", "1-1/2", "3/4"), optionally followed by a unit
+// (mm, cm, in, ", ...) which then wins over the box's.  The length in
+// millimetres, or NaN if it isn't one
 export function parseLength(text, units) {
     let s = String(text).trim();
-    if (units !== 'in') {
-        return (s === '') ? NaN : Number(s);
+    // The unit typed, or the box's
+    let factor = (units === 'in') ? MM_PER_INCH : 1;
+    for (const typed of TYPED_UNITS) {
+        if (typed.pattern.test(s)) {
+            s = s.replace(typed.pattern, '').trim();
+            factor = typed.mm;
+            break;
+        }
     }
-    // An inch mark (or two primes) at the end is allowed
-    s = s.replace(/(″|''|"|in)$/i, '').trim();
     if (s === '') {
         return NaN;
     }
     // A decimal
     if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) {
-        return fromUnits(Number(s), units);
+        return clean(Number(s) * factor);
     }
-    // A fraction, with whole inches before it (after a space or a hyphen)
+    // A fraction, with a whole number before it (after a space or a hyphen)
     const m = /^(?:(\d+)(?:\s+|-))?(\d+)\s*\/\s*(\d+)$/.exec(s);
     if (m) {
         const whole = (m[1] === undefined) ? 0 : Number(m[1]);
@@ -115,29 +138,40 @@ export function parseLength(text, units) {
         if (denominator === 0) {
             return NaN;
         }
-        return fromUnits(whole + (Number(m[2]) / denominator), units);
+        return clean((whole + (Number(m[2]) / denominator)) * factor);
     }
     return NaN;
 }
 
+// A length (mm) moved one step up (direction 1) or down (-1) by the
+// arrow keys in a length box: to the next whole millimetre, or in inches
+// the next 1/16" (as a rule is marked)
+export function stepLength(mm, units, direction) {
+    const step = (units === 'in') ? (MM_PER_INCH / 16) : 1;
+    const steps = mm / step;
+    // (From a value on a mark, a whole step; from between marks, to the
+    // next mark that way)
+    const next = (direction > 0) ? (Math.floor(steps + 1e-9) + 1) : (Math.ceil(steps - 1e-9) - 1);
+    return next * step;
+}
+
 // The text shown in a box for a length (mm) in the given units: a plain
-// number in millimetres (to decimals places, as typed: number boxes use
-// "." whatever the language), inchText in inches (finer than elsewhere: a
-// box holds what was typed)
+// number in millimetres (to decimals places, "." as the decimal point
+// whatever the language, as typed), inchText in inches
 export function boxText(mm, units, decimals = 2) {
     if (units === 'in') {
-        return inchText(toUnits(mm, units), 4);
+        return inchText(toUnits(mm, units), 3);
     }
     return String(Number(mm.toFixed(decimals)));
 }
 
-// Makes a number box suit the units: a number box in millimetres (with its
-// spinner), a text box in inches (so that fractions can be typed)
-export function suitBox(input, units) {
-    const type = (units === 'in') ? 'text' : 'number';
-    if (input.type !== type) {
-        input.type = type;
+// Makes a box suit lengths: a text box (not a number box, which won't
+// take a fraction or a unit), with a keyboard on phones that has them
+export function suitBox(input) {
+    if (input.type !== 'text') {
+        input.type = 'text';
     }
-    // (A phone's number keyboard has no "/" or space)
-    input.inputMode = (units === 'in') ? 'text' : 'decimal';
+    input.inputMode = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
 }

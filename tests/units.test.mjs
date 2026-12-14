@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign, setUnits, INCH_DEFAULTS } from '../src/dt_model.js';
 import {
-    MM_PER_INCH, toUnits, fromUnits, inchText, lengthNumber, lengthText, parseLength, boxText,
+    MM_PER_INCH, toUnits, fromUnits, inchText, lengthNumber, lengthText, parseLength, boxText, stepLength,
 } from '../src/dt_units.js';
 import { roundLayout, layoutFor } from '../src/dt_layout.js';
 import { markingList } from '../src/dt_export_text.js';
@@ -55,7 +55,7 @@ test('inches are shown as fractions to 1/64", otherwise as decimals', () => {
     assert.equal(boxText(12, 'mm'), '12');
     assert.equal(boxText(12.345, 'mm'), '12.35');
     assert.equal(boxText(127, 'in'), '5');
-    assert.equal(boxText(4, 'in'), '0.1575');
+    assert.equal(boxText(6, 'in'), '0.236');
 });
 
 test('inches can be typed as decimals or fractions', () => {
@@ -72,6 +72,38 @@ test('inches can be typed as decimals or fractions', () => {
     }
     // Millimetres are numbers
     assert.equal(parseLength('12.5', 'mm'), 12.5);
+    close(parseLength('1 1/2', 'mm'), 1.5);
+});
+
+test('a length can be typed with its unit, whatever the box\'s units', () => {
+    // In a millimetre box: inches
+    close(parseLength('1 1/4"', 'mm'), 31.75);
+    close(parseLength('1 1/4 in', 'mm'), 31.75);
+    close(parseLength('2 inches', 'mm'), 50.8);
+    close(parseLength('.5in', 'mm'), 12.7);
+    // In an inch box: millimetres (and centimetres)
+    close(parseLength('6mm', 'in'), 6);
+    close(parseLength('6 mm', 'in'), 6);
+    close(parseLength('6 millimetres', 'in'), 6);
+    close(parseLength('2.5 cm', 'in'), 25);
+    // Its own unit too
+    close(parseLength('12 mm', 'mm'), 12);
+    close(parseLength('5"', 'in'), 127);
+    for (const bad of ['mm', '"', '6 mmm', 'six mm']) {
+        assert.ok(Number.isNaN(parseLength(bad, 'mm')), bad);
+    }
+});
+
+test('Up and Down step a length to the next whole millimetre or 1/16"', () => {
+    assert.equal(stepLength(12, 'mm', 1), 13);
+    assert.equal(stepLength(12, 'mm', -1), 11);
+    assert.equal(stepLength(12.3, 'mm', 1), 13);
+    assert.equal(stepLength(12.3, 'mm', -1), 12);
+    close(stepLength(12.7, 'in', 1), 12.7 + 1.5875);
+    close(stepLength(12.7, 'in', -1), 12.7 - 1.5875);
+    // From between marks, to the next mark that way
+    close(stepLength(6, 'in', 1), 4 * 1.5875);
+    close(stepLength(6, 'in', -1), 3 * 1.5875);
     assert.ok(Number.isNaN(parseLength('', 'mm')));
 });
 
@@ -102,11 +134,13 @@ test('a design still at the defaults gets the inch defaults, and back', () => {
     close(toUnits(d.boards.tailThickness, 'in'), 0.5);
     close(toUnits(d.boards.pinThickness, 'in'), 0.5);
     close(toUnits(d.layout.chisel, 'in'), 1 / 8);
+    close(toUnits(d.layout.pinWidth, 'in'), 5 / 32);
     // Back to millimetres: the metric defaults again
     setUnits(d, 'mm');
     assert.equal(d.boards.width, 120);
     assert.equal(d.boards.tailThickness, 12);
     assert.equal(d.layout.chisel, 2);
+    assert.equal(d.layout.pinWidth, 4);
     assert.equal(d.layout.chiselUnits, 'mm');
 });
 

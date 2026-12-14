@@ -714,13 +714,19 @@ the default, and New and Reset to defaults go back to them (AGENTS.md:
 metric and international standards are always the default).
 
 - **Inches** are shown as fractions where they are exact to 1/64" (as on a
-  rule: `4 15/16`), otherwise as decimals (three places; four in a box).
-  In inches a length box becomes a text box, so that fractions can be
-  typed: `1.5`, `1 1/2`, `1-1/2`, `3/4`, with or without `"`.  In
-  millimetres it stays a number box with its spinner.
+  rule: `4 15/16`), otherwise as decimals (three places).
+- **Typing:** every length box is a text box (a number box takes neither
+  a fraction nor a unit), which takes a decimal or a fraction (`1.5`,
+  `1 1/2`, `1-1/2`, `3/4`) in the box's units, or a length with its own
+  unit, whatever the box's: `1 1/4"` (or `in`, `inches`) in a millimetre
+  box is 31.75 mm, and `6mm` or `6 mm` (or `cm`) in an inch box shows as
+  0.236".  The value is kept to 1e-9 mm, without the conversion's rounding
+  error.  Up and Down step the length to the next whole millimetre (or
+  1/16"), in place of a number box's spinner.
 - **Changing the units** (`setUnits`) of a design still at the defaults
-  gives it the other units' defaults: 5" boards, 1/2" thick, and a 1/8"
-  chisel (if the chisel is at its default too), and back again.  Sizes
+  gives it the other units' defaults: 5" boards, 1/2" thick, 5/32" pins
+  and a 1/8" chisel (the pins and the chisel each if still at their
+  defaults), and back again.  Sizes
   already changed are kept and shown in the new units.
 - **The chisel** has its own units (`layout.chiselUnits`): a small mm / in
   switch in place of the unit beside its box.  They follow the design's
@@ -741,8 +747,8 @@ metric and international standards are always the default).
 
 *Alternatives:* storing the design in its own units (every limit, default
 and calculation twice, and rounding errors on each change); decimal inches
-only (not how a rule is marked); fractions in the number boxes' place
-everywhere (spinners lost in millimetres too); converting the drawings'
+only (not how a rule is marked); number boxes in millimetres (a spinner,
+but no units typed: the owner wanted `1 1/4"` to work in a metric box); converting the drawings'
 geometry to inches (Nodus can't, and CAD programs handle a metric DXF);
 one units setting for the chisel too (the owner chose its own switch).
 

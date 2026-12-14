@@ -15,7 +15,7 @@
 
 import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
-import { parseLength, boxText, suitBox, unitLabel, toUnits } from './dt_units.js';
+import { parseLength, boxText, suitBox, unitLabel, stepLength } from './dt_units.js';
 
 // The number as typed in a number box: rounded to decimals places, with no
 // trailing zeros (number inputs always use "." for the decimal point)
@@ -56,7 +56,9 @@ function applyState(row, controls, options, design) {
 //   A field without a unitKey of its own is a length (issue 38): get and
 //   set are in millimetres, but it is shown and typed in the design's
 //   units (options.units(design), the boards' units unless given), as
-//   decimals or (in inches) fractions
+//   decimals or fractions, in a text box that also takes a unit after the
+//   length ("1 1/4"" in a millimetre box, "6 mm" in an inch box); Up and
+//   Down step it to the next whole millimetre (or 1/16")
 export function numberField(parent, ctx, options) {
     const { labelKey, unitKey = 'unit.mm', decimals = 2, step = 'any', get, set } = options;
     const isLength = (options.unitKey === undefined);
@@ -67,13 +69,20 @@ export function numberField(parent, ctx, options) {
     const box = element('span', 'dt-field-input', row);
     const input = element('input', 'dt-number', box);
     input.type = 'number';
+    if (isLength) {
+        suitBox(input);
+    }
     input.id = id;
     input.step = String(step);
-    input.inputMode = 'decimal';
-    if (options.min !== undefined) {
+    if (!isLength) {
+        input.inputMode = 'decimal';
+    }
+    // (Limits a number box keeps to; a length's text box is kept to them
+    // by the design's own limits)
+    if ((!isLength) && (options.min !== undefined)) {
         input.min = String(options.min);
     }
-    if (options.max !== undefined) {
+    if ((!isLength) && (options.max !== undefined)) {
         input.max = String(options.max);
     }
     if (options.optional) {
@@ -102,6 +111,27 @@ export function numberField(parent, ctx, options) {
         ctx.endGroup();
         controls.sync(ctx.design());
     });
+    // (A length's box is a text box, without a number box's own arrow
+    // keys: Up and Down step it instead, within its limits)
+    if (isLength) {
+        input.addEventListener('keydown', (event) => {
+            if ((event.key !== 'ArrowUp') && (event.key !== 'ArrowDown')) {
+                return;
+            }
+            event.preventDefault();
+            const typed = parseLength(input.value, units);
+            const current = Number.isFinite(typed) ? typed : (get(ctx.design()) || 0);
+            let next = stepLength(current, units, (event.key === 'ArrowUp') ? 1 : -1);
+            if (options.min !== undefined) {
+                next = Math.max(next, options.min);
+            }
+            if (options.max !== undefined) {
+                next = Math.min(next, options.max);
+            }
+            input.value = boxText(next, units, decimals);
+            ctx.change((d) => set(d, next), key);
+        });
+    }
 
     let slider = null;
     if (options.slider) {
@@ -124,15 +154,7 @@ export function numberField(parent, ctx, options) {
             const value = get(design);
             if (isLength) {
                 units = unitsOf(design);
-                suitBox(input, units);
                 unit.textContent = unitLabel(units);
-                // (The limits in the units shown; a text box ignores them)
-                if (options.min !== undefined) {
-                    input.min = String(toUnits(options.min, units));
-                }
-                if (options.max !== undefined) {
-                    input.max = String(toUnits(options.max, units));
-                }
             }
             if (document.activeElement !== input) {
                 if ((value === null) || (value === undefined)) {
