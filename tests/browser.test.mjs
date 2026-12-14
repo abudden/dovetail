@@ -126,6 +126,17 @@ for (const dev of [false, true]) {
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
         assert.equal(await page.locator('.dt-tab').count(), 5);
+        // (issue 36) "optional" fits in the length boxes
+        const fits = await page.locator('#dt-field-boards-tailLength').evaluate((el) => {
+            const c = document.createElement('canvas').getContext('2d');
+            const st = getComputedStyle(el);
+            c.font = st.font;
+            const room = el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+            return c.measureText(el.placeholder).width <= room;
+        });
+        assert.ok(fits);
+        // The Boards tab first (issue 36): its sizes come first
+        assert.equal(await page.locator('.dt-tab[data-tab="boards"]').getAttribute('aria-selected'), 'true');
         // The toolbar (issue 26): New and Export first; Open and Download
         // last before the gap
         const titles = await page.locator('.dt-toolbar > .dt-btn').evaluateAll((bs) => bs.filter((b) => (!b.hidden)).map((b) => b.title));
@@ -215,6 +226,7 @@ function design(page) {
 
 test('the settings change the design, and can be undone', { skip }, async () => {
     const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
     const tails = page.locator('#dt-field-layout-tails');
     await tails.fill('5');
     assert.equal((await design(page)).layout.tails, 5);
@@ -469,6 +481,8 @@ test('Reset to defaults puts every setting back, keeping the name (issue 29)', {
         assert.equal(await page.locator('.dt-reset').isVisible(), true);
     }
     await page.locator('.dt-reset').click();
+    // (It stays on the tab it was used from)
+    assert.equal(await page.locator('.dt-tab[data-tab="export"]').getAttribute('aria-selected'), 'true');
     const reset = await design(page);
     assert.equal(reset.name, 'Tea caddy');
     assert.deepEqual({ ...reset, name: '' }, JSON.parse(defaults));
@@ -477,6 +491,10 @@ test('Reset to defaults puts every setting back, keeping the name (issue 29)', {
     // One step to undo
     await page.evaluate(() => window.dovetailDesigner.undo());
     assert.equal(await page.evaluate(() => JSON.stringify(window.dovetailDesigner.design)), changed);
+    // New goes back to the Boards tab (issue 36)
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    await page.locator('.dt-toolbar .dt-btn[title^="New design"]').click();
+    assert.equal(await page.locator('.dt-tab[data-tab="boards"]').getAttribute('aria-selected'), 'true');
     assert.deepEqual(errors, []);
     await page.close();
 });
@@ -558,6 +576,7 @@ for (const dev of [false, true]) {
         assert.ok(await page.locator('.dt-canvas').isVisible());
         assert.ok(await page.locator('.dt-btn[title^="Show the positions"]').isHidden());
         // A change to the design rebuilds them
+        await page.locator('.dt-tab', { hasText: 'Layout' }).click();
         await page.locator('#dt-field-layout-tails').fill('6');
         await page.waitForFunction(() => window.dovetailDesigner.mode3d.view.parts[0].mesh.geometry.getAttribute('position').count > 0);
         // The whole box: four boards

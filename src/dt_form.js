@@ -258,9 +258,18 @@ export const FORM_CSS = `
 .dt-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 6px 0; }
 .dt-field[hidden] { display: none; }
 .dt-field-label { color: var(--dt-muted); }
+/* (issue 36) A dotted leader from each label to its box, so it's clear which
+   box is whose across the gap between them.  Not on tick boxes (whose label
+   is beside the box) or button rows (nothing to lead to) */
+.dt-root .dt-field:not(.dt-check):not(.dt-buttons):not(.dt-round) > .dt-field-label {
+    flex: 1 1 auto; display: flex; align-items: baseline; gap: 6px; min-width: 0;
+}
+.dt-root .dt-field:not(.dt-check):not(.dt-buttons):not(.dt-round) > .dt-field-label::after {
+    content: ''; flex: 1 1 12px; min-width: 12px; border-bottom: 1px dotted #b7bfca; transform: translateY(-3px);
+}
 .dt-field.dt-disabled .dt-field-label { opacity: 0.55; }
 .dt-field-input { display: inline-flex; align-items: center; gap: 4px; }
-.dt-root input.dt-number { width: 76px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; text-align: right; background: #fff; color: var(--dt-text); }
+.dt-root input.dt-number { width: 84px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; text-align: right; background: #fff; color: var(--dt-text); }
 .dt-root input.dt-number:disabled { background: #f2f4f7; color: #8a93a0; }
 .dt-unit { color: #7a8594; font-size: 12px; min-width: 22px; }
 .dt-root input.dt-slider { flex: 1 0 100%; margin: 0; accent-color: var(--dt-accent); }

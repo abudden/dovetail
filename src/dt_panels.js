@@ -66,7 +66,9 @@ export class Panels {
         // (dt_export_window.js), which the application builds with
         // buildExport() too: some people look for one, some for the other
         this.buildExport(this.addTab('export', 'tab.export'));
-        this.select('layout');
+        // (issue 36) The Boards tab first: its sizes have to be set before
+        // anything else
+        this.select('boards');
     }
 
     addTab(name, labelKey) {
