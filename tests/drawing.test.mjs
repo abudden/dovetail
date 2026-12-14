@@ -55,14 +55,39 @@ test('the edge view shows which board is at the top edge', () => {
     d = drawingFor(design({ layout: { edges: 'tails', tails: 3 } }));
     corner = find(d, { view: 'edge' }).find((s) => (s.element === 0));
     assert.equal(corner.board, 'tail');
-    // It's to the right of the faces
-    assert.ok(corner.points.every(([x]) => (x > 120)));
+    // It's to the left of the faces, next to the top edge
+    assert.ok(corner.points.every(([x]) => (x < 0)));
+    assert.equal(corner.edge, 'top');
+});
+
+test('the bottom edge has its own view, to the right of the faces (issue 17)', () => {
+    // A mitred bottom edge and a plain top: the mitre shows in the bottom
+    // edge's view, beside the bottom end of the faces
+    const d = drawingFor(design({ edges: { bottom: { treatment: 'mitre', mitreWidth: 6, offsetBoard: 'tail', offset: 5 } } }));
+    const edge = (side) => d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side)));
+    const triangles = (side) => edge(side).filter((s) => (s.points.length === 3));
+    assert.equal(triangles('bottom').length, 2);
+    assert.equal(triangles('top').length, 0);
+    const xs = (side) => edge(side).flatMap((s) => s.points.map(([x]) => x));
+    assert.ok(Math.min(...xs('bottom')) > 120);
+    assert.ok(Math.max(...xs('top')) < 0);
+    // A mirror image of the top's: the pin board runs to the left, away
+    // from the outer corner on the right
+    const pin = edge('bottom').find((s) => ((s.board === 'pin') && (s.element === null)));
+    const tail = edge('bottom').find((s) => ((s.board === 'tail') && (s.element === null)));
+    assert.ok(Math.min(...pin.points.map(([x]) => x)) < Math.min(...tail.points.map(([x]) => x)));
+    // Each view labelled
+    assert.deepEqual(d.labels.map((l) => l.key).filter((k) => k.endsWith('Edge')), ['view.topEdge', 'view.bottomEdge']);
+    // The bottom edge's corner belongs to the last element
+    const n = d.layout.elements.length;
+    assert.ok(edge('bottom').some((s) => (s.element === (n - 1))));
 });
 
 test('dimensions and bounds', () => {
     const d = drawingFor(design());
     assert.deepEqual(d.dimensions.ticks, [4, 29, 33, 58, 62, 87, 91, 116]);
-    assert.equal(d.bounds.minX, 0);
+    // The faces from 0 to 120, with an edge view either side
+    assert.ok(d.bounds.minX < 0);
     assert.ok(d.bounds.maxX > 120);
     assert.ok(d.bounds.minY < -12);
     assert.ok(d.bounds.maxY > 12);
@@ -119,7 +144,8 @@ test('edges: offset boards reach beyond the joint; mitres are dimensioned', () =
     const tailFace = drawing.shapes.find((s) => ((s.board === 'tail') && (s.surface === 'face') && (s.view === 'faces')));
     assert.equal(Math.min(...tailFace.points.map((p) => p[0])), -8);
     assert.ok(drawing.shapes.some((s) => ((s.board === 'tail') && (s.surface === 'end') && (s.element === null))));
-    assert.equal(drawing.bounds.minX, -8);
+    const facesLeft = Math.min(...drawing.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x)));
+    assert.equal(facesLeft, -8);
     // The mitre's start is dimensioned
     assert.equal(drawing.dimensions.ticks[drawing.dimensions.ticks.length - 1], 114);
 });
@@ -158,7 +184,9 @@ test('double dovetails: the inlay outlines the tails and lines the pins\' sides'
     close(polygonArea(pinInlays[1].points) - polygonArea(pinEnds[1].points), 2 * 1.5 * plain.layout.depth);
     // A tail at the top edge: the inlay shows in the edge view, at its end
     const tailsAtEdges = drawingFor(design({ layout: { edges: 'tails' }, double: { enabled: true, inlay: 1.5 } }));
-    assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge' }).length, 1);
+    // (In each edge's view)
+    assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge', edge: 'top' }).length, 1);
+    assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge', edge: 'bottom' }).length, 1);
     assert.equal(find(drawing, { board: 'inlay', view: 'edge' }).length, 0);
 });
 
@@ -174,14 +202,15 @@ test('angled boxes: each face in its true shape, the positions along the end lin
     const pins = (d) => find(d, { board: 'pin', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
     pins(hex).forEach((s, k) => close(polygonArea(s.points), stretch * polygonArea(pins(square)[k].points)));
     // The top edge, seen from above: the pin board runs off at 120° to the tail board
-    const edge = find(hex, { view: 'edge', board: 'pin' })[0].points;
+    const edge = find(hex, { view: 'edge', board: 'pin', edge: 'top' })[0].points;
     const [x0, y0] = edge[0];
     const [x1, y1] = edge[1];
     close(Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI), -30);
-    // ... to the right of the faces
-    const facesRight = Math.max(...hex.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x)));
-    const edgeLeft = Math.min(...hex.shapes.filter((s) => (s.view === 'edge')).flatMap((s) => s.points.map(([x]) => x)));
-    assert.ok(edgeLeft > facesRight);
+    // ... to the left of the faces (and the bottom edge to the right)
+    const facesX = hex.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x));
+    const edgeX = (side) => hex.shapes.filter((s) => (s.edge === side)).flatMap((s) => s.points.map(([x]) => x));
+    assert.ok(Math.max(...edgeX('top')) < Math.min(...facesX));
+    assert.ok(Math.min(...edgeX('bottom')) > Math.max(...facesX));
     // Splayed: the faces are sheared, the corner still along the x axis
     const hopper = drawingFor(design({ box: { splay: 'both', splayAngle: 20 } }));
     assert.deepEqual(hopper.dimensions.ticks, square.dimensions.ticks);

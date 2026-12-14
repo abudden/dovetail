@@ -14,15 +14,19 @@
 //     y   along the boards, downwards (as SVG): 0 at the fold; the pin
 //         board's face above it (y < 0), the tail board's face below (y > 0)
 //
-// To the right of the faces is the edge view: the top edge of the corner,
-// seen end on, with the tail board running down the page (as in the face
-// view) and the pin board running to the right, their outside faces
-// meeting at the outer corner.
+// Either side of the faces are the edge views (third-angle projection):
+// on the left, next to the top edge, the top edge of the corner seen end
+// on, with the tail board running down the page (as in the face view) and
+// the pin board running to the right, their outside faces meeting at the
+// outer corner; on the right, next to the bottom edge, the bottom edge,
+// seen from below, so a mirror image of the top's (the pin board running
+// to the left).  Each edge view's shapes have edge: 'top' or 'bottom'.
 //
 // Each shape is a closed polygon with:
 //   board     'tail' or 'pin'
 //   surface   'face' (long grain), or 'end' (end grain)
 //   view      'faces' or 'edge'
+//   edge      (edge views) 'top' or 'bottom'
 //   element   the index of the layout element it belongs to, or null
 //
 // Double (inlay) dovetails add shapes for the inlay (board 'inlay'): it
@@ -162,46 +166,57 @@ export function drawingFor(design) {
     }
     const facesRight = Math.max(...shapes.map((s) => Math.max(...s.points.map(([x]) => x))));
 
-    // ---- The edge view (the top edge of the corner) ----
-    // Drawn with the outer corner at x = 0 and then moved to the right of
-    // the faces
+    // ---- The edge views (the top and bottom edges of the corner) ----
+    // Each drawn with the outer corner at x = 0, then mapped to the edge's
+    // true shape (seen from above) and moved beside the faces: the top's
+    // to the left, the bottom's (mirrored) to the right
     const gap = Math.max(12, 0.12 * width);
-    const ex = 0;    // the outer corner
     const edgeShown = 3 * Math.max(tailThickness, pinThickness);
-    const firstEdgeShape = shapes.length;
-    // Tail board running down, its outside face on the left; pin board
-    // running right, its outside face at the top
-    shapes.push({ board: 'tail', surface: 'face', view: 'edge', element: null, points: rect(ex, pinThickness, ex + tailThickness, edgeShown) });
-    shapes.push({ board: 'pin', surface: 'face', view: 'edge', element: null, points: rect(ex + tailThickness, 0, ex + edgeShown, pinThickness) });
-    // The corner itself (dt_joint.js): through dovetails, it belongs to
-    // whichever board's element is at the top edge (a half pin: the pin
-    // board runs to the tail board's outside face; a tail: the other way
-    // round); the other styles show their laps or mitre too
-    const top = layout.elements[0];
-    const section = edgeSection(design, top.kind, 'top');
-    for (const board of ['pin', 'tail']) {
-        for (const polygon of section[board]) {
-            shapes.push({ board, surface: 'face', view: 'edge', element: 0, points: polygon.map(([x, y]) => [ex + x, y]) });
+    const facesLeft = Math.min(...shapes.map((s) => Math.min(...s.points.map(([x]) => x))));
+    const edgeViews = {};
+    for (const side of ['top', 'bottom']) {
+        const index = (side === 'top') ? 0 : last;
+        const view = [];
+        // Tail board running down, its outside face on the left; pin board
+        // running right, its outside face at the top
+        view.push({ board: 'tail', surface: 'face', view: 'edge', edge: side, element: null, points: rect(0, pinThickness, tailThickness, edgeShown) });
+        view.push({ board: 'pin', surface: 'face', view: 'edge', edge: side, element: null, points: rect(tailThickness, 0, edgeShown, pinThickness) });
+        // The corner itself (dt_joint.js): through dovetails, it belongs to
+        // whichever board's element is at the edge (a half pin: the pin
+        // board runs to the tail board's outside face; a tail: the other
+        // way round); the other styles and edges show their laps or mitre
+        const element = layout.elements[index];
+        const section = edgeSection(design, element.kind, side);
+        for (const board of ['pin', 'tail']) {
+            for (const polygon of section[board]) {
+                view.push({ board, surface: 'face', view: 'edge', edge: side, element: index, points: polygon });
+            }
         }
+        // Double dovetails with a tail at a plain edge: the inlay at the
+        // tail's end, against the pin board's shoulder
+        if ((inlay > 0) && (element.kind === 'tail') && (design.edges[side].treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
+            view.push({ board: 'inlay', surface: 'face', view: 'edge', edge: side, element: null, points: rect(tailThickness - inlay, shape.endLine, tailThickness, pinThickness) });
+        }
+        // The edge's true shape, seen from above; the bottom mirrored
+        for (const v of view) {
+            v.points = v.points.map((point) => mapPoint(maps.edge, point));
+            if (side === 'bottom') {
+                v.points = v.points.map(([x, y]) => [-x, y]).reverse();
+            }
+        }
+        // Beside the faces
+        const xs = view.flatMap((v) => v.points.map(([x]) => x));
+        const shift = (side === 'top') ? ((facesLeft - gap) - Math.max(...xs)) : ((facesRight + gap) - Math.min(...xs));
+        for (const v of view) {
+            v.points = v.points.map(([x, y]) => [x + shift, y]);
+        }
+        shapes.push(...view);
+        const moved = view.flatMap((v) => v.points);
+        edgeViews[side] = {
+            bottom: Math.max(...moved.map(([, y]) => y)),
+            middle: (Math.min(...moved.map(([x]) => x)) + Math.max(...moved.map(([x]) => x))) / 2,
+        };
     }
-    // Double dovetails with a tail at a plain top edge: the inlay at the
-    // tail's end, against the pin board's shoulder
-    if ((inlay > 0) && (top.kind === 'tail') && (design.edges.top.treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
-        shapes.push({ board: 'inlay', surface: 'face', view: 'edge', element: null, points: rect(ex + tailThickness - inlay, shape.endLine, ex + tailThickness, pinThickness) });
-    }
-    // The top edge's true shape, seen from above, to the right of the faces
-    const edgeShapes = shapes.slice(firstEdgeShape);
-    for (const s of edgeShapes) {
-        s.points = s.points.map((point) => mapPoint(maps.edge, point));
-    }
-    const edgeLeft = Math.min(...edgeShapes.map((s) => Math.min(...s.points.map(([x]) => x))));
-    const shift = (facesRight + gap) - edgeLeft;
-    for (const s of edgeShapes) {
-        s.points = s.points.map(([x, y]) => [x + shift, y]);
-    }
-    const edgeBottom = Math.max(...edgeShapes.map((s) => Math.max(...s.points.map(([, y]) => y))));
-    const edgeMiddle = (Math.min(...edgeShapes.map((s) => Math.min(...s.points.map(([x]) => x))))
-        + Math.max(...edgeShapes.map((s) => Math.max(...s.points.map(([x]) => x))))) / 2;
 
     // ---- Lines, labels and dimensions ----
     const overhang = Math.max(3, 0.03 * width);
@@ -221,7 +236,8 @@ export function drawingFor(design) {
     const labels = [
         { key: 'view.pinBoard', x: width / 2, y: facesTop, anchor: 'middle', place: 'above' },
         { key: 'view.tailBoard', x: width / 2, y: facesBottom, anchor: 'middle', place: 'below' },
-        { key: 'view.topEdge', x: edgeMiddle, y: edgeBottom, anchor: 'middle', place: 'below' },
+        { key: 'view.topEdge', x: edgeViews.top.middle, y: edgeViews.top.bottom, anchor: 'middle', place: 'below' },
+        { key: 'view.bottomEdge', x: edgeViews.bottom.middle, y: edgeViews.bottom.bottom, anchor: 'middle', place: 'below' },
     ];
     const dimensions = {
         y: facesBottom,

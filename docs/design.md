@@ -81,7 +81,11 @@ taper.
 dependencies) is worked out in millimetres: the "unfolded corner" (both
 outside faces opened out along the joint line, the tail board below and
 the pin board above, sharing the width across the page, the top edge on
-the left) and, to its right, the top edge of the corner seen end on.  The
+the left) and, either side of it, the edges of the corner seen end on:
+the top edge on the left and the bottom edge (seen from below, so a mirror
+image) on the right, each next to its end of the faces, as in third-angle
+projection (issue 17: a mitred bottom edge used to sit beside the top
+edge's view, which didn't show it).  The
 view (`src/dt_view2d.js`) keeps a centre and a scale, and redraws the
 whole SVG in screen pixels whenever either changes; text and lines then
 stay the same size at any zoom.  The view refits itself when the design or
@@ -256,8 +260,8 @@ this, balancing in parts forced half pins at the edges.
 the corner); a lid in a custom layout chosen by tapping a pin (the pin
 number does the same job, and works in every mode).
 
-**What follows:** the bottom edge isn't drawn in 2D yet (only the top
-edge's view); the marking-out list (m8) gives the cut's position.
+**What follows:** each edge has its own view in 2D, showing its mitre or
+offset; the marking-out list (m8) gives the cut's position.
 
 ## Houndstooth
 
@@ -334,8 +338,8 @@ faces) and so that the width is measured along the corner (the end
 line), as it would be marked out: the layout and its strip are
 unchanged.  The 2D view shows each face in its true shape, unfolded
 about the corner (so the faces are stretched or sheared, and the corner
-stays straight across the drawing), and the edge view shows the top edge
-in plan.
+stays straight across the drawing), and the edge views show the top and
+bottom edges in plan.
 
 So the tails slide along the pin board, as at a square corner: the pins
 are cut as usual on the bevelled end of the pin board, and the tails'
@@ -394,7 +398,7 @@ boards: the positions along the end line are the same on each.
 page (the SVG serves for that).
 
 **The drawing sheet** (`dt_export_sheet.js`) is shared by the SVG and the
-DXF: the 2D view's faces and edge view, full size, moved onto a sheet with
+DXF: the 2D view's faces and edge views, full size, moved onto a sheet with
 margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
 title and a description of the joint, the labels, and the dimensions.  The
 dimensions measure the end line (where the faces fold): from the chosen
