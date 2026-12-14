@@ -215,7 +215,9 @@ test('the DXF is R12, with the drawing\'s layers and entities', () => {
     // One polyline per shape, each closed and ended
     const s = sheetFor(design());
     const polylines = p.filter(([c, v]) => ((c === 0) && (v === 'POLYLINE'))).length;
-    assert.equal(polylines, s.shapes.length);
+    // (... and the projection symbol's cone)
+    assert.equal(polylines, s.shapes.length + 1);
+    assert.equal(p.filter(([c, v]) => ((c === 0) && (v === 'CIRCLE'))).length, 2);
     assert.equal(p.filter(([c, v]) => ((c === 0) && (v === 'SEQEND'))).length, polylines);
     // The dimension values are there as text
     const texts = p.filter(([c]) => (c === 1)).map(([, v]) => v);
@@ -239,6 +241,44 @@ test('hidden pins and tails are dashed in both exports (issue 20)', () => {
     assert.equal(hiddenLines, 7 * 4);
     // ... and through dovetails have none
     assert.ok(!/stroke-dasharray="1\.5 1"/.test(nodusSvg(design())));
+});
+
+test('the drawings carry the third-angle projection symbol (issue 28)', () => {
+    for (const d of [design(), design({ boards: { width: 60, tailThickness: 4, pinThickness: 4 }, export: { dimensions: 'chain' } })]) {
+        const s = sheetFor(d);
+        const { circles, outline } = s.projection;
+        // Two concentric circles, the small one half the size
+        assert.equal(circles.length, 2);
+        assert.equal(circles[0].cx, circles[1].cx);
+        assert.equal(circles[1].r, circles[0].r / 2);
+        // The cone's side view to their right, its small end (as tall as
+        // the small circle) towards them, its large end as the large one
+        const xs = outline.map(([x]) => x);
+        const left = Math.min(...xs);
+        const right = Math.max(...xs);
+        assert.ok(left > (circles[0].cx + circles[0].r));
+        const height = (x) => {
+            const ys = outline.filter(([px]) => (Math.abs(px - x) < 1e-9)).map(([, y]) => y);
+            return Math.max(...ys) - Math.min(...ys);
+        };
+        close(height(left), 2 * circles[1].r);
+        close(height(right), 2 * circles[0].r);
+        // On the page, in the bottom right, below every dimension
+        assert.ok(right <= (s.width - 10));
+        assert.ok(Math.max(...s.dimensions.map((x) => x.y)) < (circles[0].cy - circles[0].r));
+        assert.ok((circles[0].cy + circles[0].r) < s.height);
+        // ... captioned
+        const caption = s.texts.find((x) => (x.id === 'projection'));
+        assert.equal(caption.text, 'Third-angle projection');
+        assert.ok(caption.y < s.height);
+    }
+    assert.match(nodusSvg(design()), /<g id="projection-symbol">(\s*<circle [^>]+>){2}/);
+});
+
+test('the page is wide enough for its title', () => {
+    const s = sheetFor(design({ boards: { width: 30, tailThickness: 3, pinThickness: 3 } }));
+    const subtitle = s.texts.find((x) => (x.id === 'subtitle'));
+    assert.ok(s.width >= ((subtitle.text.length * subtitle.size * 0.5) + 30));
 });
 
 test('the DXF\'s text is ASCII, with other characters escaped', () => {

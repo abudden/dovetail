@@ -544,7 +544,15 @@ first).
 that most programs read: the shapes are closed `POLYLINE`s (`LWPOLYLINE`
 came later, in release 14), the fold, saw and hidden lines `LINE`s, the
 text `TEXT`, and the dimensions plain lines, `SOLID` arrowheads and text,
-on layers `OUTLINES`, `FOLD`, `SAW`, `HIDDEN`, `TEXT` and `DIMENSIONS`.  Units are
+on layers `OUTLINES`, `FOLD`, `SAW`, `HIDDEN`, `TEXT` and `DIMENSIONS`.
+The third-angle projection symbol (issue 28; drawn to ISO 5456-2's
+proportions: the end view's circles on the left of the cone's side view,
+whose small end faces them) is in the bottom right corner of the sheet,
+below the dimensions, captioned.  In the DXF it is on `TEXT` with the other
+notes (two `CIRCLE`s, a `POLYLINE` and the centre `LINE`s).  The 2D view
+itself doesn't show it: it is for the printed drawing.  The page is also
+made wide enough for the title and its description, which ran off narrow
+pages before.  Units are
 millimetres (`$MEASUREMENT` 1), y upwards.  Text that isn't ASCII is
 written as `\U+XXXX`.  The files have been checked by reading them with
 ezdxf (not part of the tests, which check the structure).

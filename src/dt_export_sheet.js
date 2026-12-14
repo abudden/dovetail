@@ -32,6 +32,15 @@ const FIRST_ROW = 10;           // the first row of dimensions below the drawing
 const ROW = 7.5;                // between rows of dimensions
 const LABEL_GAP = 4;            // between a label and what it labels
 const GRID = 5;                 // the page's size is a whole number of these
+// The third-angle projection symbol (issue 28), after ISO 5456-2: a
+// truncated cone, seen from the side (a trapezium) and from its small end
+// (two circles), with the end view on the side the cone's small end
+// faces, as third-angle projection puts each view on the side it's seen
+// from (as the 2D view does: the top edge's view is on the left, by the
+// top end of the faces)
+const SYMBOL_DIAMETER = 10;     // the large circle, and the cone's large end
+const SYMBOL_GAP = 5;           // between the two views
+const SYMBOL_OVER = 2;          // how far the centre lines run past the outlines
 
 // The sheet for a design:
 //   width, height   the page (mm)
@@ -41,6 +50,10 @@ const GRID = 5;                 // the page's size is a whole number of these
 //                   (x, y: the baseline's start, middle or end)
 //   dimensions      [{ id, from: [x, y], to: [x, y], y (the dimension
 //                   line), value }]: horizontal
+//   projection      the third-angle projection symbol: { circles: [{ cx,
+//                   cy, r }], outline (the cone's side view, a closed
+//                   polygon), centreLines: [[p, q]] }, with its caption in
+//                   texts
 //   double          true for double dovetails (their colours)
 export function sheetFor(design) {
     const drawing = drawingFor(design);
@@ -76,8 +89,25 @@ export function sheetFor(design) {
     // The tail board's label goes below the dimensions
     const tailLabelY = lowest + LABEL_GAP + TEXT_SIZE + ((raw.length > 0) ? TEXT_SIZE : 0);
     const contentWidth = b.maxX - b.minX;
-    const contentBottom = tailLabelY + 2;
-    const pageWidth = Math.ceil(((contentWidth + (2 * MARGIN)) / GRID) - 1e-9) * GRID;
+    // The projection symbol goes in the bottom right corner, below the
+    // dimensions, with its caption below it
+    const symbolTop = lowest + LABEL_GAP;
+    const captionY = symbolTop + SYMBOL_DIAMETER + LABEL_GAP + TEXT_SIZE;
+    const contentBottom = Math.max(tailLabelY, captionY) + 2;
+    // The title and the line below it, which the page must be wide
+    // enough for (their widths estimated at half their height a character,
+    // about right for the usual fonts)
+    const name = (design.name === '') ? t('sheet.untitled') : design.name;
+    const title = t('sheet.title', { name });
+    const subtitle = t('sheet.subtitle', {
+        style: styleName(design.joint.style),
+        angle: angleText(design.joint.angle),
+        width: formatNumber(width, 1),
+        tail: formatNumber(design.boards.tailThickness, 1),
+        pin: formatNumber(design.boards.pinThickness, 1),
+    });
+    const titleWidth = Math.max(title.length * TITLE_SIZE * 0.55, subtitle.length * TEXT_SIZE * 0.5);
+    const pageWidth = Math.ceil(((Math.max(contentWidth, titleWidth) + (2 * MARGIN)) / GRID) - 1e-9) * GRID;
     // Moves a point from the drawing onto the page: below the title, with
     // room for the pin board's label above it
     // (By whole millimetres, so that the drawing's corners stay on a
@@ -91,17 +121,10 @@ export function sheetFor(design) {
     const lines = drawing.lines.map((l, i) => ({ ...l, id: 'line-' + String(i + 1), points: l.points.map(move) }));
     const texts = [];
     // The title: the design's name and what it is
-    const name = (design.name === '') ? t('sheet.untitled') : design.name;
-    texts.push({ id: 'title', text: t('sheet.title', { name }), x: MARGIN, y: MARGIN + TITLE_SIZE, size: TITLE_SIZE, anchor: 'start', bold: true });
+    texts.push({ id: 'title', text: title, x: MARGIN, y: MARGIN + TITLE_SIZE, size: TITLE_SIZE, anchor: 'start', bold: true });
     texts.push({
         id: 'subtitle',
-        text: t('sheet.subtitle', {
-            style: styleName(design.joint.style),
-            angle: angleText(design.joint.angle),
-            width: formatNumber(width, 1),
-            tail: formatNumber(design.boards.tailThickness, 1),
-            pin: formatNumber(design.boards.pinThickness, 1),
-        }),
+        text: subtitle,
         x: MARGIN, y: MARGIN + TITLE_SIZE + (1.6 * TEXT_SIZE), size: TEXT_SIZE, anchor: 'start', bold: false,
     });
     // The drawing's labels
@@ -118,6 +141,23 @@ export function sheetFor(design) {
         }
         texts.push({ id: 'label-' + String(i + 1), text: t(label.key), x, y, size: TEXT_SIZE, anchor: label.anchor, bold: false });
     });
+    // The projection symbol, right-aligned with the page's margin: the end
+    // view (two circles) on the left, the cone's side view on the right,
+    // its small end towards them
+    const r = SYMBOL_DIAMETER / 2;
+    const right = pageWidth - MARGIN;
+    const cy = symbolTop + dy + r;
+    const coneLeft = right - SYMBOL_DIAMETER;
+    const cx = coneLeft - SYMBOL_GAP - r;
+    const projection = {
+        circles: [{ cx, cy, r }, { cx, cy, r: r / 2 }],
+        outline: [[coneLeft, cy - (r / 2)], [right, cy - r], [right, cy + r], [coneLeft, cy + (r / 2)]],
+        centreLines: [
+            [[cx - r - SYMBOL_OVER, cy], [right + SYMBOL_OVER, cy]],
+            [[cx, cy - r - SYMBOL_OVER], [cx, cy + r + SYMBOL_OVER]],
+        ],
+    };
+    texts.push({ id: 'projection', text: t('sheet.projection'), x: (cx - r + right) / 2, y: captionY + dy, size: TEXT_SIZE, anchor: 'middle', bold: false });
     const dimensions = raw.map((d, i) => ({
         id: 'dimension-' + String(i + 1),
         from: move(d.from),
@@ -125,7 +165,7 @@ export function sheetFor(design) {
         y: d.y + dy,
         value: d.value,
     }));
-    return { width: pageWidth, height: pageHeight, shapes, lines, texts, dimensions, double: drawing.double, textSize: TEXT_SIZE };
+    return { width: pageWidth, height: pageHeight, shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE };
 }
 
 // A dimension's value as text: one decimal place, trailing zeros left off

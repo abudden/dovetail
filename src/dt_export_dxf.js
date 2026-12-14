@@ -7,7 +7,8 @@
 //
 //   * The shapes are closed POLYLINEs on layer OUTLINES; the fold and saw
 //     lines are LINEs on FOLD and SAW (dashed), and the hidden outlines
-//     LINEs on HIDDEN (shorter dashes); text is TEXT on TEXT.
+//     LINEs on HIDDEN (shorter dashes); text is TEXT on TEXT, with the
+//     third-angle projection symbol (CIRCLEs, a POLYLINE and LINEs).
 //   * Dimensions are plain lines, filled triangles (SOLID) and text on
 //     layer DIMENSIONS: R12's own DIMENSION entities need blocks drawn for
 //     them, and programs show them differently.
@@ -199,6 +200,20 @@ export function dxf(design) {
     }
     for (const t of sheet.texts) {
         text('TEXT', t.text, t.x, t.y, t.size, t.anchor);
+    }
+    // The projection symbol, on TEXT with the notes: circles, the cone's
+    // outline, and its centre lines
+    for (const c of sheet.projection.circles) {
+        g(0, 'CIRCLE');
+        g(8, 'TEXT');
+        g(10, X(c.cx));
+        g(20, Y(c.cy));
+        g(30, '0.0');
+        g(40, n(c.r));
+    }
+    polyline('TEXT', sheet.projection.outline, true);
+    for (const [a, b] of sheet.projection.centreLines) {
+        line('TEXT', a, b);
     }
     for (const d of sheet.dimensions) {
         const p = dimensionParts(d);

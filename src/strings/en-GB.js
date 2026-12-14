@@ -293,6 +293,7 @@ export default {
     'sheet.untitled': 'dovetail joint',
     'sheet.subtitle': '{style} dovetails, {angle}; boards {width} wide, tail board {tail} and pin board {pin} thick; millimetres, full size',
     'sheet.page': 'Dovetail joint',
+    'sheet.projection': 'Third-angle projection',
     'sheet.layer.outlines': 'Outlines',
     'sheet.layer.text': 'Text',
     'sheet.layer.dimensions': 'Dimensions',

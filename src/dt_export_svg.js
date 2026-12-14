@@ -164,6 +164,19 @@ export function nodusSvg(design) {
         outlines.push(`      <path id="${line.id}" d="${pathData(line.points, false)}" fill="none" stroke="${look.stroke}" stroke-width="${OUTLINE_WIDTH}" stroke-dasharray="${look.dashes}"/>`);
     }
 
+    // ---- The projection symbol (with the text: it's a note, not part of the drawing) ----
+    const pr = sheet.projection;
+    const symbol = [`      <g id="projection-symbol">`];
+    for (const c of pr.circles) {
+        symbol.push(`        <circle cx="${n(c.cx)}" cy="${n(c.cy)}" r="${n(c.r)}" fill="none" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}"/>`);
+    }
+    symbol.push(`        <path d="${pathData(pr.outline, true)}" fill="none" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round"/>`);
+    for (const [a, b] of pr.centreLines) {
+        // (Centre lines: long and short dashes)
+        symbol.push(`        <path d="${pathData([a, b], false)}" fill="none" stroke="${OUTLINE}" stroke-width="${n(OUTLINE_WIDTH / 2)}" stroke-dasharray="3 1 0.5 1"/>`);
+    }
+    symbol.push('      </g>');
+
     // ---- The text ----
     const texts = sheet.texts.map((text) => {
         const anchor = { start: 'start', middle: 'middle', end: 'end' }[text.anchor];
@@ -192,6 +205,7 @@ export function nodusSvg(design) {
         '    </g>',
         `    <g id="layer-text" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.text'))}">`,
         ...texts,
+        ...symbol,
         '    </g>',
         `    <g id="layer-dimensions" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.dimensions'))}">`,
         ...dimensionGroups,
