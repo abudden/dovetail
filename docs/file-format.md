@@ -142,7 +142,7 @@ their widest, and together they exactly fill the board's width.
 | `box.splay` | Which boards lean outwards (as in a hopper): `none`, `tail`, `pin` or `both` | |
 | `box.splayAngle` | How far they lean, in degrees from upright | 0 to 40 |
 | `double` | Double (inlay) dovetails (added in version 1; if missing: none) | |
-| `double.enabled` | Whether a contrasting inlay lines each socket in the pin board | `true` / `false` |
+| `double.enabled` | Whether a contrasting inlay lines each socket in the pin board (in a lapped joint it also goes round the tails' ends) | `true` / `false`; always `false` for the secret styles |
 | `double.inlay` | The inlay's thickness: across each sloping side (measured along the end line) and at the shoulder; the tails are slimmer and shorter by it | 0.2 to 5, and at most a quarter of the tail board's thickness |
 | `export` | The Export tab's settings (also in the export window) (added in version 1; if missing: the defaults shown) | |
 | `export.from` | Which edge the marking-out list measures from | `top` / `bottom` |

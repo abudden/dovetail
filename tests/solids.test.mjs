@@ -227,11 +227,30 @@ test('double dovetails: the inlay lines the sockets, taken from the tails', () =
     for (const p of whole.slice(4)) {
         close(p.volume, expected, 1e-2);
     }
-    // ... and so does a lapped joint (the lap hides it from the front)
-    const lapped = normaliseDesign({ ...d, joint: { ...d.joint, style: 'secretLap' } });
+    // A lapped (half-blind) joint's inlay goes round the tails' ends too
+    // (issue 43): it reaches the lap (at the end line) and is still all
+    // taken from the tail board
+    const lapped = normaliseDesign({ ...d, joint: { ...d.joint, style: 'lapped' } });
     const lappedParts = meshesFor(wasm, lapped, false);
-    assert.ok(lappedParts[2].volume > 0);
-    assert.ok(lappedParts[2].volume < expected);
+    assert.deepEqual(lappedParts.map((p) => p.name), ['tail', 'pin', 'inlay']);
+    const lappedSolids = solidsFor(wasm, lapped, false);
+    const lappedBounds = lappedSolids[2].manifold.boundingBox();
+    for (const p of lappedSolids) {
+        p.manifold.delete();
+    }
+    close(lappedBounds.min[1], lapped.joint.lap, 1e-6);
+    // ... the end strip runs across the outside face of the tail board too
+    close(lappedBounds.min[0], 0, 1e-6);
+    const lappedLengths = boardLengths(lapped, false);
+    const plainLapped = meshesFor(wasm, normaliseDesign({ ...lapped, double: { ...lapped.double, enabled: false } }), false);
+    close(lappedParts[0].volume + lappedParts[2].volume, plainLapped[0].volume, 1e-2);
+    assert.equal(lappedLengths.tail, lengths.tail);
+    // The secret styles hide the joint, so they have no inlay at all
+    for (const style of ['secretLap', 'secretMitre']) {
+        const hidden = normaliseDesign({ ...d, joint: { ...d.joint, style } });
+        assert.equal(hidden.double.enabled, false);
+        assert.deepEqual(meshesFor(wasm, hidden, false).map((p) => p.name), ['tail', 'pin']);
+    }
 });
 
 // The largest volume shared by any two of the parts, each moved along its

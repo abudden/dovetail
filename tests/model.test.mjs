@@ -96,4 +96,12 @@ test('double dovetails: off unless asked for, the inlay kept within limits', () 
     assert.equal(normaliseDesign({ boards: { tailThickness: 6, sameThickness: false }, double: { inlay: 4 } }).double.inlay, 1.5);
     assert.equal(normaliseDesign({ boards: { tailThickness: 40, pinThickness: 40 }, double: { inlay: 9 } }).double.inlay, 5);
     assert.equal(normaliseDesign({ double: { inlay: 0 } }).double.inlay, 0.2);
+    // Not in the secret styles, which hide the joint (issue 43): the
+    // inlay's thickness is kept for when the style changes back
+    assert.equal(normaliseDesign({ joint: { style: 'lapped' }, double: { enabled: true } }).double.enabled, true);
+    for (const style of ['secretLap', 'secretMitre']) {
+        const hidden = normaliseDesign({ joint: { style }, double: { enabled: true, inlay: 2 } });
+        assert.equal(hidden.double.enabled, false);
+        assert.equal(hidden.double.inlay, 2);
+    }
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { drawingFor, polygonArea } from '../src/dt_drawing.js';
+import { jointShape } from '../src/dt_joint.js';
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
 
@@ -256,6 +257,21 @@ test('double dovetails: the inlay outlines the tails and lines the pins\' sides'
     assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge', edge: 'top' }).length, 1);
     assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge', edge: 'bottom' }).length, 1);
     assert.equal(find(drawing, { board: 'inlay', view: 'edge' }).length, 0);
+    // Lapped (issue 43): the inlay also goes round the tails' ends, a strip
+    // across the tail board's face at the end line, as wide as the joint
+    const lapped = design({ joint: { style: 'lapped' }, double: { enabled: true, inlay: 1.5 } });
+    const lappedDrawing = drawingFor(lapped);
+    const lappedInlays = find(lappedDrawing, { board: 'inlay', view: 'faces' });
+    // (The pin board's lap hides the tails on its face, so only the tail
+    // board's face shows inlay: round each pin, and the strip)
+    assert.equal(lappedInlays.length, pins.length + 1);
+    const span = lappedDrawing.layout.span;
+    const strip = lappedInlays.find((s) => (s.element === null));
+    close(polygonArea(strip.points), (span.end - span.start) * 1.5);
+    close(Math.min(...strip.points.map((p) => p[1])), jointShape(lapped).endLine);
+    // ... and in the edge views, at the end of an edge tail
+    const lappedEdges = drawingFor(design({ joint: { style: 'lapped' }, layout: { edges: 'tails' }, double: { enabled: true, inlay: 1.5 } }));
+    assert.equal(find(lappedEdges, { board: 'inlay', view: 'edge', edge: 'top' }).length, 2);
 });
 
 test('angled boxes: each face in its true shape, the positions along the end line unchanged', () => {

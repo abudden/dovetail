@@ -9,7 +9,7 @@ import { t } from './dt_i18n.js';
 import { numberField, textField, selectField, segmentedField, checkboxField, buttonField } from './dt_form.js';
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
 import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
-import { LIMITS, setUnits } from './dt_model.js';
+import { LIMITS, setUnits, doubleAllowed } from './dt_model.js';
 import { MM_PER_INCH, lengthText } from './dt_units.js';
 import { cornerAngle } from './dt_corner.js';
 import { markingList } from './dt_export_text.js';
@@ -270,6 +270,8 @@ export class Panels {
         // Double (inlay) dovetails: a contrasting inlay lining the sockets
         this.add(checkboxField(s, ctx, {
             labelKey: 'joint.double', hintKey: 'joint.doubleHint',
+            // (Not in the secret styles, which hide it: issue 43)
+            enabled: (d) => doubleAllowed(d.joint.style),
             get: (d) => d.double.enabled,
             set: (d, v) => { d.double.enabled = v; },
         }));
