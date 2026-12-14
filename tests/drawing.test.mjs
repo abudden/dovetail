@@ -70,3 +70,38 @@ test('dimensions and bounds', () => {
     const short = drawingFor(design({ boards: { tailLength: 20 } }));
     assert.equal(short.dimensions.y, 20);
 });
+
+// The end grain that shows on the two faces, for each joint style
+function endShapes(design, board) {
+    return drawingFor(design).shapes.filter((s) => ((s.view === 'faces') && (s.surface === 'end') && (s.board === board)));
+}
+
+test('joint styles: what shows on the faces', () => {
+    const d = defaultDesign();
+    d.joint.style = 'lapped';
+    d.joint.lap = 3;
+    // Lapped: no tails on the pin board's face; the pins (from the end
+    // line, 3 mm from the fold) and the lap's end grain on the tail board's
+    assert.equal(endShapes(d, 'tail').length, 0);
+    const pins = endShapes(d, 'pin');
+    assert.equal(pins.length, 6);
+    assert.ok(pins.some((s) => (s.element === null) && (Math.max(...s.points.map((p) => p[1])) === 3)));
+    assert.ok(pins.filter((s) => (s.element !== null)).every((s) => (Math.min(...s.points.map((p) => p[1])) === 3)));
+    // Secret lap: only the lap's end grain
+    d.joint.style = 'secretLap';
+    assert.equal(endShapes(d, 'tail').length, 0);
+    assert.equal(endShapes(d, 'pin').length, 1);
+    // Secret mitre: nothing
+    d.joint.style = 'secretMitre';
+    assert.equal(endShapes(d, 'tail').length + endShapes(d, 'pin').length, 0);
+});
+
+test('joint styles: the edge view shares the corner between the boards', () => {
+    for (const style of ['through', 'lapped', 'secretLap', 'secretMitre']) {
+        const d = defaultDesign();
+        d.joint.style = style;
+        const corner = drawingFor(d).shapes.filter((s) => ((s.view === 'edge') && (s.element === 0)));
+        const area = corner.reduce((sum, s) => (sum + polygonArea(s.points)), 0);
+        assert.ok(Math.abs(area - (12 * 12)) < 1e-9, style);
+    }
+});

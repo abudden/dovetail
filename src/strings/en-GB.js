@@ -69,6 +69,14 @@ export default {
     'boards.lengthHint': 'Only needed to show a whole box',
 
     // The Joint tab
+    'joint.style': 'Style',
+    'joint.styleHint': 'How much of the joint shows from outside',
+    'joint.style.through': 'Through',
+    'joint.style.lapped': 'Lapped (half-blind)',
+    'joint.style.secretLap': 'Secret lapped (blind)',
+    'joint.style.secretMitre': 'Secret mitre (full-blind)',
+    'joint.lap': 'Lap',
+    'joint.lapHint': 'The thickness left on the outside of the pin board (and, for secret joints, the tail board) to hide the joint',
     'joint.angle': 'Angle',
     'joint.angle.6': '1:6 (softwood)',
     'joint.angle.7': '1:7',
@@ -102,6 +110,10 @@ export default {
     'preset.fine.hint': 'Pins as narrow as your chisel allows, with larger half pins at the edges',
     'preset.tailsAtEdges': 'Tails at edges',
     'preset.tailsAtEdges.hint': 'Tails at both edges instead of half pins',
+    'preset.lapped': 'Drawer front',
+    'preset.lapped.hint': 'Lapped (half-blind) dovetails with fine pins: nothing shows on the front',
+    'preset.secretMitre': 'Secret mitre',
+    'preset.secretMitre.hint': 'Looks like a plain mitre from outside: the dovetails are hidden',
     'preset.progression': 'Graduated',
     'preset.progression.hint': 'Tails growing towards the centre',
 
@@ -162,6 +174,7 @@ export default {
     'toolbar.view3dHint': 'The boards in 3D',
     'toolbar.wholeBox': 'Show the whole box (four corners) or one corner',
     'toolbar.apart': 'Show the joint apart',
+    'toolbar.seeThrough': 'See through the boards (to see hidden dovetails)',
     'toolbar.resetView': 'Standard view (from outside the corner)',
     'toolbar.fit': 'Zoom to fit (F, or double-click the middle mouse button)',
     'toolbar.dimensions': 'Show the positions of the pins and tails, from the top edge',

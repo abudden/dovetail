@@ -156,6 +156,25 @@ export class Panels {
 
     buildJoint(panel) {
         const ctx = this.ctx;
+        const s = element('div', 'dt-column', panel);
+        this.add(selectField(s, ctx, {
+            labelKey: 'joint.style', hintKey: 'joint.styleHint',
+            choices: [
+                { value: 'through', labelKey: 'joint.style.through' },
+                { value: 'lapped', labelKey: 'joint.style.lapped' },
+                { value: 'secretLap', labelKey: 'joint.style.secretLap' },
+                { value: 'secretMitre', labelKey: 'joint.style.secretMitre' },
+            ],
+            get: (d) => d.joint.style,
+            set: (d, v) => { d.joint.style = v; },
+        }));
+        this.add(numberField(s, ctx, {
+            labelKey: 'joint.lap', hintKey: 'joint.lapHint', min: 0.1,
+            slider: { min: 0.5, max: (d) => Math.max(1, Math.min(d.boards.tailThickness, d.boards.pinThickness) - 0.5), step: 0.1 },
+            visible: (d) => (d.joint.style !== 'through'),
+            get: (d) => d.joint.lap,
+            set: (d, v) => { d.joint.lap = v; },
+        }));
         const a = element('div', 'dt-column', panel);
         // The standard ratios (STANDARD_RATIOS in dt_angles.js), another
         // ratio, or an angle in degrees

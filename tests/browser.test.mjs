@@ -122,7 +122,7 @@ for (const dev of [false, true]) {
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
         assert.equal(await page.locator('.dt-tab').count(), 3);
-        assert.equal(await page.locator('.dt-preset').count(), 4);
+        assert.equal(await page.locator('.dt-preset').count(), 6);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -395,3 +395,30 @@ for (const dev of [false, true]) {
         await page.close();
     });
 }
+
+test('joint styles: lapped and secret joints', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    // The lap is only asked for when there is one
+    assert.ok(await page.locator('#dt-field-joint-lap').isHidden());
+    await page.locator('#dt-field-joint-style').selectOption('lapped');
+    assert.ok(await page.locator('#dt-field-joint-lap').isVisible());
+    // No tails on the pin board's face
+    assert.equal(await page.locator('.dt-svg polygon[data-board="tail"][data-surface="end"]').count(), 0);
+    await page.screenshot({ path: path.join(output, 'lapped-2d.png') });
+    // A secret mitre is shown see-through in 3D
+    await page.locator('#dt-field-joint-style').selectOption('secretMitre');
+    await page.locator('.dt-btn', { hasText: '3D' }).click();
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 2) && v.seeThrough;
+    });
+    assert.equal(await page.locator('.dt-btn[title^="See through"]').getAttribute('aria-pressed'), 'true');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(output, 'secret-mitre-3d.png') });
+    // The button turns it off
+    await page.locator('.dt-btn[title^="See through"]').click();
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.mode3d.view.seeThrough), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+});

@@ -195,6 +195,7 @@ export class App {
         // The 3D view's options
         this.addButton('wholeBox', 'toolbar.wholeBox', () => this.mode3d.setWhole(!this.mode3d.whole));
         this.addButton('apart', 'toolbar.apart', () => this.mode3d.setApart(!this.mode3d.apart));
+        this.addButton('seeThrough', 'toolbar.seeThrough', () => this.mode3d.setSeeThrough(!this.mode3d.seeThrough));
         this.addButton('resetView', 'toolbar.resetView', () => this.mode3d.ensureView().resetView());
         // Everything else goes before this spacer, on the left; the window
         // controls stay on the right
@@ -212,11 +213,12 @@ export class App {
         this.setPressed(this.buttons.view3d, in3d);
         this.buttons.dimensions.hidden = in3d;
         this.setPressed(this.buttons.dimensions, this.view2d.showDimensions);
-        for (const name of ['wholeBox', 'apart', 'resetView']) {
+        for (const name of ['wholeBox', 'apart', 'seeThrough', 'resetView']) {
             this.buttons[name].hidden = !in3d;
         }
         this.setPressed(this.buttons.wholeBox, this.mode3d.whole);
         this.setPressed(this.buttons.apart, this.mode3d.apart);
+        this.setPressed(this.buttons.seeThrough, this.mode3d.seeThrough);
         const full = this.root.classList.contains('dt-fullwindow');
         this.buttons.fullWindow.classList.toggle('dt-active', full);
         this.setButtonTitle(this.buttons.fullWindow, full ? 'toolbar.exitFullWindow' : 'toolbar.fullWindow');

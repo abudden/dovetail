@@ -179,6 +179,42 @@ later, as the plan says).
 the same way; the STEP export (m9) writes these solids, merging coplanar
 triangles back into faces.
 
+## Joint styles
+
+**Chosen:** `src/dt_joint.js` says, for each style, which board owns which
+part of the corner (the "joint block", the two thicknesses by the width):
+
+* through: the tails and pins run right through;
+* lapped (half-blind): the pin board keeps a lap on its outside face; the
+  tail board stops at the lap, so the end line (where the layout is
+  measured) is the lap's inside face and the tails are as long as the pin
+  board's thickness less the lap;
+* secret lapped (blind): as lapped, and the tail board keeps a lap of the
+  same thickness on its outside face, behind the pin board's lap; only the
+  end grain of the pin board's lap shows, as a thin line on the tail
+  board's face;
+* secret mitre (full-blind): both laps, meeting in a mitre from the
+  outside corner to the inside corner, and the edge pins (or tails) are
+  mitred right through over their width on the end line, so the joint
+  looks like a plain mitre from outside and from the edges.
+
+One lap thickness is used for both boards.  The 2D view draws only the end
+grain that shows on each outside face, and the edge view the joint block's
+cross-section at the top edge.  The solids cut the tail board's part of
+the joint block (`tailPart` in `src/dt_solids.js`) out of the pin board,
+and the rest of the block out of the tail board, so the boards fill the
+block exactly, whatever the style (tested by volume).  In 3D the secret
+joints are shown see-through by default (a toolbar button switches).
+
+**Alternatives:** separate laps for the two boards in secret joints (a
+second number few would change: can be added as an optional field);
+mitring the laps at 45° whatever the thicknesses (the same when they're
+equal, which is usual; with different thicknesses the corner-to-corner
+mitre is what is seen on the edges).
+
+**What follows:** mitred and offset edges (m5-edges) change the edge
+elements' strips of the joint block in the same way.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
