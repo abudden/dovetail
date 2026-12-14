@@ -96,6 +96,54 @@ pins and tails).
 shapes carry their board, surface (face or end grain) and layout element,
 so they can be coloured, labelled and selected.
 
+## The controls and changes to the design
+
+**Chosen:** (option B of the plan) the view on top, then the layout strip,
+the settings tabs and the presets; when the application fills a window at
+least 960 pixels wide they move to a column on the right, so the drawing
+keeps the height.  The design is plain data and is never changed in place:
+every change goes through the application's `change(mutate, key)`, which
+copies it, applies the change, normalises the result (so every control's
+limits are in one place, `normaliseDesign`), records it for undo, and shows
+it everywhere (view, strip, tabs, presets, warnings).  The controls hold no
+state of their own; they are re-synchronised from the design after every
+change.  Continuous edits (a drag, a slider, typing) share a key, so they
+are one undo step until the drag ends or the box loses the focus.
+
+Changing a setting the layout generators use (number of tails, pin width,
+what is at the edges) while the layout is custom goes back to the last
+generated mode, as otherwise the change would seem to do nothing.  Dragging
+a boundary or typing an element's width makes the layout custom.
+
+Selection (a pin or tail, by index) belongs to the application, not the
+design: it is shared by the view (tap a shape) and the strip, and cleared
+if the element no longer exists.
+
+**Alternatives:** a framework (React etc.; needs a heavier build and isn't
+needed for a few hundred controls); two-way bound controls (harder to keep
+consistent with undo and normalisation).
+
+**What follows:** later tabs (Edges, Decoration, Export) are panels of the
+same controls; new design fields need a default and limits in
+`normaliseDesign` and nothing else to work with undo, files and autosave.
+
+## Files, autosave and presets
+
+**Chosen:** designs are saved by downloading a `.dovetail.json` file named
+after the design, and opened with a file chooser (`docs/file-format.md`).
+The current design is also saved in the browser's local storage
+(`dovetail.design`) half a second after each change, and restored when the
+page is opened; if it can't be read (e.g. it was saved by a newer version)
+a new design is started.  New can be undone, so it doesn't ask.  Presets
+change the joint and the layout but keep the boards; their thumbnails are
+drawn from the same geometry as the 2D view, for the current boards.
+
+**Alternatives:** the File System Access API (not in all browsers); keeping
+several designs in the browser (possible later: the plan's priority was
+files first).
+
+**What follows:** shareable links can encode the same JSON later.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table

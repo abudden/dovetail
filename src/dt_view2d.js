@@ -27,6 +27,8 @@ export const WOOD_COLOURS = {
 const OUTLINE = '#3b2a1e';
 const FOLD = '#2f6fbf';
 const DIMENSION = '#4a5260';
+const SELECTED = '#2f6fbf';         // the selected pin or tail's outline
+const TAP_DISTANCE = 6;            // pixels a tap may move before it's a pan
 
 const WHEEL_STEP = 1.15;          // zoom factor per wheel notch
 const KEY_ZOOM = 1.25;            // zoom factor per Z key press
@@ -66,6 +68,14 @@ export class View2D {
         // Called when the user starts to pan or zoom (the application uses
         // it to take the keyboard focus, for the shortcuts)
         this.onInteract = null;
+        // The selected pin or tail (index into the layout's elements), or
+        // null; it is outlined in the accent colour
+        this.selected = null;
+        // Called with an element index (or null) when the user taps a pin
+        // or tail (or the background) without moving the view
+        this.onSelect = null;
+        // Where the current tap started, to tell a tap from a pan
+        this.tap = null;
         this.listen();
         this.resizeObserver = new ResizeObserver(() => this.onResize());
         this.resizeObserver.observe(container);
@@ -84,6 +94,12 @@ export class View2D {
         else {
             this.render();
         }
+    }
+
+    // Outlines a pin or tail (index into the layout's elements, or null)
+    setSelected(index) {
+        this.selected = index;
+        this.render();
     }
 
     setShowDimensions(show) {
@@ -154,6 +170,16 @@ export class View2D {
             parts.push(`<polygon points="${points}" fill="${fill}" stroke="${OUTLINE}" stroke-width="1" stroke-linejoin="round" ${attributes}/>`);
             if (s.surface === 'end') {
                 parts.push(`<polygon points="${points}" fill="url(#dt-endgrain)" stroke="none" pointer-events="none"/>`);
+            }
+        }
+        // The selected element's shapes are outlined again, on top, so the
+        // outline isn't hidden by its neighbours
+        if (this.selected !== null) {
+            for (const s of this.drawing.shapes) {
+                if (s.element === this.selected) {
+                    const points = s.points.map(([x, y]) => this.toScreen(x, y).map((v) => v.toFixed(2)).join(',')).join(' ');
+                    parts.push(`<polygon points="${points}" fill="none" stroke="${SELECTED}" stroke-width="3" stroke-linejoin="round" pointer-events="none" class="dt-selected"/>`);
+                }
             }
         }
         for (const line of this.drawing.lines) {
@@ -275,6 +301,15 @@ export class View2D {
         if (this.onInteract) {
             this.onInteract();
         }
+        // A single left-button (or finger) press might be a tap: remember
+        // what was under it
+        if ((this.pointers.size === 0) && (e.button === 0)) {
+            const element = (e.target.dataset && (e.target.dataset.element !== undefined)) ? Number(e.target.dataset.element) : null;
+            this.tap = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, element };
+        }
+        else {
+            this.tap = null;
+        }
         this.svg.setPointerCapture(e.pointerId);
         this.pointers.set(e.pointerId, this.localPosition(e));
         this.startGesture();
@@ -299,6 +334,10 @@ export class View2D {
             return;
         }
         this.pointers.set(e.pointerId, this.localPosition(e));
+        // Moved too far for a tap: it's a pan
+        if (this.tap && (Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) > TAP_DISTANCE)) {
+            this.tap = null;
+        }
         const points = Array.from(this.pointers.values());
         const centre = points.reduce(([ax, ay], [x, y]) => [ax + (x / points.length), ay + (y / points.length)], [0, 0]);
         // Pinch: zoom about the centre of the fingers
@@ -315,6 +354,14 @@ export class View2D {
         if (this.pointers.has(e.pointerId)) {
             this.pointers.delete(e.pointerId);
             this.startGesture();
+        }
+        if (this.tap && (this.tap.pointerId === e.pointerId)) {
+            const tap = this.tap;
+            this.tap = null;
+            if ((e.type === 'pointerup') && this.onSelect) {
+                // Tapping the selected element again deselects it
+                this.onSelect((tap.element === this.selected) ? null : tap.element);
+            }
         }
     }
 

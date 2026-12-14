@@ -9,7 +9,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -115,7 +115,11 @@ for (const dev of [false, true]) {
         assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 3);
         assert.match(await page.locator('.dt-svg').textContent(), /Pin board.*Tail board.*Top edge/);
         // The buttons have their (translated) tooltips
-        assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'Zoom to fit (F, or double-click the middle mouse button)');
+        assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
+        // The controls: the layout strip, the tabs and the presets
+        assert.equal(await page.locator('.dt-strip-element').count(), 9);
+        assert.equal(await page.locator('.dt-tab').count(), 3);
+        assert.equal(await page.locator('.dt-preset').count(), 4);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -184,6 +188,156 @@ test('fits a phone screen', { skip }, async () => {
     // Nothing wider than the screen (the page has a 1em margin each side)
     assert.ok(box.width <= 390);
     await page.screenshot({ path: path.join(output, 'start-phone.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+// The design the application is showing
+function design(page) {
+    return page.evaluate(() => window.dovetailDesigner.design);
+}
+
+test('the settings change the design, and can be undone', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const tails = page.locator('#dt-field-layout-tails');
+    await tails.fill('5');
+    assert.equal((await design(page)).layout.tails, 5);
+    assert.equal(await page.locator('.dt-svg polygon[data-board="tail"][data-surface="end"]').count(), 5);
+    await tails.blur();
+    // The boards tab: both thicknesses change together
+    await page.locator('.dt-tab', { hasText: 'Boards' }).click();
+    await page.locator('#dt-field-boards-tailThickness').fill('15');
+    await page.locator('#dt-field-boards-tailThickness').blur();
+    assert.equal((await design(page)).boards.pinThickness, 15);
+    // Undo (Ctrl+Z with the application focused) goes back a step at a time
+    await page.locator('#dovetail').focus();
+    await page.keyboard.press('Control+z');
+    assert.equal((await design(page)).boards.pinThickness, 12);
+    await page.locator('.dt-btn[title^="Undo"]').click();
+    assert.equal((await design(page)).layout.tails, 4);
+    assert.ok(await page.locator('.dt-btn[title^="Undo"]').isDisabled());
+    await page.keyboard.press('Control+y');
+    assert.equal((await design(page)).layout.tails, 5);
+    // + and - change the number of tails
+    await page.locator('#dovetail').focus();
+    await page.keyboard.press('-');
+    assert.equal((await design(page)).layout.tails, 4);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('the layout strip edits the layout', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const before = (await design(page));
+    assert.equal(before.layout.mode, 'equal');
+    const edgeBefore = await page.evaluate(() => window.dovetailDesigner.strip.layout.elements[0].width);
+    // Drag the first handle (between the edge pin and the first tail) to the right
+    const handle = page.locator('.dt-strip-handle').first();
+    const box = await handle.boundingBox();
+    await page.mouse.move(box.x + (box.width / 2), box.y + (box.height / 2));
+    await page.mouse.down();
+    await page.mouse.move(box.x + (box.width / 2) + 30, box.y + (box.height / 2), { steps: 5 });
+    await page.mouse.up();
+    const after = await design(page);
+    assert.equal(after.layout.mode, 'custom');
+    const widths = after.layout.elements.map((e) => e.width);
+    // The edge pin grew, and (symmetrical) so did the other edge pin
+    assert.ok(widths[0] > (edgeBefore + 2));
+    assert.ok(Math.abs(widths[0] - widths[8]) < 1e-6);
+    // The whole drag is one undo step
+    await page.locator('.dt-btn[title^="Undo"]').click();
+    assert.equal((await design(page)).layout.mode, 'equal');
+    await page.locator('.dt-btn[title^="Redo"]').click();
+    // Tap a tail to select it, then type its width
+    await page.locator('.dt-strip-element').nth(1).click();
+    assert.ok(await page.locator('.dt-strip-editor').isVisible());
+    assert.match(await page.locator('.dt-strip-name').textContent(), /Tail 1/);
+    assert.equal(await page.locator('.dt-svg .dt-selected').count(), 1);
+    await page.locator('.dt-strip-editor input.dt-number').fill('20');
+    const typed = (await design(page)).layout.elements;
+    assert.ok(Math.abs(typed[1].width - 20) < 1e-6);
+    assert.ok(Math.abs(typed[7].width - 20) < 1e-6);
+    // A mode chip goes back to a generated layout
+    await page.locator('.dt-chip', { hasText: 'Equal' }).click();
+    assert.equal((await design(page)).layout.mode, 'equal');
+    await page.screenshot({ path: path.join(output, 'strip-selected.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('tapping a pin in the view selects it', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-svg polygon[data-surface="end"][data-element="2"]').first().click();
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.selected), 2);
+    assert.match(await page.locator('.dt-strip-name').textContent(), /Pin 2/);
+    // ] and [ step through the pins and tails; Esc deselects
+    await page.keyboard.press(']');
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.selected), 3);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.selected), null);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('presets change the layout but keep the boards', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-preset', { hasText: 'Tails at edges' }).click();
+    const d = await design(page);
+    assert.equal(d.layout.edges, 'tails');
+    assert.equal(d.boards.width, 120);
+    await page.locator('.dt-preset', { hasText: 'Fine pins' }).click();
+    const fine = await design(page);
+    assert.equal(fine.layout.mode, 'ends');
+    // The fine pins are as narrow as the chisel allows, so no warning
+    assert.ok(await page.locator('.dt-status').isHidden());
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('designs are saved, opened and remembered', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Boards' }).click();
+    await page.locator('#dt-field-boards-name').fill('Tea caddy');
+    await page.locator('#dt-field-boards-width').fill('90');
+    await page.locator('#dt-field-boards-width').blur();
+    // Save: a download named after the design
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('.dt-btn[title^="Save"]').click(),
+    ]);
+    assert.equal(download.suggestedFilename(), 'Tea caddy.dovetail.json');
+    const file = path.join(output, 'saved.dovetail.json');
+    await download.saveAs(file);
+    const saved = JSON.parse(readFileSync(file, 'utf-8'));
+    assert.equal(saved.format, 'dovetail-designer');
+    assert.equal(saved.boards.width, 90);
+    // Autosave: the design is still there after a reload
+    await page.waitForTimeout(700);
+    await page.reload();
+    await page.waitForFunction(() => window.dovetailDesigner !== undefined);
+    assert.equal((await design(page)).boards.width, 90);
+    // New, then open the saved file
+    await page.locator('.dt-btn[title^="New"]').click();
+    assert.equal((await design(page)).boards.width, 120);
+    await page.locator('.dt-file-input').setInputFiles(file);
+    await page.waitForFunction(() => window.dovetailDesigner.design.boards.width === 90);
+    assert.equal((await design(page)).name, 'Tea caddy');
+    // Something that isn't a design file is refused, with a message
+    await page.locator('.dt-file-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+    await page.waitForSelector('.dt-toast:not([hidden])');
+    assert.match(await page.locator('.dt-toast').textContent(), /isn't a Dovetail Designer design file/);
+    assert.equal((await design(page)).boards.width, 90);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('side by side when filling a wide window', { skip }, async () => {
+    const { page, errors } = await openPage(false, { width: 1280, height: 800 });
+    await page.locator('.dt-btn[title^="Fill the browser window"]').click();
+    const view = await page.locator('.dt-view').boundingBox();
+    const controls = await page.locator('.dt-controls').boundingBox();
+    assert.ok(controls.x >= (view.x + view.width - 1));
+    await page.screenshot({ path: path.join(output, 'full-window.png') });
     assert.deepEqual(errors, []);
     await page.close();
 });
