@@ -68,6 +68,11 @@ export const EXPORT_FROM = ['top', 'bottom'];
 // The exported drawing's dimensions: each mark from the edge, each pin and
 // tail's width, or none
 export const EXPORT_DIMENSIONS = ['edge', 'chain', 'none'];
+// The SVG drawing's page (issue 37): 'fit' (a page sized to the drawing,
+// at full size, as the DXF always is), the ISO A sizes, then US Letter
+export const EXPORT_PAGES = ['fit', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'letter'];
+// The page's orientation (not used with 'fit')
+export const EXPORT_ORIENTATIONS = ['landscape', 'portrait'];
 
 // The settings of one edge (top or bottom) of a new design
 function defaultEdge() {
@@ -178,6 +183,10 @@ export function defaultDesign() {
             baseline: false,
             // The exported drawing's dimensions
             dimensions: 'edge',
+            // The SVG drawing's page size and orientation: A4 landscape,
+            // drawn to the largest scale (1:1 if it fits) that fits
+            page: 'A4',
+            orientation: 'landscape',
         },
     };
 }
@@ -353,6 +362,8 @@ export function normaliseDesign(input) {
     d.export.from = choice(ex.from, d.export.from, EXPORT_FROM);
     d.export.baseline = (ex.baseline === true);
     d.export.dimensions = choice(ex.dimensions, d.export.dimensions, EXPORT_DIMENSIONS);
+    d.export.page = choice(ex.page, d.export.page, EXPORT_PAGES);
+    d.export.orientation = choice(ex.orientation, d.export.orientation, EXPORT_ORIENTATIONS);
 
     // A lid laid out on its own ends as the box does at its edges (half
     // pins, or tails) and so does the body, the two sharing the cut pin (or

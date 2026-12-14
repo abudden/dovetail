@@ -146,3 +146,5 @@ their widest, and together they exactly fill the board's width.
 | `export.from` | Which edge the marking-out list measures from | `top` / `bottom` |
 | `export.baseline` | Whether the marking-out list also gives the pins' positions along the tail board's baseline | `true` / `false` |
 | `export.dimensions` | How the SVG and DXF drawings are dimensioned: `edge` (every position from the chosen edge), `chain` (each pin and tail, and the overall width) or `none` | |
+| `export.page` | The SVG drawing's page (issue 37; if missing: `A4`): `fit` (sized to the drawing, at full size), `A0` to `A6`, or `letter` (US Letter); on a paper size the drawing is at the largest scale that fits | |
+| `export.orientation` | The paper's orientation (if missing: `landscape`; not used with `fit`) | `landscape` / `portrait` |
