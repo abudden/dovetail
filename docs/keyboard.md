@@ -32,6 +32,8 @@ The keyboard shortcuts work when the application has the keyboard focus
 | Zoom | Scroll wheel (away from you to zoom in; zooms towards the pointer) | Pinch | Z (out), Shift + Z (in) |
 | Zoom to fit | Double-click the middle button, or the toolbar's button | | F |
 
+A 3Dconnexion SpaceMouse (once enabled) pans and zooms it too.
+
 ## 3D view
 
 As in the STEP Viewer (SolidWorks' conventions).  Without a middle button,
@@ -45,4 +47,4 @@ the left or right button works in the same way.
 | Zoom | Scroll wheel (towards the pointer), or Shift + drag | Pinch | Z (out), Shift + Z (in) |
 | Zoom to fit | Double-click the middle button, or the toolbar's button | | F |
 
-A 3Dconnexion SpaceMouse can be used too, once enabled below the application.
+A 3Dconnexion SpaceMouse can be used too, once enabled below the application.  It also pans and zooms the 2D view (it can't turn it); its Fit button fits whichever view is shown.

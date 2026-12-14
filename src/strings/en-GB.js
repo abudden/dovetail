@@ -209,7 +209,7 @@ export default {
     'help.view3d': '3D view',
     'help.view3d.p1': 'Turn the boards round by dragging (the middle mouse button, or any button without one); pan with Ctrl and drag, or two fingers; zoom with the scroll wheel or a pinch.  F, or the toolbar\'s button, fits the boards to the view.',
     'help.view3d.p2': 'The toolbar can show the whole box (when the boards\' lengths make one), pull the joint apart, make the boards see-through, and go back to the view into the corner.',
-    'help.view3d.p3': 'A 3Dconnexion SpaceMouse can be used too: see the notes below the application.',
+    'help.view3d.p3': 'A 3Dconnexion SpaceMouse can be used too, in the 2D view as well (to pan and zoom): see the notes below the application.',
     'help.exports': 'Exports',
     'help.exports.p1': 'The marking-out list gives the depth of each board\'s baseline, then every pin and tail along the end line, measured from the top or bottom edge, with the marks to make.  It can also give the pins along the tail board\'s baseline.  Copy it, or download it as a text file.',
     'help.exports.p2': 'The drawing (SVG or DXF) is the 2D view at full size, with dimensions from the edge or as a chain.  The SVG opens in Nodus with the dimensions still attached to the outlines; both open in drawing and CAD programs, and print at full size.',
@@ -359,7 +359,7 @@ export default {
     // 3D mouse support (the button and messages go in the page, below the application)
     'spacemouse.enable': 'Enable 3D Mouse Support',
     'spacemouse.disable': 'Disable 3D Mouse Support',
-    'spacemouse.warning': 'This lets you use a 3Dconnexion SpaceMouse (or other 3Dconnexion 3D mouse) in the 3D view.\n\n'
+    'spacemouse.warning': 'This lets you use a 3Dconnexion SpaceMouse (or other 3Dconnexion 3D mouse) in the 3D and 2D views.\n\n'
         + '• It needs 3Dconnexion\'s 3DxWare 10 driver to be installed and running, so only works on the '
         + 'operating systems 3Dconnexion supports (Windows and macOS).\n'
         + '• Dovetail Designer connects to the driver on your computer, so your browser may ask whether to allow '
@@ -367,7 +367,7 @@ export default {
         + '• After allowing it, you may need to reload the page before the 3D mouse works.\n\n'
         + 'Enable 3D mouse support?',
     'spacemouse.connecting': 'Connecting to the 3Dconnexion driver…',
-    'spacemouse.connected': '3D mouse connected.  Click in the 3D view to give it the focus.',
+    'spacemouse.connected': '3D mouse connected.  Click in the view to give it the focus.',
     'spacemouse.disconnected': '3D mouse disconnected ({reason}).',
     'spacemouse.noConnection': 'No connection to the 3Dconnexion driver: check that 3DxWare 10 is installed and running, and that your browser allowed the connection (reload the page after allowing it).',
     'spacemouse.failed': '3D mouse support couldn\'t be started: {message}',

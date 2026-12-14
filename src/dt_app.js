@@ -287,9 +287,16 @@ export class App {
         }
     }
 
-    // Commands from the 3D mouse's buttons (dt_spacemouse.js)
+    // Commands from the 3D mouse's buttons (dt_spacemouse.js): in the 2D
+    // view, fitting and the starting view are the same, and the joint
+    // can't be shown apart
     command3d(name) {
-        if (name === 'fit') {
+        if (this.viewMode === '2d') {
+            if ((name === 'fit') || (name === 'reset')) {
+                this.view2d.fit();
+            }
+        }
+        else if (name === 'fit') {
             this.mode3d.ensureView().zoomToFit();
         }
         else if (name === 'reset') {

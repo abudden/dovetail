@@ -194,6 +194,33 @@ edges outlined.  Its camera model, fitting, animation and controls
 (`src/dt_controls3d.js`) and the SpaceMouse support come from the STEP
 Viewer, so the two tools behave alike.
 
+### The 3D mouse in the 2D view
+
+**Chosen:** (issue 18) the 3D mouse works in both views.  3DconnexionJS
+talks to one navigation model, which passes each of the library's calls
+about the view on to the view that's shown (`src/dt_spacemouse.js`):
+`Navigation3D` (the 3D view's camera, as in the STEP Viewer) or
+`Navigation2D`.  The 2D view is presented to the library as an
+orthographic camera looking straight at the drawing (turned the right way
+up: the drawing's y runs down the page, the library's up) that can't
+turn: moving the camera across the drawing pans the view, and the
+library's view extents (how much of the drawing fills the view) set its
+scale, so pushing and pulling the cap zooms.  The library watches the
+focus of the application's root element (which holds both views and takes
+the focus when either is used) rather than the 3D view's canvas, and is
+told the application is in use whenever the focus is anywhere inside it
+(a tab or button just clicked, say).  The 3D mouse's Fit and Reset buttons
+fit the 2D view; Apart does nothing there.
+
+**Alternatives:** a second connection to the driver for the 2D view
+(the driver gives one application one 3D mouse); reading the raw
+movements and panning and zooming the 2D view directly (the library only
+offers navigation through the camera calls).
+
+**What follows:** a third view would add a third class with the same
+methods; the 2D view gained `panTo` and `zoomTo`, and remembers where the
+pointer is.
+
 The 3D view is created only when it's first shown, and manifold-3d's
 WebAssembly (600 kB) is loaded then; three.js is in the bundle (the bundle
 can't be split).  The solids are rebuilt at most once a frame while the

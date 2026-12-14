@@ -306,6 +306,105 @@ test('clicking a board\'s thickness on the drawing shows it on the Boards tab (i
     await page.close();
 });
 
+// A stand-in for 3DconnexionJS's _3Dconnexion class: it plays the driver's
+// part, connecting at once and keeping the navigation model (and what the
+// application tells it) for the test to use
+function fakeSpaceMouse() {
+    window.localStorage.setItem('dovetail.spacemouse', 'on');
+    class Fake {
+        constructor(model) {
+            this.model = model;
+            this.updates = [];
+            window.fakeSpaceMouse = this;
+        }
+        connect() {
+            setTimeout(() => this.model.onConnect(), 0);
+        }
+        create3dmouse(element) {
+            this.element = element;
+            this._3dcontroller = {};
+            setTimeout(() => this.model.on3dmouseCreated(), 0);
+        }
+        update3dcontroller(options) {
+            this.updates.push(options);
+        }
+        delete3dmouse() {}
+    }
+    // (The commands' classes; their contents don't matter here)
+    Fake.ActionTree = class { push(x) { return x; } };
+    Fake.ActionSet = class { push(x) { return x; } };
+    Fake.Category = class { push(x) { return x; } };
+    Fake.Action = class {};
+    window._3Dconnexion = Fake;
+}
+
+test('the 3D mouse pans and zooms the 2D view, as well as the 3D view (issue 18)', { skip }, async () => {
+    // (The 3D mouse is only offered on Windows and macOS)
+    const page = await browser.newPage({ viewport: { width: 1000, height: 800 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => window.localStorage.setItem('dovetail.welcomed', '1'));
+    await page.addInitScript(fakeSpaceMouse);
+    await page.goto('http://localhost:' + PORT + '/');
+    await page.waitForFunction(() => (window.fakeSpaceMouse !== undefined) && window.fakeSpaceMouse.model.connected);
+    // It watches the application, not just one view
+    assert.ok(await page.evaluate(() => (window.fakeSpaceMouse.element === window.dovetailDesigner.root)));
+    // The 2D view: a camera looking straight at the drawing that can't turn
+    const before = await page.evaluate(() => {
+        const nav = window.fakeSpaceMouse.model;
+        const view = window.dovetailDesigner.view2d;
+        return { matrix: nav.getViewMatrix(), rotatable: nav.getViewRotatable(), perspective: nav.getPerspective(), cx: view.cx, cy: view.cy, scale: view.scale, extents: nav.getViewExtents(), model: nav.getModelExtents() };
+    });
+    assert.equal(before.rotatable, false);
+    assert.equal(before.perspective, false);
+    assert.equal(before.matrix[12], before.cx);
+    assert.equal(before.matrix[13], -before.cy);
+    // The drawing (y downwards) is turned the right way up: its top is the
+    // world's largest y
+    const bounds = await page.evaluate(() => window.dovetailDesigner.view2d.drawing.bounds);
+    assert.equal(before.model[4], -bounds.minY);
+    // Moving the camera right and up pans the view: the drawing's point
+    // at the centre moves right and up (y smaller, in the drawing)
+    const after = await page.evaluate(() => {
+        const nav = window.fakeSpaceMouse.model;
+        const view = window.dovetailDesigner.view2d;
+        const m = nav.getViewMatrix();
+        m[12] += 10;
+        m[13] += 5;
+        nav.setViewMatrix(m);
+        nav.setTransaction(0);
+        const panned = { cx: view.cx, cy: view.cy };
+        // Halving the extents doubles the scale (zooms in)
+        const e = nav.getViewExtents();
+        nav.setViewExtents(e.map((v, i) => (((i === 2) || (i === 5)) ? v : (v / 2))));
+        return { panned, scale: view.scale, fitted: view.fitted };
+    });
+    assert.ok(Math.abs(after.panned.cx - (before.cx + 10)) < 1e-9);
+    assert.ok(Math.abs(after.panned.cy - (before.cy - 5)) < 1e-9);
+    assert.ok(Math.abs(after.scale - (2 * before.scale)) < 1e-6);
+    assert.equal(after.fitted, false);
+    // The fit button (a command) refits it
+    await page.evaluate(() => window.fakeSpaceMouse.model.setActiveCommand('fit'));
+    assert.ok(Math.abs((await page.evaluate(() => window.dovetailDesigner.view2d.scale)) - before.scale) < 1e-6);
+    // The focus anywhere in the application keeps the 3D mouse working
+    await page.locator('.dt-tab[data-tab="boards"]').click();
+    assert.deepEqual((await page.evaluate(() => window.fakeSpaceMouse.updates)).filter((u) => ('focus' in u)).at(-1), { focus: true });
+    // The 3D view: its own camera, which can turn
+    await page.evaluate(() => window.dovetailDesigner.setViewMode('3d'));
+    assert.equal(await page.evaluate(() => window.fakeSpaceMouse.model.getViewRotatable()), true);
+    const cx = await page.evaluate(() => window.dovetailDesigner.view2d.cx);
+    await page.evaluate(() => {
+        const nav = window.fakeSpaceMouse.model;
+        const m = nav.getViewMatrix();
+        m[12] += 10;
+        nav.setViewMatrix(m);
+    });
+    // (... and the 2D view is left alone)
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.view2d.cx), cx);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('presets change the layout but keep the boards', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-preset', { hasText: 'Tails at edges' }).click();

@@ -13,6 +13,11 @@ export function start(root) {
     window.dovetailDesigner = app;
     // 3D mouse support: its button goes in the page, below the application
     installSpaceMouse({
+        // The application's root element, which has the focus whenever
+        // either view is in use
+        element: app.root,
+        mode: () => app.viewMode,
+        view2d: app.view2d,
         get viewer() {
             return app.mode3d.ensureView();
         },
