@@ -79,8 +79,12 @@ after(async () => {
 // Opens the page (bundled, or the unbundled modules with dev = true) and
 // waits for the application to start.  Returns the page and a list that
 // collects any errors it reports.
-async function openPage(dev, viewport = { width: 1000, height: 800 }) {
+// welcomed: as after the first visit (no welcome card over the drawing)
+async function openPage(dev, viewport = { width: 1000, height: 800 }, welcomed = true) {
     const page = await browser.newPage({ viewport });
+    if (welcomed) {
+        await page.addInitScript(() => window.localStorage.setItem('dovetail.welcomed', '1'));
+    }
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -606,6 +610,41 @@ test('the Export tab: the marking list, SVG and DXF', { skip }, async () => {
     await page.locator('button', { hasText: 'Copy marking list' }).click();
     await page.waitForSelector('.dt-toast:not([hidden])');
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Dovetail Designer: marking out/);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('help: the welcome card on the first visit, and the help panel', { skip }, async () => {
+    const { page, errors } = await openPage(false, { width: 1000, height: 800 }, false);
+    // The welcome card, which leads to the help
+    const card = page.locator('.dt-welcome');
+    assert.equal(await card.isVisible(), true);
+    await page.screenshot({ path: path.join(output, 'welcome.png') });
+    await card.locator('button', { hasText: 'Read the help' }).click();
+    assert.equal(await card.count(), 0);
+    const panel = page.locator('.dt-help');
+    assert.equal(await panel.isVisible(), true);
+    assert.match(await panel.locator('.dt-help-body').textContent(), /opened out flat/);
+    assert.equal(await page.locator('.dt-btn[title^="Help"]').getAttribute('aria-pressed'), 'true');
+    // Each topic
+    await panel.locator('.dt-help-topic', { hasText: 'Keys' }).click();
+    assert.equal(await panel.locator('.dt-help-keys tr').count(), 11);
+    await panel.locator('.dt-help-topic', { hasText: 'Exports' }).click();
+    assert.match(await panel.locator('.dt-help-body').textContent(), /marking-out list/);
+    await page.screenshot({ path: path.join(output, 'help.png') });
+    // Esc closes it; ? opens it again (on the topic last shown)
+    await page.keyboard.press('Escape');
+    assert.equal(await panel.isVisible(), false);
+    await page.locator('#dovetail').focus();
+    await page.keyboard.press('?');
+    assert.equal(await panel.isVisible(), true);
+    assert.match(await panel.locator('.dt-help-body').textContent(), /marking-out list/);
+    await page.locator('.dt-help-close').click();
+    assert.equal(await panel.isVisible(), false);
+    // The card isn't shown again
+    await page.reload();
+    await page.waitForFunction(() => window.dovetailDesigner !== undefined);
+    assert.equal(await page.locator('.dt-welcome').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
 });

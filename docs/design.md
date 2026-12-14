@@ -457,6 +457,30 @@ OpenCASCADE module when that repository is checked out beside this one
 (checking the parts, names, colours and volumes); otherwise those tests
 are skipped.
 
+## Help
+
+**Chosen** (from mock-ups of three options; the owner chose the panel with
+the welcome card): a ? button on the toolbar (and the ? key) opens a
+help panel over the right of the drawing, with a row of topics (getting
+started, layouts, joints and boxes, the 3D view, exports, keys) and the
+text of the chosen one (`dt_help.js`).  Esc or its close button shuts it;
+it opens again at the topic last read.  On the first visit, a welcome
+card over the drawing lists the four steps of making a design, with
+buttons to read the help or to start; once dismissed (either way) it is
+not shown again (`welcomed` in the browser's storage).  The settings keep
+their notes (tooltips).  All the text is in the string tables, as
+headings, paragraphs and a table of keys (no markup in the strings).
+
+*Alternatives:* help written on the page below the application (simplest,
+but out of reach when the application fills the window or the screen, and
+not translated through the string tables); a note at the top of each tab
+and a guided tour (the most guidance, but clutter for anyone using the
+tool a second time).
+
+**What follows:** new features add a paragraph to the matching topic;
+`docs/keyboard.md` stays the full reference for the keys, and the Keys
+topic its summary.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
