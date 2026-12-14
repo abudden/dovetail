@@ -354,12 +354,20 @@ export function normaliseDesign(input) {
     d.export.baseline = (ex.baseline === true);
     d.export.dimensions = choice(ex.dimensions, d.export.dimensions, EXPORT_DIMENSIONS);
 
-    // A lid laid out on its own has half pins at its edges (and so does the body)
+    // A lid laid out on its own ends as the box does at its edges (half
+    // pins, or tails) and so does the body, the two sharing the cut pin (or
+    // tail).  With half pins at the edges, each part needs a tail; with
+    // tails at the edges, the cut tail is one of the tails, and the lid and
+    // the body each need another besides it.
     if (d.lid.enabled && (d.lid.balance === 'parts')) {
-        d.layout.edges = 'pins';
-        // ... and at least one tail in each part
-        d.layout.tails = Math.max(2, d.layout.tails);
-        d.lid.tails = Math.min(d.lid.tails, d.layout.tails - 1);
+        if (d.layout.edges === 'tails') {
+            d.layout.tails = Math.max(3, d.layout.tails);
+            d.lid.tails = Math.min(d.lid.tails, d.layout.tails - 2);
+        }
+        else {
+            d.layout.tails = Math.max(2, d.layout.tails);
+            d.lid.tails = Math.min(d.lid.tails, d.layout.tails - 1);
+        }
     }
     return d;
 }

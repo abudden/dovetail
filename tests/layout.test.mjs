@@ -233,6 +233,65 @@ test('a lid and body laid out on their own', () => {
     assert.ok(Math.abs(layout.cut.centre - 40) < 1e-9);
 });
 
+test('with tails at the edges, the lid is sawn through a tail (issue 19)', () => {
+    const d = defaultDesign();
+    d.layout.edges = 'tails';
+    d.layout.tails = 5;
+    d.lid.enabled = true;
+    d.lid.kerf = 2;
+    d.lid.pin = 1;
+    const layout = layoutFor(normaliseDesign(d));
+    // tail, pin, TAIL (the cut), pin, tail, pin, tail, pin, tail
+    assert.equal(layout.cut.index, 2);
+    assert.equal(layout.elements[2].kind, 'tail');
+    // The cut tail is wider by the kerf than the others
+    const widths = layout.elements.map((e) => e.width);
+    assert.ok(Math.abs(widths[2] - (widths[4] + 2)) < 1e-9);
+    assert.ok(Math.abs(layout.cut.centre - (layout.elements[2].start + (widths[2] / 2))) < 1e-9);
+    assert.equal(layout.warnings.length, 0);
+    // No such tail: the tail-worded warning
+    d.lid.pin = 4;
+    const none = layoutFor(normaliseDesign(d));
+    assert.equal(none.cut, null);
+    assert.ok(none.warnings.some((w) => (w.key === 'layout.warning.noCutTail')));
+});
+
+test('with tails at the edges, a lid and body laid out on their own share the cut tail', () => {
+    const d = defaultDesign();
+    d.layout.edges = 'tails';
+    d.layout.mode = 'ends';
+    d.layout.edgeWidth = 10;
+    d.layout.tails = 4;
+    d.lid.enabled = true;
+    d.lid.balance = 'parts';
+    d.lid.height = 40;
+    d.lid.tails = 1;
+    d.lid.kerf = 2;
+    const n = normaliseDesign(d);
+    // Tails at the edges are kept (they were once forced to half pins)
+    assert.equal(n.layout.edges, 'tails');
+    const layout = layoutFor(n);
+    const kinds = layout.elements.map((e) => e.kind[0]).join('');
+    // Lid: tail, pin, half the cut tail; body: the other half, pin, tail, pin, tail
+    assert.equal(kinds, 'tptptpt');
+    assert.equal(layout.cut.index, 2);
+    // The cut tail: the lid's half (its two tails share 39 less a pin),
+    // the kerf, and the body's edge-width half
+    assert.ok(Math.abs(layout.elements[2].width - (17.5 + 2 + 10)) < 1e-9);
+    assert.ok(Math.abs(layout.cut.centre - 40) < 1e-9);
+    // Four tails in all
+    assert.equal(layout.elements.filter((e) => (e.kind === 'tail')).length, 4);
+});
+
+test('with tails at the edges, the lid needs a tail besides the cut one in each part', () => {
+    const n = normaliseDesign({ layout: { edges: 'tails', tails: 2 }, lid: { enabled: true, balance: 'parts', tails: 5 } });
+    assert.equal(n.layout.tails, 3);
+    assert.equal(n.lid.tails, 1);
+    const pins = normaliseDesign({ layout: { edges: 'pins', tails: 1 }, lid: { enabled: true, balance: 'parts', tails: 5 } });
+    assert.equal(pins.layout.tails, 2);
+    assert.equal(pins.lid.tails, 1);
+});
+
 // ---- Houndstooth: pins with their own depth and square sides ----
 
 test('pin outlines: depth and square sides', () => {

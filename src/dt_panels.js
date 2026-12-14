@@ -500,9 +500,21 @@ export class Panels {
                 generated(ctx, d);
             },
         }));
+        // Which pin (or tail, with tails at the edges) the cut goes
+        // through: one field each, for their labels (both set lid.pin)
+        const tailsAtEdges = (d) => (d.layout.edges === 'tails');
         this.add(numberField(column, ctx, {
             labelKey: 'lid.pin', hintKey: 'lid.pinHint', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
-            visible: (d) => (lidOn(d) && (d.lid.balance === 'whole')),
+            visible: (d) => (lidOn(d) && (d.lid.balance === 'whole') && (!tailsAtEdges(d))),
+            get: (d) => d.lid.pin,
+            set: (d, v) => {
+                d.lid.pin = Math.round(v);
+                generated(ctx, d);
+            },
+        }));
+        this.add(numberField(column, ctx, {
+            labelKey: 'lid.tail', hintKey: 'lid.tailHint', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
+            visible: (d) => (lidOn(d) && (d.lid.balance === 'whole') && tailsAtEdges(d)),
             get: (d) => d.lid.pin,
             set: (d, v) => {
                 d.lid.pin = Math.round(v);
@@ -520,7 +532,7 @@ export class Panels {
             },
         }));
         this.add(numberField(column, ctx, {
-            labelKey: 'lid.tails', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
+            labelKey: 'lid.tails', hintKey: 'lid.tailsHint', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
             visible: (d) => (lidOn(d) && (d.lid.balance === 'parts')),
             get: (d) => d.lid.tails,
             set: (d, v) => {
