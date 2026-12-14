@@ -222,6 +222,17 @@ takes its clicks, and it closes with its × button, Esc or a click on the
 shading.  Its settings change the design like any other control (and can
 be undone).
 
+**Start-up tip (issue 49):** as the application is embedded in a page,
+it starts small.  So on every start-up a tip below the full-window button,
+with a small triangle pointing up at it, says "Press this button to make the designer
+bigger" for five seconds (`showTip()` in `src/dt_app.js`, after the STEP
+viewer's).  It isn't shown if the application already fills the window or
+the screen, and pressing any toolbar button hides it.  It lets clicks
+through, so it never gets in the way.  The alternatives were showing it on
+the first visit only (like the welcome card; but the button is easily
+forgotten) or the bottom-of-view toast used for messages (it couldn't point
+at the button).
+
 **Alternatives:** the window alone (tried first: the tab was missed); a menu dropping down from the button, with one
 item per file (no room for the settings or the list); the browser's own
 `<dialog>` element (simpler focus handling, but harder to keep within the

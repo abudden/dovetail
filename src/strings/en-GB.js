@@ -467,6 +467,8 @@ export default {
     'toolbar.fit': 'Zoom to fit (F, or double-click the middle mouse button)',
     'toolbar.dimensions': 'Show the positions of the pins and tails, from the top edge',
     'toolbar.fullWindow': 'Fill the browser window (Esc to restore)',
+    // The start-up tip under the full-window button (issue 49)
+    'tip.fullWindow': 'Press this button to make the designer bigger',
     'toolbar.exitFullWindow': 'Restore the normal size (Esc)',
     'toolbar.fullScreen': 'Fill the screen',
     'toolbar.help': 'Help (?)',

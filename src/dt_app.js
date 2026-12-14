@@ -32,6 +32,8 @@ import { Mode3D } from './dt_mode3d.js';
 const AUTOSAVE_DELAY = 500;
 // How long a message (e.g. a file that couldn't be read) is shown (ms)
 const TOAST_TIME = 6000;
+// How long the start-up tip about the full-window button stays (ms)
+const TIP_TIME = 5000;
 // The application is laid out side by side when it fills a window at
 // least this wide (pixels)
 const WIDE = 960;
@@ -98,6 +100,12 @@ export class App {
         this.toast = element('div', 'dt-toast', this.view);
         this.toast.setAttribute('role', 'alert');
         this.toast.hidden = true;
+        // A tip pointing at a toolbar button (e.g. the start-up one about
+        // filling the window): over the whole application, as the button
+        // is in the toolbar rather than the view
+        this.tip = element('div', 'dt-tip', root);
+        this.tip.setAttribute('role', 'status');
+        this.tipTimer = null;
         // The help panel, and the welcome card on the first visit
         this.help = new Help(this.view, () => this.updateButtons());
 
@@ -154,6 +162,46 @@ export class App {
         });
         new ResizeObserver(() => this.updateLayout()).observe(root);
         this.updateLayout();
+        // On start-up, point out the button that makes the application
+        // bigger (issue 49), unless it already fills the window or screen.
+        // (After the first layout, so that the button is where it will be.)
+        requestAnimationFrame(() => {
+            if (!this.isFilling()) {
+                this.showTip(this.buttons.fullWindow, t('tip.fullWindow'), TIP_TIME);
+            }
+        });
+    }
+
+    // Whether the application fills the browser window or the screen
+    isFilling() {
+        return (this.root.classList.contains('dt-fullwindow') || (document.fullscreenElement === this.root));
+    }
+
+    // Shows a brief message below a toolbar button, with a small triangle
+    // pointing up at the button, for time ms (as the STEP viewer does).
+    // Pressing any toolbar button hides it.
+    showTip(button, text, time) {
+        this.tip.textContent = text;
+        // Positions are inside the application's border
+        const rootRect = this.root.getBoundingClientRect();
+        const originX = rootRect.left + this.root.clientLeft;
+        const originY = rootRect.top + this.root.clientTop;
+        const rect = button.getBoundingClientRect();
+        const centre = (rect.left + (rect.width / 2)) - originX;
+        this.tip.style.top = `${(rect.bottom - originY) + 7}px`;
+        // Starting a little to the left of the button, but kept within the
+        // application (a button near the right-hand end pushes it left)
+        const left = Math.max(4, Math.min(centre - 26, this.root.clientWidth - this.tip.offsetWidth - 4));
+        this.tip.style.left = `${left}px`;
+        this.tip.style.setProperty('--dt-tip-arrow', `${centre - left}px`);
+        this.tip.classList.add('dt-show');
+        clearTimeout(this.tipTimer);
+        this.tipTimer = setTimeout(() => this.hideTip(), time);
+    }
+
+    hideTip() {
+        clearTimeout(this.tipTimer);
+        this.tip.classList.remove('dt-show');
     }
 
     // ---------------------------------------------------------------------
@@ -166,6 +214,8 @@ export class App {
         b.type = 'button';
         this.setButtonTitle(b, titleKey);
         b.addEventListener('click', () => {
+            // A tip about a button has served its purpose once any is pressed
+            this.hideTip();
             action();
             this.updateButtons();
             // A button that has just been disabled (e.g. Undo, with nothing
@@ -339,7 +389,7 @@ export class App {
     // application fills a wide window; otherwise the controls go below the
     // view, as on the page
     updateLayout() {
-        const filling = this.root.classList.contains('dt-fullwindow') || (document.fullscreenElement === this.root);
+        const filling = this.isFilling();
         const wide = filling && (this.root.clientWidth >= WIDE);
         this.root.classList.toggle('dt-wide', wide);
     }
@@ -684,4 +734,15 @@ const APP_CSS = `
 .dt-chip-warning { padding: 3px 10px; border-radius: 12px; background: #fff4d6; border: 1px solid #e0b84c; color: #5c4300; font-size: 13px; }
 .dt-toast { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 6px 14px; border-radius: 6px; background: #3a2020; color: #fff; font-size: 13px; }
 .dt-toast[hidden] { display: none; }
+.dt-tip {
+    position: absolute; top: 0; left: 0; z-index: 10; max-width: 260px; padding: 5px 10px; border-radius: 4px;
+    background: #2b3138; color: #fff; font-size: 13px; line-height: 1.35; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+    pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s;
+}
+.dt-tip.dt-show { opacity: 1; visibility: visible; }
+/* A small triangle pointing up at the button the tip is about */
+.dt-tip::before {
+    content: ''; position: absolute; top: -6px; left: var(--dt-tip-arrow, 20px); margin-left: -6px;
+    border: 6px solid transparent; border-top: none; border-bottom-color: #2b3138;
+}
 `;
