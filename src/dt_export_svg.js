@@ -28,7 +28,7 @@
 //     descriptions when it opens the file.
 
 import { t } from './dt_i18n.js';
-import { sheetFor, dimensionParts, dimensionText } from './dt_export_sheet.js';
+import { sheetFor, dimensionParts, dimensionText, dimensionTextAt } from './dt_export_sheet.js';
 import { woodColours } from './dt_colours.js';
 
 const OUTLINE = '#000000';
@@ -138,6 +138,11 @@ export function nodusSvg(design) {
             arrow: 'triangleBar',
             extensions: true,
         };
+        // A short dimension's text outside an end, where Nodus puts it when
+        // it draws the dimension again (textAt: from the line's middle)
+        if (d.outside) {
+            description.textAt = Number(n(dimensionTextAt(d)));
+        }
         // (issue 38) Nodus measures in millimetres: an inch design's
         // dimensions are given their own text, the size in inches (which
         // Nodus shows in place of the measurement)
@@ -151,7 +156,7 @@ export function nodusSvg(design) {
             k += 1;
             return `${d.id}-${k}`;
         };
-        for (const [a, b] of p.extensions.concat(p.bars, [p.line])) {
+        for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
             children.push(`<path id="${childId()}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
         }
         for (const arrow of p.arrows) {

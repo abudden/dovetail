@@ -217,7 +217,7 @@ export function dxf(design) {
     }
     for (const d of sheet.dimensions) {
         const p = dimensionParts(d);
-        for (const [a, b] of p.extensions.concat(p.bars, [p.line])) {
+        for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
             line('DIMENSIONS', a, b);
         }
         for (const arrow of p.arrows) {

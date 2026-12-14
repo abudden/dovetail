@@ -45,7 +45,11 @@ const GRID = 5;                 // the page's size is a whole number of these
 // top end of the faces)
 const SYMBOL_DIAMETER = 10;     // the large circle, and the cone's large end
 const SYMBOL_GAP = 5;           // between the two views
-const SYMBOL_OVER = 2;          // how far the centre lines run past the outlines
+const SYMBOL_OVER = 2;
+// A dimension's arrowheads (their length) and the gap either side of its
+// text (as Nodus's), which decide whether its text fits between its ends
+const DIMENSION_ARROW = 2.5;
+const DIMENSION_TEXT_MARGIN = 1;          // how far the centre lines run past the outlines
 
 // The paper sizes (mm, portrait: width, height), as Nodus Draw has them:
 // the ISO A sizes, then US Letter
@@ -123,7 +127,10 @@ function wrapText(text, size, width) {
 //                   'end'), bold }] (x, y: the baseline's start, middle or
 //                   end)
 //   dimensions      [{ id, from: [x, y], to: [x, y], y (the dimension
-//                   line), value (the real size) }]: horizontal
+//                   line), value (the real size), outside (null, or
+//                   'before' or 'after': its text outside that end, too
+//                   short for it between them), textWidth (estimated) }]:
+//                   horizontal
 //   projection      the third-angle projection symbol: { circles: [{ cx,
 //                   cy, r }], outline (the cone's side view, a closed
 //                   polygon), centreLines: [[p, q]] }, with its caption in
@@ -194,6 +201,11 @@ function layoutSheet(design, parts, scale, paper) {
     const marks = [0].concat(drawing.dimensions.ticks, [width]);
     const below = b.maxY;
     const raw = [];
+    // Whether a dimension (its length on the page, and its value) is too
+    // short for its text between its arrowheads: its text goes outside
+    const tooShort = (length, value) => (
+        length < (estimatedWidth(dimensionText(value, units), TEXT_SIZE) + (2 * DIMENSION_TEXT_MARGIN) + (2 * DIMENSION_ARROW))
+    );
     if (design.export.dimensions === 'edge') {
         // Each mark from the chosen edge, the nearest first
         const edge = (design.export.from === 'top') ? 0 : width;
@@ -204,10 +216,23 @@ function layoutSheet(design, parts, scale, paper) {
         });
     }
     else if (design.export.dimensions === 'chain') {
+        // The pins and tails in a row; those too short for their text
+        // between their arrowheads (which have it outside an end) in a
+        // row of their own, nearer the drawing, so that their text is
+        // clear of their neighbours'
+        const links = [];
         for (let k = 0; k < (marks.length - 1); k++) {
-            raw.push({ from: onEndLine(marks[k]), to: onEndLine(marks[k + 1]), y: below + FIRST_ROW, value: marks[k + 1] - marks[k] });
+            const from = onEndLine(marks[k]);
+            const to = onEndLine(marks[k + 1]);
+            const value = marks[k + 1] - marks[k];
+            links.push({ from, to, value, short: tooShort(Math.abs(to[0] - from[0]), value) });
         }
-        raw.push({ from: onEndLine(0), to: onEndLine(width), y: below + FIRST_ROW + ROW, value: width });
+        const split = links.some((link) => link.short);
+        for (const link of links) {
+            const row = ((!split) || link.short) ? 0 : 1;
+            raw.push({ from: link.from, to: link.to, y: below + FIRST_ROW + (row * ROW), value: link.value });
+        }
+        raw.push({ from: onEndLine(0), to: onEndLine(width), y: below + FIRST_ROW + ((split ? 2 : 1) * ROW), value: width });
     }
     const lowest = raw.reduce((y, d) => Math.max(y, d.y), below);
 
@@ -373,13 +398,28 @@ function layoutSheet(design, parts, scale, paper) {
             x: pageWidth - margin, y: margin + TITLE_SIZE, size: TITLE_SIZE, anchor: 'end', bold: true,
         });
     }
-    const dimensions = raw.map((d, i) => ({
-        id: 'dimension-' + String(i + 1),
-        from: move(d.from),
-        to: move(d.to),
-        y: d.y + dy,
-        value: d.value,
-    }));
+    // A dimension too short for its text between its arrowheads has the
+    // text outside, as Nodus draws it (text ->|---|<--): before the left
+    // end for one at the drawing's left edge (clear of the rest), after
+    // the right end otherwise
+    const leftmost = Math.min(...raw.map((d) => Math.min(d.from[0], d.to[0])));
+    const dimensions = raw.map((d, i) => {
+        const textWidth = estimatedWidth(dimensionText(d.value, units), TEXT_SIZE);
+        const left = Math.min(d.from[0], d.to[0]);
+        let outside = null;
+        if (tooShort(Math.abs(d.to[0] - d.from[0]), d.value)) {
+            outside = (Math.abs(left - leftmost) < 1e-6) ? 'before' : 'after';
+        }
+        return {
+            id: 'dimension-' + String(i + 1),
+            from: move(d.from),
+            to: move(d.to),
+            y: d.y + dy,
+            value: d.value,
+            outside,
+            textWidth,
+        };
+    });
     return {
         width: pageWidth, height: pageHeight, scale, fits, overflow, units,
         shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE,
@@ -398,15 +438,23 @@ export function dimensionText(value, units = 'mm') {
 }
 
 // The parts of a dimension drawn as plain lines (for programs other than
-// Nodus, and the DXF): { extensions: [[p, q]], line: [p, q], arrows:
+// Nodus, and the DXF): { extensions: [[p, q]], lines: [[p, q]], arrows:
 // [[points]] (filled triangles), bars: [[p, q]], text: { x, y } (its
 // baseline's middle) }.  Drawn as Nodus's "triangleBar" ends.
+//
+// With its text between the ends (d.outside null): |<-- 25 -->|, the text
+// above the line.  Too short for that (d.outside 'before' or 'after'), as
+// Nodus draws it: the text beyond one end, centred on the line, the line
+// between the ends barred at each, and an arrowhead pointing in at each
+// end from outside: a short leader from the text, and a short tail past
+// the other end (text ->|---|<--).
 export function dimensionParts(d) {
     const gap = 1;          // between the point measured and its extension line
     const over = 1.5;       // how far the extension line goes past the dimension line
-    const arrow = 2.5;      // arrowhead length
+    const arrow = DIMENSION_ARROW;
     const half = 0.6;       // arrowhead half width
     const bar = 1.5;        // half the bar's length
+    const tail = 3;         // the outside arrow's line past the far end
     const [x0, y0] = d.from;
     const [x1, y1] = d.to;
     const y = d.y;
@@ -414,19 +462,60 @@ export function dimensionParts(d) {
     const extension = (x, py) => [[x, py + ((y > py) ? gap : -gap)], [x, y + ((y > py) ? over : -over)]];
     const left = Math.min(x0, x1);
     const right = Math.max(x0, x1);
-    // Too short for both arrowheads (with a little line between them): the
-    // arrowheads go outside, pointing in, and the line runs out to them
-    const outside = ((right - left) < ((2 * arrow) + 1));
-    const tip = outside ? -arrow : arrow;
-    const reach = outside ? (arrow + 1.5) : 0;
+    // An arrowhead with its tip at x, pointing the way given (1: right)
+    const head = (x, way) => [[x, y], [x - (way * arrow), y - half], [x - (way * arrow), y + half]];
+    const bars = [[[left, y - bar], [left, y + bar]], [[right, y - bar], [right, y + bar]]];
+    const extensions = [extension(x0, y0), extension(x1, y1)];
+    if (!d.outside) {
+        return {
+            extensions,
+            lines: [[[left, y], [right, y]]],
+            arrows: [head(left, -1), head(right, 1)],
+            bars,
+            text: { x: (left + right) / 2, y: y - 1 },
+        };
+    }
+    const after = (d.outside === 'after');
+    // The text's middle: past the end, beyond the arrowhead and a margin
+    // (as Nodus's textAt: dimensionTextAt)
+    const halfText = ((d.textWidth || 0) / 2) + DIMENSION_TEXT_MARGIN;
+    const textX = after ? (right + arrow + halfText) : (left - arrow - halfText);
+    const near = after ? right : left;
+    const far = after ? left : right;
+    // (Pointing in: from outside each end towards the other)
+    const inNear = after ? -1 : 1;
     return {
-        extensions: [extension(x0, y0), extension(x1, y1)],
-        line: [[left - reach, y], [right + reach, y]],
-        arrows: [
-            [[left, y], [left + tip, y - half], [left + tip, y + half]],
-            [[right, y], [right - tip, y - half], [right - tip, y + half]],
+        extensions,
+        lines: [
+            [[left, y], [right, y]],
+            // The leader from the text to the near end
+            [[near - (inNear * arrow), y], [near, y]],
+            // The tail into the far end from outside
+            [[far + (inNear * (arrow + tail)), y], [far, y]],
         ],
-        bars: [[[left, y - bar], [left, y + bar]], [[right, y - bar], [right, y + bar]]],
-        text: { x: (left + right) / 2, y: y - 1 },
+        arrows: [head(near, inNear), head(far, -inNear)],
+        bars,
+        // (Centred on the line: the baseline a third of the text's height
+        // below it)
+        text: { x: textX, y: y + (TEXT_SIZE * 0.35) },
     };
+}
+
+// Where a dimension's text is along its line, from the line's middle,
+// as Nodus's textAt (mm, positive towards the right end): 0 (absent) in
+// the middle, or just outside an end, past the arrowhead
+export function dimensionTextAt(d) {
+    if (!d.outside) {
+        return 0;
+    }
+    const length = Math.abs(d.to[0] - d.from[0]);
+    const halfText = ((d.textWidth || 0) / 2) + DIMENSION_TEXT_MARGIN;
+    const at = (length / 2) + DIMENSION_ARROW + halfText;
+    return (d.outside === 'after') ? at : -at;
+}
+
+// The estimated width of a dimension's text (numbers: about 0.55 of the
+// text's height a character)
+function estimatedWidth(text, size) {
+    return text.length * size * 0.55;
 }

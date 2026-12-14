@@ -555,8 +555,25 @@ margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
 title and a description of the joint, the labels, and the dimensions.  The
 dimensions measure the end line (where the faces fold): from the chosen
 edge to every mark, stacked nearest first (`edge`), or along a chain with
-the overall width beneath (`chain`).  Arrowheads go outside a dimension
-too short for them.
+the overall width beneath (`chain`).
+
+A dimension too short for its text between its arrowheads (the text's
+width estimated, with Nodus's 1 mm margin either side and 2.5 mm arrows)
+is drawn as Nodus draws one with its text outside: `text ->|---|<--`, the
+text beyond one end and centred on the line, the line between the ends
+barred at each, and an arrowhead pointing in at each end from outside.
+The SVG gives Nodus the same place (`textAt`, from the line's middle), so
+Nodus draws it so too when it draws the dimensions again.  The text goes
+before the left end for a dimension at the drawing's left edge, clear of
+everything, and after the right end otherwise.  In a chain, the short
+dimensions (the pins, usually) get a row of their own nearer the drawing,
+so that their text doesn't sit on their neighbours' lines; the rest go in
+the row below, and the overall width below that.
+
+*Alternatives:* arrowheads outside with the text still between the ends
+(as before: the text then crowds the extension lines); the text above the
+line with a leader (not how Nodus draws it); one row in a chain (the text
+of each short dimension lands on the next one's line).
 
 **The SVG** (`dt_export_svg.js`) is a Nodus drawing (`urn:nodus-draw:1`):
 a page group, Inkscape layers for the outlines, the text and the
