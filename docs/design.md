@@ -257,9 +257,22 @@ part of the corner (the "joint block", the two thicknesses by the width):
   mitred right through over their width on the end line, so the joint
   looks like a plain mitre from outside and from the edges.
 
-One lap thickness is used for both boards.  The 2D view draws only the end
-grain that shows on each outside face, and the edge view the joint block's
-cross-section at the top edge.  The solids cut the tail board's part of
+One lap thickness is used for both boards.  The 2D view draws the end
+grain that shows on each outside face, and the edge views the joint
+block's cross-section at the top and bottom edges.  Where a face hides the
+joint (issue 20), the pins or tails behind its lap are outlined in dashed
+lines, as hidden lines are on an engineering drawing: the tails on the pin
+board's face (lapped, secret lapped and secret mitre), each as wide as it
+is on the end line, its widest; and the pins on the tail board's face
+(secret lapped and secret mitre), the shape they show in the other styles.
+A secret mitre's edge pins (or tails) are mitred right through, so nothing
+is hidden there.  The outlines are lines of the drawing (style `hidden`),
+so the exported drawings have them too (short dashes; in the DXF, on layer
+`HIDDEN` with a `HIDDEN` line type).  Before issue 20 the secret joints
+showed nothing on either face, and their construction could only be seen
+in 3D.  The alternatives were to show them only for the secret mitre, the
+issue's example (but a lapped joint hides its tails just as well), or
+only on the screen (but a hidden outline helps when marking out too).  The solids cut the tail board's part of
 the joint block (`tailPart` in `src/dt_solids.js`) out of the pin board,
 and the rest of the block out of the tail board, so the boards fill the
 block exactly, whatever the style (tested by volume).  In 3D the secret
@@ -473,9 +486,9 @@ first).
 
 **The DXF** (`dt_export_dxf.js`) is release 12 (`AC1009`), the version
 that most programs read: the shapes are closed `POLYLINE`s (`LWPOLYLINE`
-came later, in release 14), the fold and saw lines `LINE`s, the text
-`TEXT`, and the dimensions plain lines, `SOLID` arrowheads and text, on
-layers `OUTLINES`, `FOLD`, `SAW`, `TEXT` and `DIMENSIONS`.  Units are
+came later, in release 14), the fold, saw and hidden lines `LINE`s, the
+text `TEXT`, and the dimensions plain lines, `SOLID` arrowheads and text,
+on layers `OUTLINES`, `FOLD`, `SAW`, `HIDDEN`, `TEXT` and `DIMENSIONS`.  Units are
 millimetres (`$MEASUREMENT` 1), y upwards.  Text that isn't ASCII is
 written as `\U+XXXX`.  The files have been checked by reading them with
 ezdxf (not part of the tests, which check the structure).

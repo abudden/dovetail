@@ -112,6 +112,37 @@ test('each edge view dimensions both boards\' thicknesses (issue 16)', () => {
     assert.ok(hex.thicknesses.every((m) => (Math.abs(Math.hypot(...m.out) - 1) < 1e-9)));
 });
 
+test('pins and tails hidden behind a lap are outlined with dashed lines (issue 20)', () => {
+    const hidden = (d) => d.lines.filter((l) => (l.style === 'hidden'));
+    // On the pin board's face (y < 0) or the tail board's (y > 0)
+    const onPin = (l) => l.points.every(([, y]) => (y <= 1e-9));
+    const onTail = (l) => l.points.every(([, y]) => (y >= -1e-9));
+    // Through dovetails: nothing is hidden
+    assert.equal(hidden(drawingFor(design())).length, 0);
+    // Lapped: the 4 tails, behind the pin board's lap
+    const lapped = drawingFor(design({ joint: { style: 'lapped' } }));
+    assert.equal(hidden(lapped).length, 4);
+    assert.ok(hidden(lapped).every(onPin));
+    // ... each a closed outline, as wide as the tail on the end line and
+    // as deep as the tail board is thick
+    const tail = lapped.layout.elements.find((e) => (e.kind === 'tail'));
+    const first = hidden(lapped)[0].points;
+    assert.deepEqual(first[0], first.at(-1));
+    close(Math.min(...first.map(([x]) => x)), tail.start);
+    close(Math.max(...first.map(([x]) => x)), tail.end);
+    close(Math.min(...first.map(([, y]) => y)), -12);
+    close(Math.max(...first.map(([, y]) => y)), 0);
+    // Secret lapped: the tails (from the tail board's lap) and the 5 pins
+    const secret = drawingFor(design({ joint: { style: 'secretLap', lap: 3 } }));
+    assert.equal(hidden(secret).filter(onPin).length, 4);
+    assert.equal(hidden(secret).filter(onTail).length, 5);
+    close(Math.max(...hidden(secret).filter(onPin)[0].points.map(([, y]) => y)), -3);
+    // Secret mitre: the same, but not the edge pins, which are mitred through
+    const mitre = drawingFor(design({ joint: { style: 'secretMitre', lap: 3 } }));
+    assert.equal(hidden(mitre).filter(onPin).length, 4);
+    assert.equal(hidden(mitre).filter(onTail).length, 3);
+});
+
 test('dimensions and bounds', () => {
     const d = drawingFor(design());
     assert.deepEqual(d.dimensions.ticks, [4, 29, 33, 58, 62, 87, 91, 116]);

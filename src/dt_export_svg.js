@@ -152,9 +152,16 @@ export function nodusSvg(design) {
         const anchorText = list ? ` nodus:anchors="${list.map((a) => `${a.id} ${n(a.fx)} ${n(a.fy)}`).join('; ')}"` : '';
         outlines.push(`      <path id="${s.id}" d="${pathData(s.points, true)}" fill="${colours[s.board][s.surface]}" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round"${anchorText}/>`);
     }
+    // The lines: fold, saw and hidden outlines, each with its own colour
+    // and dashes (millimetres)
+    const LINE_STYLES = {
+        fold: { stroke: FOLD, dashes: '3 2' },
+        saw: { stroke: SAW, dashes: '1 1.5' },
+        hidden: { stroke: OUTLINE, dashes: '1.5 1' },
+    };
     for (const line of sheet.lines) {
-        const saw = (line.style === 'saw');
-        outlines.push(`      <path id="${line.id}" d="${pathData(line.points, false)}" fill="none" stroke="${saw ? SAW : FOLD}" stroke-width="${OUTLINE_WIDTH}" stroke-dasharray="${saw ? '1 1.5' : '3 2'}"/>`);
+        const look = LINE_STYLES[line.style];
+        outlines.push(`      <path id="${line.id}" d="${pathData(line.points, false)}" fill="none" stroke="${look.stroke}" stroke-width="${OUTLINE_WIDTH}" stroke-dasharray="${look.dashes}"/>`);
     }
 
     // ---- The text ----

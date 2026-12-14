@@ -201,7 +201,7 @@ export default {
     'help.layout.p4': 'Narrowest chisel: the pins are measured at their narrow end; Fit pins to chisel makes the pins wide enough for it to clean out.',
     'help.layout.p5': 'Houndstooth: select a pin in the strip to make it shorter than the joint, or square on one side.  The Houndstooth preset alternates long and short fine pins.',
     'help.joints': 'Joints and boxes',
-    'help.joints.p1': 'Through dovetails show on both faces.  Lapped (half-blind) dovetails are hidden on the pin board\'s face, behind the lap, as on a drawer front.  Secret lapped and secret mitre dovetails are hidden on both faces.',
+    'help.joints.p1': 'Through dovetails show on both faces.  Lapped (half-blind) dovetails are hidden on the pin board\'s face, behind the lap, as on a drawer front.  Secret lapped and secret mitre dovetails are hidden on both faces.  The drawing shows hidden pins and tails in dashed outline.',
     'help.joints.p2': 'The Edges tab makes either edge of the joint mitred (to hide a groove, say) or offset (one pair of boards wider than the other), and can saw a lid off the box, with the cut through a widened pin.',
     'help.joints.p3': 'Double dovetails line each socket in the pin board with a thin inlay of a contrasting wood.',
     'help.joints.p4': 'The box\'s shape (in the Joint tab): a box of 3 to 12 sides, or any corner angle, and boards that lean outwards as in a hopper.  The drawing then shows the faces at their true shapes, and the marking-out list gives the bevels to cut.',

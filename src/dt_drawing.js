@@ -59,7 +59,8 @@ function rect(x0, y0, x1, y1) {
 }
 
 // The drawing of a design: { shapes, lines, labels, dimensions, thicknesses, bounds, layout }
-//   lines       [{ points, style }]: 'fold' is the joint line
+//   lines       [{ points, style }]: 'fold' is the joint line, 'saw' a
+//               lid's saw cut, 'hidden' a pin or tail hidden behind a lap
 //   labels      [{ key, x, y, anchor }]: text (keys of the string tables)
 //               at a point, anchored 'start' (text to the right of it),
 //               'middle' or 'end'
@@ -156,6 +157,35 @@ export function drawingFor(design) {
                 board: 'pin', surface: 'end', view: 'faces', element: i,
                 points: [[o.start, y0], [o.end, y0], [o.baseEnd, y0 + o.depth], [o.baseStart, y0 + o.depth]],
             });
+        }
+    });
+
+    // ---- Hidden outlines (issue 20) ----
+    // Where a face hides the joint (behind a lap), the pins or tails
+    // behind it are outlined with dashed lines, as on an engineering
+    // drawing, so the joint can be seen in 2D as well as in 3D:
+    //   the pin board's face (lapped, secret lapped and secret mitre):
+    //     the tails, behind the pin board's lap: each as wide as it is
+    //     on the end line (its widest, at the tail's end) and running
+    //     from the tail board's lap (or outside face) to its inside face
+    //   the tail board's face (secret lapped and secret mitre): the pins,
+    //     behind the tail board's lap, the same shape as the pins that
+    //     show on the face in the other styles
+    // A secret mitre's edge pins (or tails) are mitred right through
+    // (dt_joint.js mitredStrips()): there is nothing hidden there.
+    // [{ board (whose face they're on), points (a closed outline) }]
+    const hidden = [];
+    const mitredEnds = (shape.mitre) ? [0, last] : [];
+    layout.elements.forEach((e, i) => {
+        if (mitredEnds.includes(i)) {
+            return;
+        }
+        if ((!visible.tailsOnPinFace) && (e.kind === 'tail')) {
+            hidden.push({ board: 'pin', points: rect(e.start, -tailThickness, e.end, -shape.tailLap) });
+        }
+        if ((!visible.pinsOnTailFace) && (e.kind === 'pin')) {
+            const o = pinOutline(e, layout);
+            hidden.push({ board: 'tail', points: [[o.start, y0], [o.end, y0], [o.baseEnd, y0 + o.depth], [o.baseStart, y0 + o.depth]] });
         }
     });
 
@@ -257,8 +287,15 @@ export function drawingFor(design) {
 
     // ---- Lines, labels and dimensions ----
     const overhang = Math.max(3, 0.03 * width);
-    // The view's lines: 'fold' (the joint line) and 'saw' (a lid's saw cut)
+    // The view's lines: 'fold' (the joint line), 'saw' (a lid's saw cut)
+    // and 'hidden' (the outlines of pins and tails hidden behind a lap,
+    // closed: the last point is the first again)
     const lines = [{ style: 'fold', points: [[-overhang, 0], [width + overhang, 0]] }];
+    for (const h of hidden) {
+        const map = (h.board === 'pin') ? maps.pin : maps.tail;
+        const points = h.points.map((point) => mapPoint(map, point));
+        lines.push({ style: 'hidden', points: points.concat([points[0]]) });
+    }
     // A lid's saw cut: its two sides, across both faces (bent at the fold,
     // where the faces are at an angle)
     if (layout.cut !== null) {
