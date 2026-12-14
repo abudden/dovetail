@@ -81,6 +81,20 @@ export class Panels {
         this.selected = name;
     }
 
+    // Shows a field (by its label's key, e.g. 'boards.tailThickness') on
+    // its tab, focused with its value selected ready to type over: used
+    // when the user clicks a thickness dimension on the drawing
+    focusField(tab, labelKey) {
+        this.select(tab);
+        const panel = this.tabs.find((x) => (x.name === tab)).panel;
+        const input = panel.querySelector('#dt-field-' + labelKey.replace(/\./g, '-'));
+        if (input) {
+            input.scrollIntoView({ block: 'nearest' });
+            input.focus();
+            input.select();
+        }
+    }
+
     add(control) {
         this.controls.push(control);
         return control;

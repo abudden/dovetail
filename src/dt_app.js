@@ -83,6 +83,8 @@ export class App {
         this.view2d = createView2D(this.view, addStyles);
         this.view2d.onInteract = () => this.root.focus({ preventScroll: true });
         this.view2d.onSelect = (index) => this.select(index);
+        // Clicking a board's thickness on the drawing shows it on the Boards tab
+        this.view2d.onEditField = (key) => this.panels.focusField('boards', key);
         // The 3D view (created when it's first shown)
         this.mode3d = new Mode3D(this.view, addStyles, () => this.root.focus({ preventScroll: true }));
         // Which view is shown: '2d' or '3d'

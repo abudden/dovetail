@@ -28,7 +28,9 @@ const FOLD = '#2f6fbf';
 const DIMENSION = '#4a5260';
 const SAW = '#c0392b';              // a lid's saw cut
 const SELECTED = '#2f6fbf';         // the selected pin or tail's outline
-const TAP_DISTANCE = 6;            // pixels a tap may move before it's a pan
+const TAP_DISTANCE = 6;
+const THICKNESS_OFFSET = 16;        // pixels a thickness dimension stands off the corner
+const ARROW = 6;                    // a dimension's arrowheads' length (pixels)            // pixels a tap may move before it's a pan
 
 const WHEEL_STEP = 1.15;          // zoom factor per wheel notch
 const KEY_ZOOM = 1.25;            // zoom factor per Z key press
@@ -37,6 +39,8 @@ const DOUBLE_CLICK_MS = 400;
 // Room (pixels) around the drawing when it's fitted to the view, for the labels and dimensions
 const FIT_MARGIN = { top: 34, bottom: 34, left: 24, right: 24 };
 const FIT_MARGIN_DIMENSIONS = 74;  // at the bottom, with the dimensions shown
+// ... and at the top and sides, for the thicknesses on the edge views
+const FIT_MARGIN_THICKNESSES = { top: 44, left: 58, right: 58 };
 // Zooming is limited to this range, relative to the fitted scale
 const ZOOM_RANGE = [0.05, 60];
 
@@ -74,6 +78,9 @@ export class View2D {
         // Called with an element index (or null) when the user taps a pin
         // or tail (or the background) without moving the view
         this.onSelect = null;
+        // Called with a Boards tab field's key (e.g. 'boards.tailThickness')
+        // when the user taps a thickness dimension
+        this.onEditField = null;
         // Where the current tap started, to tell a tap from a pan
         this.tap = null;
         this.listen();
@@ -138,6 +145,7 @@ export class View2D {
         const margin = { ...FIT_MARGIN };
         if (this.showDimensions) {
             margin.bottom = FIT_MARGIN_DIMENSIONS;
+            Object.assign(margin, FIT_MARGIN_THICKNESSES);
         }
         const availableWidth = Math.max(10, width - margin.left - margin.right);
         const availableHeight = Math.max(10, height - margin.top - margin.bottom);
@@ -200,8 +208,76 @@ export class View2D {
         }
         if (this.showDimensions) {
             parts.push(this.renderDimensions());
+            parts.push(this.renderThicknesses());
         }
         this.svg.innerHTML = parts.join('');
+    }
+
+    // The boards' thicknesses, on the edge views (issue 16): each stands off
+    // the corner by a fixed number of pixels, with extension lines back to
+    // the board's faces.  Clicking one (its number, or anywhere on it)
+    // asks the application to show the thickness on the Boards tab, so
+    // that it's clear it can be changed.
+    renderThicknesses() {
+        const parts = [];
+        for (const m of this.drawing.thicknesses) {
+            const [ox, oy] = m.out;
+            const from = this.toScreen(m.from[0], m.from[1]);
+            const to = this.toScreen(m.to[0], m.to[1]);
+            // Where the dimension line stands, and the extension lines
+            // (from a small gap off the board to a little beyond the line)
+            const at = (p, distance) => [(p[0] + (ox * distance)), (p[1] + (oy * distance))];
+            const line = [at(from, THICKNESS_OFFSET), at(to, THICKNESS_OFFSET)];
+            const text = formatNumber(m.value, 1);
+            const title = t('view.changeThickness', { name: t(m.key) });
+            parts.push(`<g class="dt-thickness" data-field="${escapeXml(m.key)}" data-edge="${m.edge}" stroke="${DIMENSION}" fill="${DIMENSION}">`);
+            parts.push(`<title>${escapeXml(title)}</title>`);
+            for (const p of [from, to]) {
+                const [x0, y0] = at(p, 3);
+                const [x1, y1] = at(p, THICKNESS_OFFSET + 4);
+                parts.push(`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke-width="1"/>`);
+            }
+            parts.push(`<line x1="${line[0][0].toFixed(1)}" y1="${line[0][1].toFixed(1)}" x2="${line[1][0].toFixed(1)}" y2="${line[1][1].toFixed(1)}" stroke-width="1"/>`);
+            // Arrowheads at both ends, pointing out to the extension lines
+            // (on a short line they would overlap, so they then point in
+            // from outside it)
+            const length = Math.hypot((line[1][0] - line[0][0]), (line[1][1] - line[0][1]));
+            if (length > 1e-6) {
+                const ux = (line[1][0] - line[0][0]) / length;
+                const uy = (line[1][1] - line[0][1]) / length;
+                const inside = (length >= (3 * ARROW));
+                for (const [p, sign] of [[line[0], 1], [line[1], -1]]) {
+                    // The arrow's direction: towards its tip, at p
+                    const dx = (inside ? -sign : sign) * ux;
+                    const dy = (inside ? -sign : sign) * uy;
+                    const back = [(p[0] - (dx * ARROW)), (p[1] - (dy * ARROW))];
+                    const side = [(-dy * (ARROW / 3)), (dx * (ARROW / 3))];
+                    const points = [p, [(back[0] + side[0]), (back[1] + side[1])], [(back[0] - side[0]), (back[1] - side[1])]];
+                    parts.push(`<polygon points="${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" stroke="none"/>`);
+                    if (!inside) {
+                        // A short tail beyond the arrow
+                        const end = [(p[0] - (dx * (ARROW * 2))), (p[1] - (dy * (ARROW * 2)))];
+                        parts.push(`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${end[0].toFixed(1)}" y2="${end[1].toFixed(1)}" stroke-width="1"/>`);
+                    }
+                }
+            }
+            // The number: beyond the middle of the line, away from the view
+            // (above a line standing above it; beside one standing to the
+            // side, at the end towards it)
+            const middle = at([((from[0] + to[0]) / 2), ((from[1] + to[1]) / 2)], THICKNESS_OFFSET);
+            const sideways = (Math.abs(ox) > Math.abs(oy));
+            const anchor = sideways ? ((ox < 0) ? 'end' : 'start') : 'middle';
+            const tx = middle[0] + (sideways ? (ox * 6) : 0);
+            const ty = middle[1] + (sideways ? 4 : ((oy < 0) ? -5 : 14));
+            // A clear box behind the number, which is easier to click than
+            // the thin lines
+            const width = (text.length * 6.5) + 8;
+            const left = (anchor === 'middle') ? (tx - (width / 2)) : ((anchor === 'end') ? (tx - width + 4) : (tx - 4));
+            parts.push(`<rect x="${left.toFixed(1)}" y="${(ty - 12).toFixed(1)}" width="${width.toFixed(1)}" height="16" rx="3" class="dt-thickness-box"/>`);
+            parts.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" stroke="none" class="dt-dim-text">${escapeXml(text)}</text>`);
+            parts.push('</g>');
+        }
+        return parts.join('');
     }
 
     // Positions along the end line from the top edge, below the tail board
@@ -310,7 +386,10 @@ export class View2D {
         // what was under it
         if ((this.pointers.size === 0) && (e.button === 0)) {
             const element = (e.target.dataset && (e.target.dataset.element !== undefined)) ? Number(e.target.dataset.element) : null;
-            this.tap = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, element };
+            // (A thickness dimension: the field it shows)
+            const dimension = e.target.closest ? e.target.closest('[data-field]') : null;
+            const field = dimension ? dimension.dataset.field : null;
+            this.tap = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, element, field };
         }
         else {
             this.tap = null;
@@ -363,7 +442,11 @@ export class View2D {
         if (this.tap && (this.tap.pointerId === e.pointerId)) {
             const tap = this.tap;
             this.tap = null;
-            if ((e.type === 'pointerup') && this.onSelect) {
+            if ((e.type === 'pointerup') && (tap.field !== null) && this.onEditField) {
+                // A thickness dimension: change it on the Boards tab
+                this.onEditField(tap.field);
+            }
+            else if ((e.type === 'pointerup') && this.onSelect) {
                 // Tapping the selected element again deselects it
                 this.onSelect((tap.element === this.selected) ? null : tap.element);
             }
@@ -419,6 +502,10 @@ export const VIEW2D_CSS = `
 .dt-svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
 .dt-svg:active { cursor: grabbing; }
 .dt-svg .dt-label { font-size: 13px; fill: #4a5260; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.dt-svg .dt-thickness { cursor: pointer; }
+.dt-svg .dt-thickness-box { fill: transparent; stroke: none; }
+.dt-svg .dt-thickness:hover .dt-thickness-box { fill: rgba(47, 111, 191, 0.12); }
+.dt-svg .dt-thickness:hover .dt-dim-text { fill: #2f6fbf; text-decoration: underline; }
 .dt-svg .dt-dim-text { font-size: 11px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 `;
 

@@ -83,6 +83,35 @@ test('the bottom edge has its own view, to the right of the faces (issue 17)', (
     assert.ok(edge('bottom').some((s) => (s.element === (n - 1))));
 });
 
+test('each edge view dimensions both boards\' thicknesses (issue 16)', () => {
+    const d = drawingFor(design({ boards: { tailThickness: 12, pinThickness: 19, sameThickness: false } }));
+    assert.equal(d.thicknesses.length, 4);
+    for (const side of ['top', 'bottom']) {
+        const of = (key) => d.thicknesses.find((m) => ((m.edge === side) && (m.key === key)));
+        const tail = of('boards.tailThickness');
+        const pin = of('boards.pinThickness');
+        assert.equal(tail.value, 12);
+        assert.equal(pin.value, 19);
+        // Square corner: the tail board's measured across, from its outer
+        // corner, standing off above the view
+        close(Math.abs(tail.to[0] - tail.from[0]), 12);
+        close(tail.to[1], tail.from[1]);
+        assert.deepEqual(tail.out.map((v) => (Math.round(v) + 0)), [0, -1]);
+        // ... the pin board's down, standing off on the view's outer side
+        // (the left for the top edge, the right for the mirrored bottom)
+        close(pin.to[1] - pin.from[1], 19);
+        close(pin.to[0], pin.from[0]);
+        assert.deepEqual(pin.out.map((v) => (Math.round(v) + 0)), [(side === 'top') ? -1 : 1, 0]);
+        // Both from the outer corner, which is a corner of the view
+        assert.deepEqual(tail.from, pin.from);
+        const corners = d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side))).flatMap((s) => s.points);
+        assert.ok(corners.some(([x, y]) => ((Math.abs(x - tail.from[0]) < 1e-6) && (Math.abs(y - tail.from[1]) < 1e-6))));
+    }
+    // An angled box: the dimensions still name the boards' thicknesses
+    const hex = drawingFor(design({ box: { corner: 'sides', sides: 6 } }));
+    assert.ok(hex.thicknesses.every((m) => (Math.abs(Math.hypot(...m.out) - 1) < 1e-9)));
+});
+
 test('dimensions and bounds', () => {
     const d = drawingFor(design());
     assert.deepEqual(d.dimensions.ticks, [4, 29, 33, 58, 62, 87, 91, 116]);

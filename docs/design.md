@@ -100,6 +100,34 @@ pins and tails).
 shapes carry their board, surface (face or end grain) and layout element,
 so they can be coloured, labelled and selected.
 
+### The boards' thicknesses on the drawing
+
+**Chosen:** (issue 16) each edge view dimensions both boards' thicknesses
+from the outer corner: the tail board's above the view, the pin board's on
+the view's outer side (the left of the top edge, the right of the
+mirrored bottom edge), clear of the labels, the faces and the gap between.
+The drawing gives each as two points, an outward direction and the value
+(`thicknesses`); the view stands it off by a fixed number of pixels and
+draws arrowheads (outside the extension lines when the dimension is too
+short for them inside).  Clicking one (its number has a hover highlight and
+a tooltip) opens the Boards tab with that thickness focused and selected,
+ready to type over, which shows that the thickness can be changed.  They
+are shown and hidden with the other dimensions.  In an angled box the
+boards' ends in the edge view are cut at the corner's angle; the
+dimension runs along that end but still gives the board's thickness.
+
+**Alternatives:** dimensioning the end grain on the faces (through
+dovetails only, and crowded by the pins and tails); a label such as
+"12 mm" beside each board (not obviously a measurement); making the
+dimension's number editable in place (a text box on the drawing, which
+would need its own handling of typing, units and undo, all of which the
+Boards tab already has).
+
+**What follows:** the exported drawings (SVG and DXF) don't show the
+thicknesses: they are for marking out the positions along the end line,
+and a thickness is gauged from the board itself.  The edge views keep a
+margin round them for the dimensions when the view is fitted.
+
 ## The controls and changes to the design
 
 **Chosen:** (option B of the plan) the view on top, then the layout strip,
