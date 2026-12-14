@@ -1,0 +1,72 @@
+// Unit tests of the 2D drawing's geometry (src/dt_drawing.js)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
+import { drawingFor, polygonArea } from '../src/dt_drawing.js';
+
+const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
+
+function design(changes = {}) {
+    const d = defaultDesign();
+    for (const [section, values] of Object.entries(changes)) {
+        Object.assign(d[section], values);
+    }
+    return normaliseDesign(d);
+}
+
+const find = (drawing, filter) => drawing.shapes.filter((s) => Object.entries(filter).every(([k, v]) => (s[k] === v)));
+
+test('the faces show the other board\'s end grain in the joint', () => {
+    const d = drawingFor(design());
+    // Four tails' end grain on the pin board, five pins' end grain on the tail board
+    assert.equal(find(d, { board: 'tail', surface: 'end', view: 'faces' }).length, 4);
+    assert.equal(find(d, { board: 'pin', surface: 'end', view: 'faces' }).length, 5);
+    // The tails' end grain: as wide as the tails on the end line, as deep
+    // as the tail board is thick, above the fold
+    const tail = find(d, { board: 'tail', surface: 'end' })[0];
+    close(polygonArea(tail.points), 25 * 12);
+    assert.ok(tail.points.every(([, y]) => (y <= 0)));
+});
+
+test('the pins widen by the taper into the joint', () => {
+    const d = drawingFor(design());
+    const taper = 12 / 7;
+    const pins = find(d, { board: 'pin', surface: 'end', view: 'faces' });
+    // An inner pin: 4 mm on the end line, 4 + 2 × taper at the bottom of the joint
+    const inner = pins[1];
+    close(polygonArea(inner.points), ((4 + (4 + (2 * taper))) / 2) * 12);
+    // An edge pin is square on the outside
+    const edge = pins[0];
+    assert.deepEqual(edge.points[0], [0, 0]);
+    assert.deepEqual(edge.points[3], [0, 12]);
+    close(edge.points[2][0], 4 + taper);
+    // Together, the pins and the tails' undercut fill the joint on the tail board: the
+    // pins' area is the joint's area less the tails' (each tail narrower by 2 × taper on average... )
+    const pinArea = pins.reduce((a, s) => (a + polygonArea(s.points)), 0);
+    const tailsArea = 4 * (((25 + (25 - (2 * taper))) / 2) * 12);
+    close(pinArea + tailsArea, 120 * 12);
+});
+
+test('the edge view shows which board is at the top edge', () => {
+    let d = drawingFor(design());
+    let corner = find(d, { view: 'edge' }).find((s) => (s.element === 0));
+    assert.equal(corner.board, 'pin');
+    d = drawingFor(design({ layout: { edges: 'tails', tails: 3 } }));
+    corner = find(d, { view: 'edge' }).find((s) => (s.element === 0));
+    assert.equal(corner.board, 'tail');
+    // It's to the right of the faces
+    assert.ok(corner.points.every(([x]) => (x > 120)));
+});
+
+test('dimensions and bounds', () => {
+    const d = drawingFor(design());
+    assert.deepEqual(d.dimensions.ticks, [4, 29, 33, 58, 62, 87, 91, 116]);
+    assert.equal(d.bounds.minX, 0);
+    assert.ok(d.bounds.maxX > 120);
+    assert.ok(d.bounds.minY < -12);
+    assert.ok(d.bounds.maxY > 12);
+    // A short board is shown whole
+    const short = drawingFor(design({ boards: { tailLength: 20 } }));
+    assert.equal(short.dimensions.y, 20);
+});

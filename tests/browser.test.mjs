@@ -109,9 +109,13 @@ for (const dev of [false, true]) {
         // The loading message has been replaced by the application
         assert.equal(await page.locator('.dovetail-starting').count(), 0);
         assert.equal(await page.locator('#dovetail.dt-root .dt-toolbar').count(), 1);
-        assert.match(await page.locator('.dt-message').innerText(), /being built/);
+        // The 2D view: the two boards' faces, the end grain in the joint and the edge view
+        assert.equal(await page.locator('.dt-svg polygon[data-board="tail"][data-surface="end"]').count(), 4);
+        assert.equal(await page.locator('.dt-svg polygon[data-board="pin"][data-surface="end"]').count(), 5);
+        assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 3);
+        assert.match(await page.locator('.dt-svg').textContent(), /Pin board.*Tail board.*Top edge/);
         // The buttons have their (translated) tooltips
-        assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'Fill the browser window (Esc to restore)');
+        assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'Zoom to fit (F, or double-click the middle mouse button)');
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -123,6 +127,9 @@ for (const dev of [false, true]) {
         const { page, errors } = await openPage(dev);
         const root = page.locator('#dovetail');
         await page.locator('.dt-btn[title^="Fill the browser window"]').click();
+        // The view fills the window too
+        const viewBox = await page.locator('.dt-view').boundingBox();
+        assert.ok(viewBox.height > 700);
         assert.match(await root.getAttribute('class'), /dt-fullwindow/);
         const box = await root.boundingBox();
         assert.equal(Math.round(box.width), 1000);
@@ -133,6 +140,43 @@ for (const dev of [false, true]) {
         await page.close();
     });
 }
+
+test('the 2D view pans, zooms and fits', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const view = () => page.evaluate(() => {
+        const v = window.dovetailDesigner.view2d;
+        return { cx: v.cx, cy: v.cy, scale: v.scale, fitted: v.fitted };
+    });
+    const start = await view();
+    assert.ok(start.fitted);
+    const box = await page.locator('.dt-svg').boundingBox();
+    // Zoom in with the wheel, towards the pointer
+    await page.mouse.move(box.x + 100, box.y + 100);
+    await page.mouse.wheel(0, -300);
+    const zoomed = await view();
+    assert.ok(zoomed.scale > start.scale * 1.4);
+    assert.ok(!zoomed.fitted);
+    // Pan with the middle button
+    await page.mouse.move(box.x + 300, box.y + 200);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(box.x + 350, box.y + 260, { steps: 3 });
+    await page.mouse.up({ button: 'middle' });
+    const panned = await view();
+    assert.ok(Math.abs(((zoomed.cx - panned.cx) * panned.scale) - 50) < 1);
+    assert.ok(Math.abs(((zoomed.cy - panned.cy) * panned.scale) - 60) < 1);
+    // F fits it again (the application has the focus after the drag)
+    await page.keyboard.press('f');
+    const refitted = await view();
+    assert.ok(refitted.fitted);
+    assert.ok(Math.abs(refitted.scale - start.scale) < 1e-9);
+    // The dimensions can be hidden
+    assert.ok(await page.locator('.dt-dimensions').count() === 1);
+    await page.locator('.dt-btn[title^="Show the positions"]').click();
+    assert.ok(await page.locator('.dt-dimensions').count() === 0);
+    await page.screenshot({ path: path.join(output, 'view2d-no-dimensions.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
 
 test('fits a phone screen', { skip }, async () => {
     const { page, errors } = await openPage(false, { width: 390, height: 844 });
