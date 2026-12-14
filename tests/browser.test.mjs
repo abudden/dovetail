@@ -62,7 +62,9 @@ before(async () => {
     mkdirSync(output, { recursive: true });
     server = spawn('python3', [path.join(repo, 'tools', 'serve.py'), String(PORT)],
         { stdio: 'ignore', env: { ...process.env, SERVE_QUIET: '1' } });
-    browser = await chromium.launch({ executablePath: browserPath });
+    // Headless Chromium has no GPU: WebGL (the 3D view) is drawn in
+    // software, which it only does without complaint when asked to
+    browser = await chromium.launch({ executablePath: browserPath, args: ['--enable-unsafe-swiftshader'] });
 });
 
 after(async () => {
@@ -82,7 +84,8 @@ async function openPage(dev, viewport = { width: 1000, height: 800 }) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
-        if ((m.type() === 'error') || (m.type() === 'warning')) {
+        // (The software WebGL's performance notes aren't the page's problems)
+        if (((m.type() === 'error') || (m.type() === 'warning')) && (!m.text().includes('GL Driver Message'))) {
             errors.push(m.text());
         }
     });
@@ -341,3 +344,54 @@ test('side by side when filling a wide window', { skip }, async () => {
     assert.deepEqual(errors, []);
     await page.close();
 });
+
+for (const dev of [false, true]) {
+    const which = dev ? 'unbundled' : 'bundled';
+    test(`the 3D view shows the boards (${which})`, { skip }, async () => {
+        const { page, errors } = await openPage(dev);
+        await page.locator('.dt-btn', { hasText: '3D' }).click();
+        // manifold-3d is loaded, then the boards are built
+        await page.waitForFunction(() => {
+            const v = window.dovetailDesigner.mode3d.view;
+            return v && (v.parts.length === 2);
+        });
+        assert.ok(await page.locator('.dt-svg').isHidden());
+        assert.ok(await page.locator('.dt-canvas').isVisible());
+        assert.ok(await page.locator('.dt-btn[title^="Show the positions"]').isHidden());
+        // A change to the design rebuilds them
+        await page.locator('#dt-field-layout-tails').fill('6');
+        await page.waitForFunction(() => window.dovetailDesigner.mode3d.view.parts[0].mesh.geometry.getAttribute('position').count > 0);
+        // The whole box: four boards
+        await page.locator('.dt-btn[title^="Show the whole box"]').click();
+        await page.waitForFunction(() => window.dovetailDesigner.mode3d.view.parts.length === 4);
+        await page.waitForTimeout(500);
+        if (!dev) {
+            await page.screenshot({ path: path.join(output, 'view3d-box.png') });
+        }
+        await page.locator('.dt-btn[title^="Show the whole box"]').click();
+        await page.waitForFunction(() => window.dovetailDesigner.mode3d.view.parts.length === 2);
+        // Apart: the tail board moves out along x
+        await page.locator('.dt-btn[title^="Show the joint apart"]').click();
+        const x = await page.evaluate(() => window.dovetailDesigner.mode3d.view.parts[0].group.position.x);
+        assert.ok(x < 0);
+        await page.waitForTimeout(500);
+        if (!dev) {
+            await page.screenshot({ path: path.join(output, 'view3d-apart.png') });
+        }
+        // Rotating with the mouse stops the view being refitted
+        const box = await page.locator('.dt-canvas').boundingBox();
+        await page.mouse.move(box.x + 300, box.y + 200);
+        await page.mouse.down({ button: 'middle' });
+        await page.mouse.move(box.x + 360, box.y + 220, { steps: 3 });
+        await page.mouse.up({ button: 'middle' });
+        assert.equal(await page.evaluate(() => window.dovetailDesigner.mode3d.view.fitted), false);
+        await page.keyboard.press('f');
+        assert.equal(await page.evaluate(() => window.dovetailDesigner.mode3d.view.fitted), true);
+        // Back to 2D
+        await page.locator('.dt-btn', { hasText: '2D' }).click();
+        assert.ok(await page.locator('.dt-svg').isVisible());
+        assert.ok(await page.locator('.dt-canvas').isHidden());
+        assert.deepEqual(errors, []);
+        await page.close();
+    });
+}

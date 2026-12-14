@@ -13,13 +13,14 @@ import EN_GB from '../src/strings/en-GB.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(here, '..', 'src');
 
-// Every .js file in src/ (recursively), except the string tables themselves
+// Every .js file in src/ (recursively), except the string tables and src/vendor/
 function sourceFiles(directory) {
     let files = [];
     for (const name of readdirSync(directory)) {
         const full = path.join(directory, name);
         if (statSync(full).isDirectory()) {
-            if (name !== 'strings') {
+            // Not the string tables, nor third-party code
+            if ((name !== 'strings') && (name !== 'vendor')) {
                 files = files.concat(sourceFiles(full));
             }
         }

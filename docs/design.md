@@ -144,6 +144,41 @@ files first).
 
 **What follows:** shareable links can encode the same JSON later.
 
+## The 3D view and the solids
+
+**Chosen:** (option A of the plan) each board is a solid made with
+manifold-3d (`src/dt_solids.js`): a block with the other board's pins or
+tails, as convex prisms (hulls), subtracted from it.  The corner is at the
+origin; the width of the joint is along z (top edge at the top), the pin
+board along x and the tail board along y, so the pins and tails are prisms
+along x, the direction in which the tail board slides off (used to show
+the joint apart).  A whole box mirrors the joint to the other ends of the
+boards and the boards to the other sides.  The whole box is shown when both boards'
+lengths are given, and one corner otherwise, until the toolbar's button
+chooses.  The 3D view
+(`src/dt_view3d.js`) draws each triangle flat, coloured as the 2D view
+(end grain darker, found from the grain direction of each board), with the
+edges outlined.  Its camera model, fitting, animation and controls
+(`src/dt_controls3d.js`) and the SpaceMouse support come from the STEP
+Viewer, so the two tools behave alike.
+
+The 3D view is created only when it's first shown, and manifold-3d's
+WebAssembly (600 kB) is loaded then; three.js is in the bundle (the bundle
+can't be split).  The solids are rebuilt at most once a frame while the
+design changes.  Third-party code is kept in `src/vendor/`, unchanged; the
+build copies `manifold.wasm` next to the bundle and makes `import.meta.url`
+the bundle's URL so that manifold-3d finds it.
+
+**Alternatives:** building the meshes directly (no booleans): simple for
+through dovetails, but secret mitres, houndstooth and the like would each
+need their own mesh code; Open CASCADE (the STEP Viewer's kernel, 15 MB):
+true B-rep and STEP export, but a very large download (still possible
+later, as the plan says).
+
+**What follows:** later joint styles cut their shapes out of the blocks in
+the same way; the STEP export (m9) writes these solids, merging coplanar
+triangles back into faces.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table

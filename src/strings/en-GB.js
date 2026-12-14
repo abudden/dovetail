@@ -111,6 +111,34 @@ export default {
     'view.tailBoard': 'Tail board (outside face)',
     'view.topEdge': 'Top edge',
 
+    // The 3D view
+    'view3d.description': 'The boards in 3D',
+    'view3d.loading': 'Loading the 3D view…',
+    'view3d.failed': 'Sorry, the 3D view couldn\'t be loaded: {message}',
+
+    // 3D mouse support (the button and messages go in the page, below the application)
+    'spacemouse.enable': 'Enable 3D Mouse Support',
+    'spacemouse.disable': 'Disable 3D Mouse Support',
+    'spacemouse.warning': 'This lets you use a 3Dconnexion SpaceMouse (or other 3Dconnexion 3D mouse) in the 3D view.\n\n'
+        + '• It needs 3Dconnexion\'s 3DxWare 10 driver to be installed and running, so only works on the '
+        + 'operating systems 3Dconnexion supports (Windows and macOS).\n'
+        + '• Dovetail Designer connects to the driver on your computer, so your browser may ask whether to allow '
+        + 'this site to access apps and devices on your computer: please allow it.\n'
+        + '• After allowing it, you may need to reload the page before the 3D mouse works.\n\n'
+        + 'Enable 3D mouse support?',
+    'spacemouse.connecting': 'Connecting to the 3Dconnexion driver…',
+    'spacemouse.connected': '3D mouse connected.  Click in the 3D view to give it the focus.',
+    'spacemouse.disconnected': '3D mouse disconnected ({reason}).',
+    'spacemouse.noConnection': 'No connection to the 3Dconnexion driver: check that 3DxWare 10 is installed and running, and that your browser allowed the connection (reload the page after allowing it).',
+    'spacemouse.failed': '3D mouse support couldn\'t be started: {message}',
+    'spacemouse.downloadFailed': '3DconnexionJS couldn\'t be downloaded ({message})',
+    'spacemouse.off': '3D mouse support will be off when the page is next loaded.',
+    'spacemouse.unsupported': '3D mouse support needs Windows or macOS (with 3Dconnexion\'s 3DxWare 10 driver).',
+    'spacemouse.category': 'View',
+    'spacemouse.fit': 'Zoom to fit',
+    'spacemouse.reset': 'Standard view',
+    'spacemouse.apart': 'Show the joint apart or together',
+
     // Problems with a layout
     'layout.warning.chisel': 'The narrowest pin is {width} mm at its widest: narrower than your {chisel} mm chisel',
     'layout.warning.noRoom': 'There isn\'t room for these pins: some tails come to nothing',
@@ -127,6 +155,14 @@ export default {
     'toolbar.save': 'Save the design as a file (Ctrl+S)',
     'toolbar.undo': 'Undo (Ctrl+Z)',
     'toolbar.redo': 'Redo (Ctrl+Y)',
+    'toolbar.viewChoice': 'The view',
+    'toolbar.view2d': '2D',
+    'toolbar.view2dHint': 'The joint in 2D: the boards\' faces opened out, with dimensions',
+    'toolbar.view3d': '3D',
+    'toolbar.view3dHint': 'The boards in 3D',
+    'toolbar.wholeBox': 'Show the whole box (four corners) or one corner',
+    'toolbar.apart': 'Show the joint apart',
+    'toolbar.resetView': 'Standard view (from outside the corner)',
     'toolbar.fit': 'Zoom to fit (F, or double-click the middle mouse button)',
     'toolbar.dimensions': 'Show the positions of the pins and tails, from the top edge',
     'toolbar.fullWindow': 'Fill the browser window (Esc to restore)',

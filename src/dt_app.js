@@ -22,6 +22,7 @@ import { Panels, PANELS_CSS } from './dt_panels.js';
 import { LayoutStrip, STRIP_CSS } from './dt_strip.js';
 import { PresetBar, PRESETS_CSS, applyPreset } from './dt_presets.js';
 import { loadSetting, saveSetting } from './dt_storage.js';
+import { Mode3D } from './dt_mode3d.js';
 
 // How long after the last change the design is saved in the browser (ms)
 const AUTOSAVE_DELAY = 500;
@@ -77,6 +78,10 @@ export class App {
         this.view2d = createView2D(this.view, addStyles);
         this.view2d.onInteract = () => this.root.focus({ preventScroll: true });
         this.view2d.onSelect = (index) => this.select(index);
+        // The 3D view (created when it's first shown)
+        this.mode3d = new Mode3D(this.view, addStyles, () => this.root.focus({ preventScroll: true }));
+        // Which view is shown: '2d' or '3d'
+        this.viewMode = '2d';
         // Problems with the layout, over the bottom of the view
         this.status = element('div', 'dt-status', this.view);
         this.status.setAttribute('role', 'status');
@@ -150,6 +155,20 @@ export class App {
         return b;
     }
 
+    // Adds a button with text (e.g. "2D"), and a tooltip
+    addTextButton(parent, name, labelKey, titleKey, action) {
+        const b = element('button', 'dt-btn dt-text', parent);
+        b.type = 'button';
+        b.textContent = t(labelKey);
+        b.title = t(titleKey);
+        b.addEventListener('click', () => {
+            action();
+            this.updateButtons();
+        });
+        this.buttons[name] = b;
+        return b;
+    }
+
     setButtonTitle(button, titleKey) {
         const title = t(titleKey);
         button.title = title;
@@ -164,8 +183,19 @@ export class App {
         this.addButton('undo', 'toolbar.undo', () => this.undo());
         this.addButton('redo', 'toolbar.redo', () => this.redo());
         element('span', 'dt-sep', this.toolbar);
-        this.addButton('fit', 'toolbar.fit', () => this.view2d.fit());
+        // The choice of view: 2D or 3D
+        this.viewButtons = element('span', 'dt-view-switch', this.toolbar);
+        this.viewButtons.setAttribute('role', 'group');
+        this.viewButtons.setAttribute('aria-label', t('toolbar.viewChoice'));
+        this.addTextButton(this.viewButtons, 'view2d', 'toolbar.view2d', 'toolbar.view2dHint', () => this.setViewMode('2d'));
+        this.addTextButton(this.viewButtons, 'view3d', 'toolbar.view3d', 'toolbar.view3dHint', () => this.setViewMode('3d'));
+        element('span', 'dt-sep', this.toolbar);
+        this.addButton('fit', 'toolbar.fit', () => this.fitView());
         this.addButton('dimensions', 'toolbar.dimensions', () => this.view2d.setShowDimensions(!this.view2d.showDimensions));
+        // The 3D view's options
+        this.addButton('wholeBox', 'toolbar.wholeBox', () => this.mode3d.setWhole(!this.mode3d.whole));
+        this.addButton('apart', 'toolbar.apart', () => this.mode3d.setApart(!this.mode3d.apart));
+        this.addButton('resetView', 'toolbar.resetView', () => this.mode3d.ensureView().resetView());
         // Everything else goes before this spacer, on the left; the window
         // controls stay on the right
         this.toolbarFeatures = element('span', 'dt-spacer', this.toolbar);
@@ -177,8 +207,16 @@ export class App {
     updateButtons() {
         this.buttons.undo.disabled = !this.history.canUndo();
         this.buttons.redo.disabled = !this.history.canRedo();
-        this.buttons.dimensions.classList.toggle('dt-active', this.view2d.showDimensions);
-        this.buttons.dimensions.setAttribute('aria-pressed', String(this.view2d.showDimensions));
+        const in3d = (this.viewMode === '3d');
+        this.setPressed(this.buttons.view2d, !in3d);
+        this.setPressed(this.buttons.view3d, in3d);
+        this.buttons.dimensions.hidden = in3d;
+        this.setPressed(this.buttons.dimensions, this.view2d.showDimensions);
+        for (const name of ['wholeBox', 'apart', 'resetView']) {
+            this.buttons[name].hidden = !in3d;
+        }
+        this.setPressed(this.buttons.wholeBox, this.mode3d.whole);
+        this.setPressed(this.buttons.apart, this.mode3d.apart);
         const full = this.root.classList.contains('dt-fullwindow');
         this.buttons.fullWindow.classList.toggle('dt-active', full);
         this.setButtonTitle(this.buttons.fullWindow, full ? 'toolbar.exitFullWindow' : 'toolbar.fullWindow');
@@ -187,6 +225,59 @@ export class App {
         this.setButtonTitle(this.buttons.fullScreen, fs ? 'toolbar.exitFullScreen' : 'toolbar.fullScreen');
         // Some browsers (e.g. on iPhones) can't make an element fill the screen
         this.buttons.fullScreen.hidden = !document.fullscreenEnabled;
+    }
+
+    setPressed(button, pressed) {
+        button.classList.toggle('dt-active', pressed);
+        button.setAttribute('aria-pressed', String(pressed));
+    }
+
+    // Shows the 2D or the 3D view
+    setViewMode(mode) {
+        this.viewMode = mode;
+        if (mode === '3d') {
+            this.view2d.svg.style.display = 'none';
+            this.mode3d.show(this.design);
+        }
+        else {
+            this.mode3d.hide();
+            this.view2d.svg.style.display = '';
+            this.view2d.onResize();
+        }
+        this.updateButtons();
+    }
+
+    // A different design: both views are fitted to it (the 3D view when it
+    // has been rebuilt)
+    refitViews() {
+        this.view2d.fit();
+        if (this.mode3d.view) {
+            this.mode3d.view.fitted = true;
+        }
+    }
+
+    // Zooms the view that's shown to fit
+    fitView() {
+        if (this.viewMode === '3d') {
+            this.mode3d.ensureView().zoomToFit();
+        }
+        else {
+            this.view2d.fit();
+        }
+    }
+
+    // Commands from the 3D mouse's buttons (dt_spacemouse.js)
+    command3d(name) {
+        if (name === 'fit') {
+            this.mode3d.ensureView().zoomToFit();
+        }
+        else if (name === 'reset') {
+            this.mode3d.ensureView().resetView();
+        }
+        else if (name === 'apart') {
+            this.mode3d.setApart(!this.mode3d.apart);
+        }
+        this.updateButtons();
     }
 
     toggleFullWindow() {
@@ -252,6 +343,7 @@ export class App {
         }
         this.view2d.selected = this.selected;
         this.view2d.setDesign(this.design);
+        this.mode3d.update(this.design);
         this.strip.sync(this.design, layout);
         this.panels.sync(this.design);
         this.presets.sync(this.design);
@@ -311,7 +403,7 @@ export class App {
     newDesign() {
         this.selected = null;
         this.setDesign(defaultDesign());
-        this.view2d.fit();
+        this.refitViews();
     }
 
     // ---------------------------------------------------------------------
@@ -355,7 +447,7 @@ export class App {
             }
             this.selected = null;
             this.setDesign(design);
-            this.view2d.fit();
+            this.refitViews();
         }
         catch (e) {
             this.showToast((e instanceof DesignFileError) ? t(e.key) : t('file.error.read'));
@@ -462,7 +554,8 @@ export class App {
                 return;
             }
         }
-        if (this.view2d.onKeyDown(e)) {
+        const used = (this.viewMode === '3d') ? this.mode3d.onKeyDown(e) : this.view2d.onKeyDown(e);
+        if (used) {
             e.preventDefault();
             this.updateButtons();
         }
@@ -471,6 +564,8 @@ export class App {
 
 // The layout of the application (the base layout is in dt_styles.js)
 const APP_CSS = `
+.dt-view-switch { display: inline-flex; gap: 1px; }
+.dt-root button.dt-btn.dt-text { padding: 0 8px; font-weight: 600; font-size: 13px; }
 .dt-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .dt-controls { background: #fff; }
 .dt-root.dt-fullwindow .dt-body, .dt-root:fullscreen .dt-body { overflow: hidden; }

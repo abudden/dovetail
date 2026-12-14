@@ -30,3 +30,18 @@ The keyboard shortcuts work when the application has the keyboard focus
 | Pan | Drag with the middle button (or the left button) | Drag with one or two fingers | Arrow keys |
 | Zoom | Scroll wheel (away from you to zoom in; zooms towards the pointer) | Pinch | Z (out), Shift + Z (in) |
 | Zoom to fit | Double-click the middle button, or the toolbar's button | | F |
+
+## 3D view
+
+As in the STEP Viewer (SolidWorks' conventions).  Without a middle button,
+the left or right button works in the same way.
+
+| Action | Mouse | Touch | Keyboard |
+|--------|-------|-------|----------|
+| Rotate | Drag with the middle button | Drag with one finger | Arrow keys (15°; with Shift, 90°) |
+| Rotate about the axis out of the screen | Alt + drag | | Alt + left and right arrows |
+| Pan | Ctrl + drag | Drag with two fingers | Ctrl + arrow keys |
+| Zoom | Scroll wheel (towards the pointer), or Shift + drag | Pinch | Z (out), Shift + Z (in) |
+| Zoom to fit | Double-click the middle button, or the toolbar's button | | F |
+
+A 3Dconnexion SpaceMouse can be used too, once enabled below the application.

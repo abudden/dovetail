@@ -3,6 +3,9 @@
 
 scripts/ is what the site publishes and isn't kept in the repository:
 
+    scripts/manifold.wasm
+        manifold-3d's WebAssembly (src/vendor/manifold), loaded by the
+        bundle when the 3D view is first shown.
     scripts/dovetail_browserified.min.js
         the whole application (src/dovetail.js and everything it imports),
         bundled and minified by esbuild.  It's the only script the page
@@ -33,8 +36,12 @@ OUT = os.path.join(REPO, 'scripts')
 STATE = os.path.join(OUT, '.build_state')
 
 BUNDLE = 'dovetail_browserified.min.js'
+# manifold-3d's WebAssembly, loaded by the bundle when the 3D view is first
+# shown (see src/dt_manifold.js): it must be next to the bundle
+WASM = 'manifold.wasm'
+WASM_SOURCE = os.path.join(SRC, 'vendor', 'manifold', WASM)
 # Every file the build writes (all must exist for the build to be up to date)
-OUTPUTS = (BUNDLE,)
+OUTPUTS = (BUNDLE, WASM)
 
 
 def inputs_hash():
@@ -99,10 +106,16 @@ def build(force=False):
     run_esbuild(esbuild, [
         'src/dovetail.js', '--bundle', '--minify', '--format=iife', '--target=es2020',
         '--define:__DOVETAIL_BUNDLE__=true', '--legal-comments=eof', '--log-level=warning',
-        # import.meta is only used when it isn't bundled
-        '--log-override:empty-import-meta=silent',
+        # import.meta.url (used by manifold-3d to find its .wasm file) is
+        # the bundle's own URL, noted as it starts (document.currentScript
+        # is only set then)
+        '--define:import.meta.url=__dovetailScriptUrl',
+        '--banner:js=var __dovetailScriptUrl=(document.currentScript&&document.currentScript.src)||location.href;',
+        # manifold-3d only imports this when it runs in Node.js
+        '--external:node:module',
         '--outfile=' + os.path.join('scripts', BUNDLE),
     ])
+    shutil.copyfile(WASM_SOURCE, os.path.join(OUT, WASM))
 
     with open(STATE, 'w', encoding='utf-8') as f:
         f.write(state + '\n')
