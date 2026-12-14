@@ -16,7 +16,8 @@
 // whatever the zoom.)
 
 import { drawingFor } from './dt_drawing.js';
-import { t, formatNumber } from './dt_i18n.js';
+import { t } from './dt_i18n.js';
+import { lengthNumber } from './dt_units.js';
 
 // (The woods' colours are in dt_colours.js, shared with the 3D view and
 // the exports)
@@ -54,6 +55,8 @@ export class View2D {
         this.container = container;
         this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         this.svg.setAttribute('class', 'dt-svg');
+        // The units the dimensions are shown in (issue 38): set by setDesign
+        this.units = 'mm';
         this.svg.setAttribute('role', 'img');
         container.appendChild(this.svg);
         this.drawing = null;
@@ -96,6 +99,8 @@ export class View2D {
 
     setDesign(design) {
         this.drawing = drawingFor(design);
+        // (issue 38) The units the dimensions are shown in
+        this.units = design.boards.units;
         this.svg.setAttribute('aria-label', t('view.description'));
         if (this.fitted) {
             this.fit();
@@ -233,7 +238,7 @@ export class View2D {
             // (from a small gap off the board to a little beyond the line)
             const at = (p, distance) => [(p[0] + (ox * distance)), (p[1] + (oy * distance))];
             const line = [at(from, THICKNESS_OFFSET), at(to, THICKNESS_OFFSET)];
-            const text = formatNumber(m.value, 1);
+            const text = lengthNumber(m.value, this.units, 1);
             const title = t('view.changeThickness', { name: t(m.key) });
             parts.push(`<g class="dt-thickness" data-field="${escapeXml(m.key)}" data-edge="${m.edge}" stroke="${DIMENSION}" fill="${DIMENSION}">`);
             parts.push(`<title>${escapeXml(title)}</title>`);
@@ -301,9 +306,10 @@ export class View2D {
         let lastRow = 1;
         for (const value of d.ticks) {
             const [sx] = this.toScreen(value, d.y);
-            const row = ((sx - lastX) < 34) ? (1 - lastRow) : 0;
+            // (Fractions of an inch are wider than millimetres)
+            const row = ((sx - lastX) < ((this.units === 'in') ? 46 : 34)) ? (1 - lastRow) : 0;
             parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - 4}" x2="${sx.toFixed(1)}" y2="${ly + 4}" stroke-width="1"/>`);
-            parts.push(`<text x="${sx.toFixed(1)}" y="${(ly + 15 + (row * 12)).toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text">${escapeXml(formatNumber(value, 1))}</text>`);
+            parts.push(`<text x="${sx.toFixed(1)}" y="${(ly + 15 + (row * 12)).toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text">${escapeXml(lengthNumber(value, this.units, 1))}</text>`);
             lastX = (row === 0) ? sx : lastX;
             lastRow = row;
         }

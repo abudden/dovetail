@@ -109,6 +109,7 @@ their widest, and together they exactly fill the board's width.
 | `boards.tailThickness`, `boards.pinThickness` | Thicknesses of the tail board and pin board | 1 to 200 |
 | `boards.sameThickness` | Keep the two thicknesses the same when either is changed (if missing: whether they are the same) | `true` / `false` |
 | `boards.tailLength`, `boards.pinLength` | Lengths of the boards (for a whole box), or `null`: along the outside face at the bottom edge (for splayed boards, which are longer at the top) | 10 to 5000, or `null` |
+| `boards.units` | The units lengths are shown and typed in (issue 38; if missing: `mm`): `mm` or `in`.  Only how they are shown: every length in the file is in millimetres whatever this is | `mm` / `in` |
 | `joint.style` | `through`, `lapped` (half-blind), `secretLap`, `secretMitre` | |
 | `joint.lap` | Thickness of the lap (lapped and secret joints) | 0.1 to the thinner board's thickness less 0.5 |
 | `joint.angle` | `{ "kind": "ratio", "ratio": n }` for 1:n, or `{ "kind": "degrees", "degrees": a }` | 1° to 40° |
@@ -118,7 +119,8 @@ their widest, and together they exactly fill the board's width.
 | `layout.pinWidth` | Width of the inner pins on the end line | 0 to the board's width |
 | `layout.edgeWidth` | Width of the edge pins (or edge tails) on the end line, in `ends` and `progression` modes | 0 to the board's width |
 | `layout.progression` | Each tail's width as a percentage change on the one outside it (`progression` mode) | −90 to 400 |
-| `layout.chisel` | Width of the narrowest chisel available | 0.5 to 100 |
+| `layout.chisel` | Width of the narrowest chisel available (mm, whatever its units) | 0.5 to 100 |
+| `layout.chiselUnits` | The units the chisel is shown in (issue 38; if missing: `boards.units`) | `mm` / `in` |
 | `layout.symmetric` | Whether editing by hand keeps the layout symmetrical | `true` / `false` |
 | `layout.elements` | `custom` mode only (otherwise `null`): the pins and tails from the top edge, `[{ "kind": "pin" \| "tail", "width": w, "locked": false }]`.  A pin may also have `"depth"` (how deep it goes from the end line, in mm, if less than the joint: houndstooth; missing for the full depth) and `"square"` (`"top"` or `"bottom"`: that side is square instead of sloping; missing for both sloping).  They must alternate, be an odd number, and include a tail; the widths are fitted to the width laid out (the board's width less any mitred edges) when read | |
 | `edges.top`, `edges.bottom` | Each edge of the joint (added in version 1; if missing: plain) | |

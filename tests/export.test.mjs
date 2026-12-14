@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { markingList } from '../src/dt_export_text.js';
-import { sheetFor, paperFor, scaleText, PAPER_SIZES } from '../src/dt_export_sheet.js';
+import { sheetFor, paperFor, scaleText, PAPER_SIZES, dimensionParts, dimensionTextAt } from '../src/dt_export_sheet.js';
 import { nodusSvg } from '../src/dt_export_svg.js';
 import { dxf } from '../src/dt_export_dxf.js';
 
@@ -448,4 +448,65 @@ test('on paper, the title is fitted to the page\'s width (issue 37)', () => {
     assert.ok(s.texts.filter((x) => x.id.startsWith('subtitle')).length > 1);
     const title = s.texts.find((x) => (x.id === 'title'));
     assert.ok(title.size < 5);
+});
+
+// ---------------------------------------------------------------------------
+// Short dimensions
+
+test('a dimension too short for its text has it outside, as Nodus draws it', () => {
+    // From the top edge: the 4 mm half pin is too short; its text goes
+    // before the left end (at the drawing's edge), the others' between
+    // their ends
+    const s = sheetFor(design(), 'fit');
+    const [first, ...rest] = s.dimensions;
+    assert.equal(first.value, 4);
+    assert.equal(first.outside, 'before');
+    assert.ok(rest.every((d) => (d.outside === null)));
+    const p = dimensionParts(first);
+    const left = Math.min(first.from[0], first.to[0]);
+    const right = Math.max(first.from[0], first.to[0]);
+    // The text before the left end, centred on the line
+    assert.ok(p.text.x < (left - 2.5));
+    assert.ok(Math.abs(p.text.y - first.y) < 2);
+    // Arrowheads pointing in at each end, from outside
+    const [nearHead, farHead] = p.arrows;
+    assert.equal(nearHead[0][0], left);
+    assert.ok(nearHead[1][0] < left);
+    assert.equal(farHead[0][0], right);
+    assert.ok(farHead[1][0] > right);
+    // ... the line between the ends, and both ends barred
+    assert.deepEqual(p.lines[0], [[left, first.y], [right, first.y]]);
+    assert.equal(p.bars.length, 2);
+    // Nodus is told where the text is: textAt, from the line's middle
+    const at = dimensionTextAt(first);
+    assert.ok(at < (-(right - left) / 2));
+    close((left + right) / 2 + at, p.text.x);
+    const svg = nodusSvg(design({ export: { page: 'fit' } }));
+    assert.match(svg, new RegExp(`"textAt":${String(Number(at.toFixed(3))).replace('.', '\\.')}`));
+    assert.equal((svg.match(/"textAt"/g) || []).length, 1);
+    // From the bottom edge: the half pin there is at the drawing's right,
+    // so its text goes after its right end
+    const b = sheetFor(design({ export: { from: 'bottom' } }), 'fit');
+    assert.equal(b.dimensions[0].value, 4);
+    assert.equal(b.dimensions[0].outside, 'after');
+    const q = dimensionParts(b.dimensions[0]);
+    assert.ok(q.text.x > (Math.max(b.dimensions[0].from[0], b.dimensions[0].to[0]) + 2.5));
+    assert.ok(dimensionTextAt(b.dimensions[0]) > 0);
+});
+
+test('in a chain, the short dimensions have a row of their own', () => {
+    const s = sheetFor(design({ export: { dimensions: 'chain' } }), 'fit');
+    const rows = [...new Set(s.dimensions.map((d) => d.y))].sort((a, b) => (a - b));
+    assert.equal(rows.length, 3);
+    const pins = s.dimensions.filter((d) => (d.value === 4));
+    const tails = s.dimensions.filter((d) => (d.value === 25));
+    assert.ok(pins.every((d) => ((d.y === rows[0]) && (d.outside !== null))));
+    assert.ok(tails.every((d) => ((d.y === rows[1]) && (d.outside === null))));
+    assert.equal(s.dimensions.find((d) => (d.value === 120)).y, rows[2]);
+    // The first half pin's text before it; the rest after
+    assert.deepEqual(pins.map((d) => d.outside), ['before', 'after', 'after', 'after', 'after']);
+    // With nothing short, one row and the overall width below
+    const wide = sheetFor(design({ boards: { width: 300 }, layout: { mode: 'ends', pinWidth: 12, edgeWidth: 12 }, export: { dimensions: 'chain' } }), 'fit');
+    assert.ok(wide.dimensions.every((d) => (d.outside === null)));
+    assert.equal(new Set(wide.dimensions.map((d) => d.y)).size, 2);
 });

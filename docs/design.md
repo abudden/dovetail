@@ -555,8 +555,25 @@ margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
 title and a description of the joint, the labels, and the dimensions.  The
 dimensions measure the end line (where the faces fold): from the chosen
 edge to every mark, stacked nearest first (`edge`), or along a chain with
-the overall width beneath (`chain`).  Arrowheads go outside a dimension
-too short for them.
+the overall width beneath (`chain`).
+
+A dimension too short for its text between its arrowheads (the text's
+width estimated, with Nodus's 1 mm margin either side and 2.5 mm arrows)
+is drawn as Nodus draws one with its text outside: `text ->|---|<--`, the
+text beyond one end and centred on the line, the line between the ends
+barred at each, and an arrowhead pointing in at each end from outside.
+The SVG gives Nodus the same place (`textAt`, from the line's middle), so
+Nodus draws it so too when it draws the dimensions again.  The text goes
+before the left end for a dimension at the drawing's left edge, clear of
+everything, and after the right end otherwise.  In a chain, the short
+dimensions (the pins, usually) get a row of their own nearer the drawing,
+so that their text doesn't sit on their neighbours' lines; the rest go in
+the row below, and the overall width below that.
+
+*Alternatives:* arrowheads outside with the text still between the ends
+(as before: the text then crowds the extension lines); the text above the
+line with a leader (not how Nodus draws it); one row in a chain (the text
+of each short dimension lands on the next one's line).
 
 **The SVG** (`dt_export_svg.js`) is a Nodus drawing (`urn:nodus-draw:1`):
 a page group, Inkscape layers for the outlines, the text and the
@@ -703,6 +720,59 @@ tool a second time).
 **What follows:** new features add a paragraph to the matching topic;
 `docs/keyboard.md` stays the full reference for the keys, and the Keys
 topic its summary.
+
+## Units (issue 38)
+
+**Chosen:** a design is always in millimetres: the layout, the drawings,
+the files' geometry and every length saved.  `boards.units` (`mm` or `in`,
+the Units choice at the end of the Boards tab) only says how lengths are
+shown and typed, and `dt_units.js` does every conversion.  Millimetres are
+the default, and New and Reset to defaults go back to them (AGENTS.md:
+metric and international standards are always the default).
+
+- **Inches** are shown as fractions where they are exact to 1/64" (as on a
+  rule: `4 15/16`), otherwise as decimals (three places).
+- **Typing:** every length box is a text box (a number box takes neither
+  a fraction nor a unit), which takes a decimal or a fraction (`1.5`,
+  `1 1/2`, `1-1/2`, `3/4`) in the box's units, or a length with its own
+  unit, whatever the box's: `1 1/4"` (or `in`, `inches`) in a millimetre
+  box is 31.75 mm, and `6mm` or `6 mm` (or `cm`) in an inch box shows as
+  0.236".  The value is kept to 1e-9 mm, without the conversion's rounding
+  error.  Up and Down step the length to the next whole millimetre (or
+  1/16"), in place of a number box's spinner.
+- **Changing the units** (`setUnits`) of a design still at the defaults
+  gives it the other units' defaults: 5" boards, 1/2" thick, 5/32" pins
+  and a 1/8" chisel (the pins and the chisel each if still at their
+  defaults), and back again.  Sizes
+  already changed are kept and shown in the new units.
+- **The chisel** has its own units (`layout.chiselUnits`): a small mm / in
+  switch in place of the unit beside its box.  They follow the design's
+  when those change, but a metric chisel can be used on an inch design.
+  The chisel warning gives both widths in the chisel's units.
+- **Rounding** to the rule's marks offers 1/16" and 1/32" in inches (whole
+  and half millimetres in millimetres).
+- **What is shown in the units:** the boxes (Boards, Joint, Layout, Edges
+  and the layout strip's editor), the 2D view's dimensions and the strip's
+  widths, warnings, the rounding notes, the marking-out list, and the
+  exported drawings' description and dimensions.
+- **The exported drawings' geometry stays in millimetres**: the SVG because
+  Nodus Draw works in millimetres (an inch design's dimensions are given
+  Nodus's own `text`, the size in inches, which Nodus shows in place of
+  its measurement in mm); the DXF says it is metric (`$MEASUREMENT`), and
+  only its text is in inches.  The STEP file is millimetres, as before.
+  Angles, ratios and percentages don't change.
+
+*Alternatives:* storing the design in its own units (every limit, default
+and calculation twice, and rounding errors on each change); decimal inches
+only (not how a rule is marked); number boxes in millimetres (a spinner,
+but no units typed: the owner wanted `1 1/4"` to work in a metric box); converting the drawings'
+geometry to inches (Nodus can't, and CAD programs handle a metric DXF);
+one units setting for the chisel too (the owner chose its own switch).
+
+**What follows:** a new length field is a length unless it gives its own
+`unitKey` (`numberField`), and any new text with a length must go through
+`lengthText` or `lengthNumber`, never `formatNumber` directly.  Strings
+with lengths take the unit with the value (`{width}`, not `{width} mm`).
 
 ## Internationalisation
 

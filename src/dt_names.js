@@ -5,6 +5,7 @@
 // dependencies.
 
 import { t, formatNumber } from './dt_i18n.js';
+import { lengthText } from './dt_units.js';
 import { angleDegrees, STANDARD_RATIOS } from './dt_angles.js';
 
 // A short description of the angle: "1:7" or "10°"
@@ -32,11 +33,15 @@ export function elementName(elements, index) {
 }
 
 
-// A layout warning (dt_layout.js) as text, its numbers formatted
-export function warningText(warning) {
+// A layout warning (dt_layout.js) as text, its numbers (all lengths, in
+// millimetres) formatted with their units: the design's (issue 38), except
+// that the chisel warning gives the pin's width and the chisel's in the
+// chisel's own units, so that they can be compared
+export function warningText(warning, design) {
+    const units = (warning.key === 'layout.warning.chisel') ? design.layout.chiselUnits : design.boards.units;
     const params = {};
     for (const [name, value] of Object.entries(warning.params || {})) {
-        params[name] = (typeof value === 'number') ? formatNumber(value, 1) : value;
+        params[name] = (typeof value === 'number') ? lengthText(value, units, 1) : value;
     }
     return t(warning.key, params);
 }

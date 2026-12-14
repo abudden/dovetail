@@ -13,13 +13,17 @@
 // dovetail marker).
 
 import { t, formatNumber } from './dt_i18n.js';
+import { lengthNumber, unitsName } from './dt_units.js';
 import { layoutFor, pinOutline } from './dt_layout.js';
 import { jointShape } from './dt_joint.js';
 import { angleDegrees } from './dt_angles.js';
 import { angleText, elementName, warningText, styleName } from './dt_names.js';
 import { cornerGeometry, faceMaps, isSquare } from './dt_corner.js';
 
-const mm = (value) => formatNumber(value, 1);
+// (issue 38) Lengths (mm) as numbers in the design's units: millimetres to
+// a tenth, inches as fractions (to 1/64") or decimals.  A formatter for a
+// design
+const lengthsFor = (design) => ((value) => lengthNumber(value, design.boards.units, 1));
 const degrees = (radians) => formatNumber((radians * 180) / Math.PI, 1);
 
 // A position measured from the chosen edge
@@ -31,6 +35,7 @@ function measure(design, p) {
 
 // One element's line: name, then from and to (in the order measured)
 function elementLine(design, elements, index, start, end) {
+    const mm = lengthsFor(design);
     let a = measure(design, start);
     let b = measure(design, end);
     if (a > b) {
@@ -41,6 +46,7 @@ function elementLine(design, elements, index, start, end) {
 
 // The list of marks along a line (sorted from the chosen edge)
 function marksLine(design, positions) {
+    const mm = lengthsFor(design);
     const marks = positions.map((p) => measure(design, p)).sort((x, y) => (x - y));
     return t('marking.marks', { marks: marks.map(mm).join(', ') });
 }
@@ -48,6 +54,7 @@ function marksLine(design, positions) {
 // The marking-out list for a design, as text (lines ending in \n)
 export function markingList(design) {
     const layout = layoutFor(design);
+    const mm = lengthsFor(design);
     const { width, tailThickness, pinThickness } = design.boards;
     const shape = jointShape(design);
     const geometry = cornerGeometry(design);
@@ -55,7 +62,7 @@ export function markingList(design) {
     const lines = [];
     const blank = () => lines.push('');
 
-    lines.push(t('marking.title'));
+    lines.push(t('marking.title', { units: unitsName(design.boards.units) }));
     if (design.name !== '') {
         lines.push(t('marking.name', { name: design.name }));
     }
@@ -200,7 +207,7 @@ export function markingList(design) {
     }
     // Problems with the layout
     for (const w of layout.warnings) {
-        lines.push(t('marking.warning', { warning: warningText(w) }));
+        lines.push(t('marking.warning', { warning: warningText(w, design) }));
     }
     lines.push(t('marking.check'));
     return lines.join('\n') + '\n';
