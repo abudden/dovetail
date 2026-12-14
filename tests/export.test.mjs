@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { markingList } from '../src/dt_export_text.js';
-import { sheetFor, paperFor, scaleText, PAPER_SIZES, dimensionParts, dimensionTextAt } from '../src/dt_export_sheet.js';
+import { sheetFor, paperFor, scaleText, PAPER_SIZES, dimensionParts, dimensionTextAt, ordinateRows } from '../src/dt_export_sheet.js';
 import { nodusSvg } from '../src/dt_export_svg.js';
 import { dxf } from '../src/dt_export_dxf.js';
 
@@ -148,9 +148,11 @@ test('the SVG is a Nodus drawing: page, layers and metadata', () => {
 });
 
 test('the SVG\'s dimensions are Nodus dimensions anchored to the outlines', () => {
-    const svg = nodusSvg(design());
+    // (A chain's: the dimensions from the edge, in a single row, are
+    // plain lines and text: see below)
+    const svg = nodusSvg(design({ export: { dimensions: 'chain' } }));
     const dimensions = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)));
-    assert.equal(dimensions.length, 9);
+    assert.equal(dimensions.length, 10);
     // The anchors each shape offers: "name fx fy; ..."
     const anchors = new Map();
     for (const m of svg.matchAll(/id="([^"]+)"[^>]*nodus:anchors="([^"]*)"/g)) {
@@ -168,15 +170,66 @@ test('the SVG\'s dimensions are Nodus dimensions anchored to the outlines', () =
     }
     // The values agree with the sheet's
     const values = dimensions.map((d) => Math.abs(d.ends[1].x - d.ends[0].x));
-    assert.deepEqual(values, [4, 29, 33, 58, 62, 87, 91, 116, 120]);
+    assert.deepEqual(values, [4, 25, 4, 25, 4, 25, 4, 25, 4, 120]);
 });
 
 test('the SVG has the dimensions as ordinary SVG too', () => {
-    const svg = nodusSvg(design());
+    const svg = nodusSvg(design({ export: { dimensions: 'chain' } }));
     // Each dimension's text, inside its group
-    for (const value of ['4', '29', '116', '120']) {
+    for (const value of ['4', '25', '120']) {
         assert.match(svg, new RegExp(`>${value}</text>`));
     }
+});
+
+test('dimensions from the edge are in a single row, as the 2D view has them', () => {
+    // From the top edge: each mark's distance from it, centred on the
+    // mark beyond one line (the sides of each pin, 4 mm apart at full
+    // size, too close for both values in one row: two rows of values)
+    const s = sheetFor(design(), 'fit');
+    assert.ok(s.dimensions.every((d) => d.ordinate));
+    assert.equal(new Set(s.dimensions.map((d) => d.y)).size, 1);
+    assert.equal(new Set(s.dimensions.map((d) => d.textY)).size, 2);
+    const top = s.dimensions[0].from[0];
+    const line = s.dimensions[0].y;
+    let lines = 0;
+    let bars = 0;
+    for (const d of s.dimensions) {
+        const p = dimensionParts(d);
+        // ... measured from the top edge (the drawing's left)
+        close(d.from[0], top);
+        close(d.to[0] - top, d.value);
+        // Centred on its mark, beyond the line (below it, away from the
+        // drawing)
+        close(p.text.x, d.to[0]);
+        assert.ok(p.text.y > (line + 2));
+        // No arrowheads; the mark's extension line reaches the line
+        assert.equal(p.arrows.length, 0);
+        assert.ok(p.extensions.some(([a, b]) => ((Math.abs(a[0] - d.to[0]) < 1e-9) && (b[1] > line))));
+        lines += p.lines.length;
+        bars += p.bars.length;
+    }
+    // One line, from the edge to the furthest mark, barred at its ends
+    assert.equal(lines, 1);
+    assert.equal(bars, 2);
+    const p = dimensionParts(s.dimensions[0]);
+    close(p.lines[0][0][0], top);
+    close(p.lines[0][1][0], Math.max(...s.dimensions.map((d) => d.to[0])));
+    // In the SVG: plain lines and text (Nodus has no dimension like
+    // this), each value as a Nodus text
+    const svg = nodusSvg(design());
+    assert.ok(!/nodus:dimension=/.test(svg));
+    for (const value of ['4', '29', '116', '120']) {
+        assert.match(svg, new RegExp(`nodus:shape="text"[^>]*>(<tspan[^>]*>)?${value}</tspan>`));
+    }
+    // Values too close together stagger onto a second row
+    assert.deepEqual(ordinateRows([0, 3, 7, 30], [5, 5, 5, 5]), [0, 1, 0, 0]);
+    assert.deepEqual(ordinateRows([0, 2, 4], [5, 5, 5]), [0, 1, 2]);
+    assert.deepEqual(ordinateRows([30, 7, 3, 0], [5, 5, 5, 5]), [0, 0, 1, 0]);
+    // A wide board on A4 (which used to need two stacks of rows, and a
+    // smaller scale)
+    const wide = sheetFor(design({ boards: { width: 300 } }));
+    assert.equal(wide.scale, 2);
+    assert.ok(Math.max(...wide.dimensions.map((d) => (d.textY - d.y))) < 10);
 });
 
 // ---------------------------------------------------------------------------
@@ -349,7 +402,7 @@ test('a drawing too big for the page is made smaller, at the first scale that fi
     // A wide board on A4 landscape, then portrait (narrower still)
     const wide = design({ boards: { width: 300 } });
     const s = sheetFor(wide);
-    assert.equal(s.scale, 5);
+    assert.equal(s.scale, 2);
     assert.ok(s.fits);
     assert.equal(sheetFor(wide, 'A3').scale, 2);
     assert.equal(sheetFor(wide, 'A0').scale, 1);
@@ -358,10 +411,10 @@ test('a drawing too big for the page is made smaller, at the first scale that fi
     const fit = sheetFor(wide, 'fit');
     const a = s.shapes[0].points;
     const b = fit.shapes[0].points;
-    close((a[2][1] - a[0][1]) * 5, b[2][1] - b[0][1]);
+    close((a[2][1] - a[0][1]) * 2, b[2][1] - b[0][1]);
     assert.deepEqual(s.dimensions.map((x) => x.value), fit.dimensions.map((x) => x.value));
     for (const x of s.dimensions) {
-        close(Math.abs(x.to[0] - x.from[0]) * 5, x.value);
+        close(Math.abs(x.to[0] - x.from[0]) * 2, x.value);
     }
     // ... and still on the page
     for (const [x, y] of sheetPoints(s)) {
@@ -370,8 +423,8 @@ test('a drawing too big for the page is made smaller, at the first scale that fi
     // The text isn't made smaller
     assert.equal(s.textSize, fit.textSize);
     // Changing the orientation can change the scale
-    const portrait = design({ export: { orientation: 'portrait' } });
-    assert.equal(sheetFor(portrait).scale, 2);
+    const portrait = design({ boards: { width: 300 }, export: { orientation: 'portrait' } });
+    assert.equal(sheetFor(portrait).scale, 5);
     assert.equal(sheetFor(portrait).width, 210);
 });
 
@@ -379,15 +432,15 @@ test('a drawing at a scale says so, and Nodus is given the scale (issue 37)', ()
     const d = design({ boards: { width: 300 } });
     const s = sheetFor(d);
     const note = s.texts.find((x) => (x.id === 'scale'));
-    assert.equal(note.text, 'Scale 1:5');
+    assert.equal(note.text, 'Scale 1:2');
     assert.equal(note.anchor, 'end');
     assert.ok(note.x <= s.width);
-    assert.match(s.texts.find((x) => (x.id === 'subtitle')).text, /millimetres, scale 1:5$/);
+    assert.match(s.texts.find((x) => (x.id === 'subtitle')).text, /millimetres, scale 1:2$/);
     // Nodus's page scale: drawing millimetres per page millimetre
     const svg = nodusSvg(d);
-    assert.match(svg, /nodus:role="page"[^>]*nodus:scale="5"/);
-    // ... and the dimensions' own text (for other programs) is the real size
-    assert.match(svg, />300<\/text>/);
+    assert.match(svg, /nodus:role="page"[^>]*nodus:scale="2"/);
+    // ... and the dimensions' own text is the real size
+    assert.match(svg, />300<\/tspan>/);
     // The scales are written as Nodus writes them
     assert.equal(scaleText(1), '1:1');
     assert.equal(scaleText(20), '1:20');
@@ -454,14 +507,14 @@ test('on paper, the title is fitted to the page\'s width (issue 37)', () => {
 // Short dimensions
 
 test('a dimension too short for its text has it outside, as Nodus draws it', () => {
-    // From the top edge: the 4 mm half pin is too short; its text goes
-    // before the left end (at the drawing's edge), the others' between
-    // their ends
-    const s = sheetFor(design(), 'fit');
+    // In a chain: the 4 mm half pin is too short; its text goes before
+    // the left end (at the drawing's edge), the tails' between their ends
+    const chain = { dimensions: 'chain' };
+    const s = sheetFor(design({ export: chain }), 'fit');
     const [first, ...rest] = s.dimensions;
     assert.equal(first.value, 4);
     assert.equal(first.outside, 'before');
-    assert.ok(rest.every((d) => (d.outside === null)));
+    assert.ok(rest.filter((d) => (d.value > 4)).every((d) => (d.outside === null)));
     const p = dimensionParts(first);
     const left = Math.min(first.from[0], first.to[0]);
     const right = Math.max(first.from[0], first.to[0]);
@@ -481,12 +534,12 @@ test('a dimension too short for its text has it outside, as Nodus draws it', () 
     const at = dimensionTextAt(first);
     assert.ok(at < (-(right - left) / 2));
     close((left + right) / 2 + at, p.text.x);
-    const svg = nodusSvg(design({ export: { page: 'fit' } }));
+    const svg = nodusSvg(design({ export: { page: 'fit', ...chain } }));
     assert.match(svg, new RegExp(`"textAt":${String(Number(at.toFixed(3))).replace('.', '\\.')}`));
-    assert.equal((svg.match(/"textAt"/g) || []).length, 1);
-    // From the bottom edge: the half pin there is at the drawing's right,
-    // so its text goes after its right end
-    const b = sheetFor(design({ export: { from: 'bottom' } }), 'fit');
+    assert.equal((svg.match(/"textAt"/g) || []).length, 5);
+    // The last half pin is at the drawing's right, so its text goes after
+    // its right end
+    const b = { dimensions: s.dimensions.filter((d) => (d.value === 4)).slice(-1) };
     assert.equal(b.dimensions[0].value, 4);
     assert.equal(b.dimensions[0].outside, 'after');
     const q = dimensionParts(b.dimensions[0]);
@@ -510,3 +563,45 @@ test('in a chain, the short dimensions have a row of their own', () => {
     assert.ok(wide.dimensions.every((d) => (d.outside === null)));
     assert.equal(new Set(wide.dimensions.map((d) => d.y)).size, 2);
 });
+
+test('offset edges: the marking list and the drawing give each board from its own edge (issue 58)', () => {
+    // The tail board 9.5 wider at the top, with tails at the edges
+    const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5, mitreWidth: 6 };
+    const d = normaliseDesign({ ...design({ layout: { edges: 'tails', tails: 5, pinWidth: 5 } }), edges: { top: offset, bottom: defaultDesign().edges.bottom } });
+    const text = markingList(d);
+    assert.match(text, /on each board from its own edge/);
+    assert.match(text, /Along the end line on the tail board/);
+    assert.match(text, /Along the end line on the pin board/);
+    // On the tail board, its edge tail runs on to its own edge
+    assert.match(text, /Tail 1 \(at the edge\): 0\.0 to 29\.5 \(29\.5 wide\)/);
+    assert.match(text, /Pin 1: 29\.5 to 34\.5/);
+    assert.deepEqual(marks(text, 0), [9.5, 29.5, 34.5, 54.5, 59.5, 79.5, 84.5, 104.5, 109.5]);
+    // On the pin board, from its own edge
+    assert.match(text, /Tail 1 \(at the edge\): 0\.0 to 20\.0 \(20\.0 wide\)/);
+    assert.deepEqual(marks(text, 1), [20, 25, 45, 50, 70, 75, 95, 100]);
+    // Not offset at the edge measured from: one list, as before
+    const bottom = markingList(normaliseDesign({ ...d, export: { ...d.export, from: 'bottom' } }));
+    assert.doesNotMatch(bottom, /on the pin board/);
+    assert.match(bottom, /Along the end line \(the end of both boards/);
+    // The drawing: the pin board's dimensions above it, the tail board's below
+    const chain = sheetFor(normaliseDesign({ ...d, export: { ...d.export, dimensions: 'chain', page: 'fit' } }));
+    const top = Math.min(...chain.shapes.map((sh) => Math.min(...sh.points.map(([, y]) => y))));
+    const above = chain.dimensions.filter((dim) => (dim.y < top));
+    const below = chain.dimensions.filter((dim) => (dim.y > top));
+    // (Each board's overall width last: the pin board's 120, the tail board's 129.5)
+    assert.equal(above[above.length - 1].value, 120);
+    assert.equal(below[below.length - 1].value, 129.5);
+    // ... and the tail board's first link is the offset itself
+    assert.equal(below[0].value, 9.5);
+    // The pin board's label is above its dimensions
+    const pinLabel = chain.texts.find((tx) => (tx.text === 'Pin board (outside face)'));
+    assert.ok(pinLabel.y < Math.min(...above.map((dim) => dim.y)));
+    // Edge dimensions: each board's from its own edge
+    const edge = sheetFor(normaliseDesign({ ...d, export: { ...d.export, dimensions: 'edge', page: 'fit' } }));
+    const edgeTop = Math.min(...edge.shapes.map((sh) => Math.min(...sh.points.map(([, y]) => y))));
+    const edgeAbove = edge.dimensions.filter((dim) => (dim.y < edgeTop)).map((dim) => dim.value);
+    assert.deepEqual(edgeAbove, [20, 25, 45, 50, 70, 75, 95, 100, 120]);
+    const edgeBelow = edge.dimensions.filter((dim) => (dim.y > edgeTop)).map((dim) => dim.value);
+    assert.deepEqual(edgeBelow, [9.5, 29.5, 34.5, 54.5, 59.5, 79.5, 84.5, 104.5, 109.5, 129.5]);
+});
+

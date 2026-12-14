@@ -35,6 +35,7 @@
 // No browser dependencies.
 
 import { angleSlope } from './dt_angles.js';
+import { measureFrom, positionFrom } from './dt_joint.js';
 
 // Widths are rounded to this (mm) when edited by hand, to keep the numbers tidy
 const EDIT_STEP = 0.1;
@@ -442,7 +443,9 @@ export const ROUND_STEPS = [1, 0.5];
 // nearest mark of a rule marked every step mm, measured from the edge the
 // marking out starts from (design.export.from: the top edge, or the bottom
 // edge, from which the positions are measured in the other direction), so
-// that the joint can be marked out with the rule.  This really changes the
+// that the joint can be marked out with the rule.  (issue 58) If that edge
+// is offset, it is measured from the tail board's own edge there: the
+// tails are usually marked out with the rule, and the pins from them.  This really changes the
 // widths, not just how they're shown.  The ends of the span (the board's
 // edges, or the ends of any mitres) stay where they are, and so does
 // everything else about each pin and tail (its lock, depth and square
@@ -453,13 +456,12 @@ export const ROUND_STEPS = [1, 0.5];
 // would vanish (two boundaries rounding to the same mark).
 export function roundLayout(design, step) {
     const layout = layoutFor(design);
-    const { width } = design.boards;
-    const fromBottom = (design.export.from === 'bottom');
-    // A position (mm from the top edge) moved to the nearest mark
+    // A position (mm from the joint's top edge) moved to the nearest mark,
+    // measured on the tail board from its own reference edge
     const toMark = (p) => {
-        const measured = fromBottom ? (width - p) : p;
+        const measured = measureFrom(design, p, 'tail');
         const marked = Math.round((measured / step) + EPSILON) * step;
-        return fromBottom ? (width - marked) : marked;
+        return positionFrom(design, marked, 'tail');
     };
     const original = [layout.span.start].concat(layout.boundaries, [layout.span.end]);
     const rounded = [layout.span.start].concat(layout.boundaries.map(toMark), [layout.span.end]);

@@ -47,7 +47,7 @@
 // true shape, seen from above.
 
 import { layoutFor, pinOutline } from './dt_layout.js';
-import { jointShape, visibleEndGrain, edgeSection, boardOverhangs } from './dt_joint.js';
+import { jointShape, visibleEndGrain, edgeSection, boardOverhangs, referenceOffset, measureFrom } from './dt_joint.js';
 import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 
 // How much of each board is shown beyond the joint: enough to see the
@@ -63,14 +63,21 @@ function rect(x0, y0, x1, y1) {
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 }
 
-// The drawing of a design: { shapes, lines, labels, dimensions, thicknesses, bounds, layout }
+// The drawing of a design: { shapes, lines, labels, dimensions, pinDimensions, thicknesses, bounds, layout }
 //   lines       [{ points, style }]: 'fold' is the joint line, 'saw' a
 //               lid's saw cut, 'hidden' a pin or tail hidden behind a lap
 //   labels      [{ key, x, y, anchor }]: text (keys of the string tables)
 //               at a point, anchored 'start' (text to the right of it),
 //               'middle' or 'end'
-//   dimensions  positions along the end line, for marking out:
-//               { y, x0, x1, ticks: [x] } (ticks between the edges)
+//   dimensions  positions along the end line, for marking out the tail
+//               board, drawn below it: { board: 'tail', y, x0, x1 (the
+//               board's edges), ticks: [x] (between them), values: [v]
+//               (each tick measured from the board's own reference edge,
+//               design.export.from), faceY (the face's own y there) }
+//   pinDimensions  (issue 58) the same for the pin board, drawn above it
+//               (y is the top of the faces), when the reference edge is
+//               offset, so that its positions differ from the tail
+//               board's; otherwise null (one set does for both)
 //   thicknesses the boards' thicknesses, dimensioned in each edge view:
 //               [{ key, value, from, to, out, edge }] (see below); the view
 //               lets the user click one to change it on the Boards tab
@@ -333,13 +340,28 @@ export function drawingFor(design) {
         { key: 'view.topEdge', x: edgeViews.top.middle, y: edgeViews.top.bottom, anchor: 'middle', place: 'below' },
         { key: 'view.bottomEdge', x: edgeViews.bottom.middle, y: edgeViews.bottom.bottom, anchor: 'middle', place: 'below' },
     ];
-    const dimensions = {
-        y: facesBottom,
-        x0: 0,
-        x1: width,
-        // The boundaries between the pins and tails, and of any mitres
-        ticks: [span.start].filter((p) => (p > 0)).concat(layout.boundaries, [span.end].filter((p) => (p < width))),
+    // The marks along the joint: the boundaries between the pins and tails,
+    // and the ends of any mitres
+    const jointMarks = [span.start].filter((p) => (p > 0)).concat(layout.boundaries, [span.end].filter((p) => (p < width)));
+    // One board's dimensions: its own edges (beyond the joint's where it is
+    // wider, at an offset edge), and the marks between them, including the
+    // joint's edges where it is wider (issue 58)
+    const dimensionsFor = (board, y, faceY) => {
+        const x0 = 0 - over[board].top;
+        const x1 = width + over[board].bottom;
+        const ticks = [];
+        if (over[board].top > 0) {
+            ticks.push(0);
+        }
+        ticks.push(...jointMarks);
+        if (over[board].bottom > 0) {
+            ticks.push(width);
+        }
+        const values = ticks.map((x) => measureFrom(design, x, board));
+        return { board, y, x0, x1, ticks, values, faceY };
     };
+    const dimensions = dimensionsFor('tail', facesBottom, tailShown);
+    const pinDimensions = referenceOffset(design) ? dimensionsFor('pin', facesTop, -pinShown) : null;
 
     // Everything drawn (the labels and dimensions are added by the view, in
     // screen units, so only the shapes count here)
@@ -352,7 +374,7 @@ export function drawingFor(design) {
             maxY = Math.max(maxY, y);
         }
     }
-    return { shapes, lines, labels, dimensions, thicknesses, bounds: { minX, minY, maxX, maxY }, layout, double: design.double.enabled };
+    return { shapes, lines, labels, dimensions, pinDimensions, thicknesses, bounds: { minX, minY, maxX, maxY }, layout, double: design.double.enabled };
 }
 
 // The area of a polygon (positive whichever way round it goes): used by the tests

@@ -103,6 +103,41 @@ export function boardOverhangs(design) {
     return result;
 }
 
+// Measuring from the reference edge (issue 58).  Positions along the joint
+// are worked out from the joint's top edge, but the marking out is
+// measured from the edge chosen (design.export.from: the top or the
+// bottom), and from each board's own edge there: where that edge is offset
+// (one board wider than the other), the wider board's edge is beyond the
+// joint's by the offset, so its positions are larger by that much.
+//
+// Whether the reference edge is offset (so the boards' positions differ)
+export function referenceOffset(design) {
+    const edge = design.edges[design.export.from];
+    return ((edge.treatment === 'offset') && (edge.offset > 0));
+}
+
+// Where a board's own reference edge is, as a position from the joint's
+// top edge (negative above it): board 'tail' or 'pin'
+export function referenceEdge(design, board) {
+    const over = boardOverhangs(design)[board];
+    return (design.export.from === 'top') ? (0 - over.top) : (design.boards.width + over.bottom);
+}
+
+// A position p (from the joint's top edge) measured on a board from its own
+// reference edge
+export function measureFrom(design, p, board) {
+    const edge = referenceEdge(design, board);
+    // (0 - ... so that the edge's own position is 0, not -0)
+    return (design.export.from === 'top') ? (p - edge) : (0 - (p - edge));
+}
+
+// The opposite: the position (from the joint's top edge) of a distance
+// measured on a board from its own reference edge
+export function positionFrom(design, distance, board) {
+    const edge = referenceEdge(design, board);
+    return (design.export.from === 'top') ? (edge + distance) : (edge - distance);
+}
+
 // The joint block's cross-section on the top (or bottom, side) edge, where
 // the element at the edge (a pin or a tail) is cut: { pin: [polygons],
 // tail: [polygons] }, each polygon a list of [x, y] points.

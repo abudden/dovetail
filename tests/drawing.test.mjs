@@ -312,3 +312,43 @@ test('angled boxes: each face in its true shape, the positions along the end lin
     close(tailFace[0][1], 0);
     assert.ok(tailFace[3][0] > tailFace[0][0]);
 });
+
+test('offset edges: each board\'s dimensions from its own edge (issue 58)', () => {
+    // The tail board 9.5 wider at the top
+    const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5 };
+    const d = design({ edges: { top: { ...defaultDesign().edges.top, ...offset } } });
+    const drawing = drawingFor(d);
+    const plain = drawingFor(design());
+    // The tail board's: along the board, from its own edge, with a mark
+    // where the joint (and the pin board) starts
+    const tail = drawing.dimensions;
+    assert.equal(tail.board, 'tail');
+    assert.equal(tail.x0, -9.5);
+    assert.equal(tail.x1, 120);
+    assert.deepEqual(tail.ticks, [0].concat(plain.dimensions.ticks));
+    assert.deepEqual(tail.values, tail.ticks.map((x) => (x + 9.5)));
+    // The pin board's, above it, from its own edge
+    const pin = drawing.pinDimensions;
+    assert.equal(pin.board, 'pin');
+    assert.equal(pin.x0, 0);
+    assert.deepEqual(pin.ticks, plain.dimensions.ticks);
+    assert.deepEqual(pin.values, plain.dimensions.ticks);
+    assert.ok(pin.y < tail.y);
+    // Without an offset there, one set does for both
+    assert.equal(plain.pinDimensions, null);
+    assert.deepEqual(plain.dimensions.values, plain.dimensions.ticks);
+    // Measured from the bottom (not offset): one set, from the bottom edge
+    const bottom = drawingFor(design({ edges: { top: { ...defaultDesign().edges.top, ...offset } }, export: { from: 'bottom' } }));
+    assert.equal(bottom.pinDimensions, null);
+    assert.deepEqual(bottom.dimensions.values, bottom.dimensions.ticks.map((x) => (120 - x)));
+    // The pin board wider at the bottom, measured from there: its marks
+    // are from its own bottom edge
+    const pinWider = drawingFor(design({
+        edges: { bottom: { ...defaultDesign().edges.bottom, treatment: 'offset', offsetBoard: 'pin', offset: 4 } },
+        export: { from: 'bottom' },
+    }));
+    assert.deepEqual(pinWider.pinDimensions.ticks, plain.dimensions.ticks.concat([120]));
+    assert.deepEqual(pinWider.pinDimensions.values, pinWider.pinDimensions.ticks.map((x) => (124 - x)));
+    assert.deepEqual(pinWider.dimensions.values, plain.dimensions.ticks.map((x) => (120 - x)));
+});
+

@@ -471,6 +471,10 @@ export class Panels {
                 }
             },
         }));
+        // The edge measured from (issue 58): the same setting as the Export
+        // tab's, here too as the drawing's dimensions and the rounding
+        // below follow it
+        this.add(this.fromField(c, '-layout'));
         this.add(this.roundField(c));
         this.add(checkboxField(c, ctx, {
             labelKey: 'layout.symmetric', hintKey: 'layout.symmetricHint',
@@ -737,6 +741,20 @@ export class Panels {
         }));
     }
 
+    // The edge the positions are measured from (design.export.from), on the
+    // Layout tab and in the export settings (idSuffix: for each copy's ids)
+    fromField(parent, idSuffix) {
+        return segmentedField(parent, this.ctx, {
+            labelKey: 'export.from', hintKey: 'export.fromHint', idSuffix,
+            choices: [
+                { value: 'top', labelKey: 'export.from.top' },
+                { value: 'bottom', labelKey: 'export.from.bottom' },
+            ],
+            get: (d) => d.export.from,
+            set: (d, v) => { d.export.from = v; },
+        });
+    }
+
     // The Export tab's contents, and the export window's: the marking-out list (shown, to copy or download) and
     // the drawing as a Nodus SVG or a DXF.  The settings (measured from
     // which edge, the baseline, the dimensions) are kept in the design.
@@ -745,15 +763,7 @@ export class Panels {
         const ctx = this.ctx;
         const column = element('div', 'dt-column', panel);
         element('div', 'dt-column-title', column).textContent = t('export.settings');
-        this.add(segmentedField(column, ctx, {
-            labelKey: 'export.from', hintKey: 'export.fromHint', idSuffix,
-            choices: [
-                { value: 'top', labelKey: 'export.from.top' },
-                { value: 'bottom', labelKey: 'export.from.bottom' },
-            ],
-            get: (d) => d.export.from,
-            set: (d, v) => { d.export.from = v; },
-        }));
+        this.add(this.fromField(column, idSuffix));
         this.add(checkboxField(column, ctx, {
             labelKey: 'export.baseline', hintKey: 'export.baselineHint', idSuffix,
             get: (d) => d.export.baseline,

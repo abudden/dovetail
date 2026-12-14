@@ -153,6 +153,10 @@ export class View2D {
         if (this.showDimensions) {
             margin.bottom = FIT_MARGIN_DIMENSIONS;
             Object.assign(margin, FIT_MARGIN_THICKNESSES);
+            // (issue 58) The pin board's own dimensions above it
+            if (this.drawing.pinDimensions) {
+                margin.top = FIT_MARGIN_DIMENSIONS;
+            }
         }
         const availableWidth = Math.max(10, width - margin.left - margin.right);
         const availableHeight = Math.max(10, height - margin.top - margin.bottom);
@@ -212,8 +216,15 @@ export class View2D {
         for (const label of this.drawing.labels) {
             const [x, y] = this.toScreen(label.x, label.y);
             const dy = (label.place === 'above') ? -8 : 17;
-            // The tail board's label goes below the dimensions, if they're shown
-            const extra = ((label.key === 'view.tailBoard') && this.showDimensions) ? 46 : 0;
+            // The tail board's label goes below the dimensions, if they're
+            // shown, and the pin board's above its own, if it has them
+            let extra = 0;
+            if (this.showDimensions && (label.key === 'view.tailBoard')) {
+                extra = 46;
+            }
+            else if (this.showDimensions && (label.key === 'view.pinBoard') && this.drawing.pinDimensions) {
+                extra = -46;
+            }
             parts.push(`<text x="${x.toFixed(1)}" y="${(y + dy + extra).toFixed(1)}" text-anchor="${label.anchor}" class="dt-label">${escapeXml(t(label.key))}</text>`);
         }
         if (this.showDimensions) {
@@ -290,29 +301,47 @@ export class View2D {
         return parts.join('');
     }
 
-    // Positions along the end line from the top edge, below the tail board
+    // Positions along the end line, measured from the reference edge
+    // (design.export.from): the tail board's below it, and (issue 58), when
+    // the reference edge is offset, the pin board's above it, each from
+    // the board's own edge
     renderDimensions() {
-        const d = this.drawing.dimensions;
+        const parts = [`<g class="dt-dimensions" stroke="${DIMENSION}" fill="${DIMENSION}">`];
+        parts.push(this.renderDimensionSet(this.drawing.dimensions, 1));
+        if (this.drawing.pinDimensions) {
+            parts.push(this.renderDimensionSet(this.drawing.pinDimensions, -1));
+        }
+        parts.push('</g>');
+        return parts.join('');
+    }
+
+    // One board's dimensions (a set from dt_drawing.js): a line along the
+    // board with a tick at each mark, numbered; way 1 below the drawing
+    // (numbers below the line), -1 above it (numbers above the line)
+    renderDimensionSet(d, way) {
         const [x0, y] = this.toScreen(d.x0, d.y);
         const [x1] = this.toScreen(d.x1, d.y);
-        const ly = y + 14;
-        const parts = [`<g class="dt-dimensions" stroke="${DIMENSION}" fill="${DIMENSION}">`];
+        const ly = y + (way * 14);
+        const parts = [`<g class="dt-dimension-set" data-board="${d.board}">`];
         parts.push(`<line x1="${x0.toFixed(1)}" y1="${ly}" x2="${x1.toFixed(1)}" y2="${ly}" stroke-width="1"/>`);
         for (const x of [x0, x1]) {
             parts.push(`<line x1="${x.toFixed(1)}" y1="${ly - 6}" x2="${x.toFixed(1)}" y2="${ly + 6}" stroke-width="1"/>`);
         }
-        // Numbers too close to their neighbour go on a second row
+        // Numbers too close to their neighbour go on a second row (further
+        // from the drawing)
         let lastX = -Infinity;
         let lastRow = 1;
-        for (const value of d.ticks) {
+        d.ticks.forEach((value, k) => {
             const [sx] = this.toScreen(value, d.y);
             // (Fractions of an inch are wider than millimetres)
             const row = ((sx - lastX) < ((this.units === 'in') ? 46 : 34)) ? (1 - lastRow) : 0;
             parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - 4}" x2="${sx.toFixed(1)}" y2="${ly + 4}" stroke-width="1"/>`);
-            parts.push(`<text x="${sx.toFixed(1)}" y="${(ly + 15 + (row * 12)).toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text">${escapeXml(lengthNumber(value, this.units, 1))}</text>`);
+            // (Below the line, the text's baseline 15 px down; above it, 7 px up)
+            const ty = (way > 0) ? (ly + 15 + (row * 12)) : (ly - 7 - (row * 12));
+            parts.push(`<text x="${sx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text">${escapeXml(lengthNumber(d.values[k], this.units, 1))}</text>`);
             lastX = (row === 0) ? sx : lastX;
             lastRow = row;
-        }
+        });
         parts.push('</g>');
         return parts.join('');
     }

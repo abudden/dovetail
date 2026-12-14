@@ -145,7 +145,7 @@ their widest, and together they exactly fill the board's width.
 | `double.enabled` | Whether a contrasting inlay lines each socket in the pin board (in a lapped joint it also goes round the tails' ends) | `true` / `false`; always `false` for the secret styles |
 | `double.inlay` | The inlay's thickness: across each sloping side (measured along the end line) and at the shoulder; the tails are slimmer and shorter by it | 0.2 to 5, and at most a quarter of the tail board's thickness |
 | `export` | The Export tab's settings (also in the export window) (added in version 1; if missing: the defaults shown) | |
-| `export.from` | Which edge the marking-out list measures from | `top` / `bottom` |
+| `export.from` | Which edge the positions are measured from: in the 2D view's and the exported drawing's dimensions, the marking-out list and the rounding to a rule's marks (where the edge is offset, each board from its own edge) | `top` / `bottom` |
 | `export.baseline` | Whether the marking-out list also gives the pins' positions along the tail board's baseline | `true` / `false` |
 | `export.dimensions` | How the SVG and DXF drawings are dimensioned: `edge` (every position from the chosen edge), `chain` (each pin and tail, and the overall width) or `none` | |
 | `export.page` | The SVG drawing's page (issue 37; if missing: `A4`): `fit` (sized to the drawing, at full size), `A0` to `A6`, or `letter` (US Letter); on a paper size the drawing is at the largest scale that fits | |

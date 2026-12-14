@@ -15,7 +15,7 @@
 import { t, formatNumber } from './dt_i18n.js';
 import { lengthNumber, unitsName } from './dt_units.js';
 import { layoutFor, pinOutline } from './dt_layout.js';
-import { jointShape } from './dt_joint.js';
+import { jointShape, referenceOffset, measureFrom, boardOverhangs } from './dt_joint.js';
 import { angleDegrees } from './dt_angles.js';
 import { angleText, elementName, warningText, styleName } from './dt_names.js';
 import { cornerGeometry, faceMaps, isSquare } from './dt_corner.js';
@@ -26,28 +26,29 @@ import { cornerGeometry, faceMaps, isSquare } from './dt_corner.js';
 const lengthsFor = (design) => ((value) => lengthNumber(value, design.boards.units, 1));
 const degrees = (radians) => formatNumber((radians * 180) / Math.PI, 1);
 
-// A position measured from the chosen edge
-function measure(design, p) {
-    const width = design.boards.width;
-    // (0 - ... so that the bottom edge's own position is 0, not -0)
-    return (design.export.from === 'top') ? p : (0 - (p - width));
+// A position measured from the chosen edge, on a board ('tail' or 'pin')
+// from its own edge there (issue 58: where that edge is offset, the wider
+// board's edge is beyond the joint's)
+function measure(design, p, board) {
+    return measureFrom(design, p, board);
 }
 
-// One element's line: name, then from and to (in the order measured)
-function elementLine(design, elements, index, start, end) {
+// One element's line: name, then from and to (in the order measured), on
+// a board
+function elementLine(design, elements, index, start, end, board) {
     const mm = lengthsFor(design);
-    let a = measure(design, start);
-    let b = measure(design, end);
+    let a = measure(design, start, board);
+    let b = measure(design, end, board);
     if (a > b) {
         [a, b] = [b, a];
     }
     return t('marking.element', { name: elementName(elements, index), from: mm(a), to: mm(b), width: mm(b - a) });
 }
 
-// The list of marks along a line (sorted from the chosen edge)
-function marksLine(design, positions) {
+// The list of marks along a line on a board (sorted from the chosen edge)
+function marksLine(design, positions, board) {
     const mm = lengthsFor(design);
-    const marks = positions.map((p) => measure(design, p)).sort((x, y) => (x - y));
+    const marks = positions.map((p) => measure(design, p, board)).sort((x, y) => (x - y));
     return t('marking.marks', { marks: marks.map(mm).join(', ') });
 }
 
@@ -75,7 +76,15 @@ export function markingList(design) {
     if (design.joint.style !== 'through') {
         lines.push(t('marking.lap', { lap: mm(design.joint.lap) }));
     }
-    lines.push(t((design.export.from === 'top') ? 'marking.fromTop' : 'marking.fromBottom'));
+    // (issue 58) With the reference edge offset, each board is measured from
+    // its own edge, and the positions along the end line are given for each
+    const offset = referenceOffset(design);
+    if (offset) {
+        lines.push(t((design.export.from === 'top') ? 'marking.fromTopOwn' : 'marking.fromBottomOwn'));
+    }
+    else {
+        lines.push(t((design.export.from === 'top') ? 'marking.fromTop' : 'marking.fromBottom'));
+    }
     blank();
 
     // ---- Gauge lines (the depths of the joint on each board) ----
@@ -89,21 +98,43 @@ export function markingList(design) {
     blank();
 
     // ---- Along the end line ----
-    lines.push(t('marking.endLine'));
     const elements = layout.elements;
     const order = elements.map((e, i) => i);
     if (design.export.from === 'bottom') {
         order.reverse();
     }
-    for (const i of order) {
-        const e = elements[i];
-        lines.push('  ' + elementLine(design, elements, i, e.start, e.end));
-    }
     // (The boundaries, and where any mitred edge ends)
     const span = layout.span;
-    const marks = [span.start].filter((p) => (p > 0)).concat(layout.boundaries, [span.end].filter((p) => (p < width)));
-    lines.push('  ' + marksLine(design, marks));
-    blank();
+    const jointMarks = [span.start].filter((p) => (p > 0)).concat(layout.boundaries, [span.end].filter((p) => (p < width)));
+    // The positions on a board: each pin and tail, then the marks (which,
+    // on a board wider than the joint, include the joint's edge there,
+    // where the other board's edge comes)
+    const endLine = (board) => {
+        const over = boardOverhangs(design)[board];
+        for (const i of order) {
+            const e = elements[i];
+            // On a board wider than the joint, an element of its own at
+            // that edge (a tail on the tail board, a pin on the pin board)
+            // runs on to the board's edge
+            const own = (e.kind === board);
+            const start = ((i === 0) && own) ? (e.start - over.top) : e.start;
+            const end = ((i === (elements.length - 1)) && own) ? (e.end + over.bottom) : e.end;
+            lines.push('  ' + elementLine(design, elements, i, start, end, board));
+        }
+        const marks = ((over.top > 0) ? [0] : []).concat(jointMarks, (over.bottom > 0) ? [width] : []);
+        lines.push('  ' + marksLine(design, marks, board));
+        blank();
+    };
+    if (offset) {
+        lines.push(t('marking.endLineTail'));
+        endLine('tail');
+        lines.push(t('marking.endLinePin'));
+        endLine('pin');
+    }
+    else {
+        lines.push(t('marking.endLine'));
+        endLine('tail');
+    }
 
     // ---- Along the tail board's baseline (optional) ----
     if (design.export.baseline) {
@@ -120,11 +151,11 @@ export function markingList(design) {
             if (o.depth < (layout.depth - 1e-9)) {
                 continue;
             }
-            lines.push('  ' + elementLine(design, elements, i, o.baseStart, o.baseEnd));
+            lines.push('  ' + elementLine(design, elements, i, o.baseStart, o.baseEnd, 'tail'));
             positions.push(o.baseStart, o.baseEnd);
         }
         // (The board's edges aren't marks)
-        lines.push('  ' + marksLine(design, positions.filter((p) => ((p > 1e-9) && (p < (width - 1e-9))))));
+        lines.push('  ' + marksLine(design, positions.filter((p) => ((p > 1e-9) && (p < (width - 1e-9)))), 'tail'));
         blank();
     }
 
@@ -135,8 +166,9 @@ export function markingList(design) {
         if (e.kind === 'pin') {
             const o = pinOutline(e, layout);
             if (o.depth < (layout.depth - 1e-9)) {
-                let a = measure(design, o.baseStart);
-                let b = measure(design, o.baseEnd);
+                // (On the tail board, whose baseline it is)
+                let a = measure(design, o.baseStart, 'tail');
+                let b = measure(design, o.baseEnd, 'tail');
                 if (a > b) {
                     [a, b] = [b, a];
                 }
@@ -159,13 +191,23 @@ export function markingList(design) {
         }
     }
     // A lid's saw cut
+    // (Across both boards: with the reference edge offset, on each)
     if (layout.cut !== null) {
-        let a = measure(design, layout.cut.centre - (layout.cut.kerf / 2));
-        let b = measure(design, layout.cut.centre + (layout.cut.kerf / 2));
-        if (a > b) {
-            [a, b] = [b, a];
+        const cut = (key, board) => {
+            let a = measure(design, layout.cut.centre - (layout.cut.kerf / 2), board);
+            let b = measure(design, layout.cut.centre + (layout.cut.kerf / 2), board);
+            if (a > b) {
+                [a, b] = [b, a];
+            }
+            notes.push(t(key, { from: mm(a), to: mm(b), middle: mm(measure(design, layout.cut.centre, board)) }));
+        };
+        if (offset) {
+            cut('marking.lidTail', 'tail');
+            cut('marking.lidPin', 'pin');
         }
-        notes.push(t('marking.lid', { from: mm(a), to: mm(b), middle: mm(measure(design, layout.cut.centre)) }));
+        else {
+            cut('marking.lid', 'tail');
+        }
     }
     // Double dovetails: the positions are of the sockets
     if (design.double.enabled) {
