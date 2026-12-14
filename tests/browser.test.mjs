@@ -508,3 +508,39 @@ test('the double dovetail preset: an inlay in 2D and in 3D', { skip }, async () 
     assert.deepEqual(errors, []);
     await page.close();
 });
+
+test('angled boxes: the corner and splay, and the whole box', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    const corner = page.locator('.dt-field', { hasText: 'Corner' }).locator('select');
+    await corner.selectOption('6');
+    assert.equal((await design(page)).box.sides, 6);
+    await page.locator('.dt-btn', { hasText: '3D' }).click();
+    const whole = page.locator('.dt-btn[title^="Show the whole box"]');
+    await whole.click();
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 6);
+    });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(output, 'hexagonal-3d.png') });
+    // Five sides: only a corner
+    await corner.selectOption('5');
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 2);
+    });
+    assert.equal(await page.locator('.dt-btn[title^="A box with an odd number"]').isDisabled(), true);
+    // Any angle, starting from the current one (108°)
+    await corner.selectOption('angle');
+    assert.equal((await design(page)).box.corner, 'angle');
+    assert.equal((await design(page)).box.angle, 108);
+    // Splayed
+    await corner.selectOption('4');
+    await page.locator('.dt-field', { hasText: 'Splay' }).locator('select').selectOption('both');
+    assert.equal((await design(page)).box.splay, 'both');
+    await page.locator('.dt-btn', { hasText: '2D' }).click();
+    await page.screenshot({ path: path.join(output, 'hopper-2d.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});

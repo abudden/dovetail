@@ -9,6 +9,7 @@
 // for undo (dt_history.js), shown everywhere, and saved in the browser
 // (autosave) a moment later.
 
+import { wholeBox } from './dt_corner.js';
 import { addStyles, BASE_CSS } from './dt_styles.js';
 import { element } from './dt_dom.js';
 import { ICONS } from './dt_icons.js';
@@ -216,6 +217,10 @@ export class App {
         for (const name of ['wholeBox', 'apart', 'seeThrough', 'resetView']) {
             this.buttons[name].hidden = !in3d;
         }
+        // A whole box can't be shown for every shape of box (dt_corner.js)
+        const shape = wholeBox(this.design);
+        this.buttons.wholeBox.disabled = !shape.available;
+        this.setButtonTitle(this.buttons.wholeBox, shape.available ? 'toolbar.wholeBox' : shape.reason);
         this.setPressed(this.buttons.wholeBox, this.mode3d.whole);
         this.setPressed(this.buttons.apart, this.mode3d.apart);
         this.setPressed(this.buttons.seeThrough, this.mode3d.seeThrough);

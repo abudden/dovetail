@@ -152,8 +152,8 @@ tails, as convex prisms (hulls), subtracted from it.  The corner is at the
 origin; the width of the joint is along z (top edge at the top), the pin
 board along x and the tail board along y, so the pins and tails are prisms
 along x, the direction in which the tail board slides off (used to show
-the joint apart).  A whole box mirrors the joint to the other ends of the
-boards and the boards to the other sides.  The whole box is shown when both boards'
+the joint apart).  A whole box mirrors each board about its middle and
+turns the boards about the box's centre (see "Angled boxes").  The whole box is shown when both boards'
 lengths are given, and one corner otherwise, until the toolbar's button
 chooses.  The 3D view
 (`src/dt_view3d.js`) draws each triangle flat, coloured as the 2D view
@@ -306,6 +306,58 @@ tail (harder to cut, and a different look).
 **What follows:** the marking-out list (m8) will need to say that the
 widths are of the sockets (the tails are cut slimmer by the inlay), and
 the STEP export (m9) exports the inlay as its own solid.
+
+## Angled boxes
+
+**Chosen:** the corner's angle in plan (by the number of sides of a
+regular box, or any angle from 40° to 160°) and splay (the tail boards,
+the pin boards or both leaning outwards, as in a hopper, with level top
+and bottom edges) are on the Joint tab, in a third column.  Everything is
+still worked out for a square corner, and `src/dt_corner.js` maps it onto
+the real one: the joint is always the space between the two boards'
+faces and the box's top and bottom, a parallelepiped, so it is the image
+of the square joint under a linear map.  The map is scaled so that every
+thickness, lap and depth stays true (measured square to the boards'
+faces) and so that the width is measured along the corner (the end
+line), as it would be marked out: the layout and its strip are
+unchanged.  The 2D view shows each face in its true shape, unfolded
+about the corner (so the faces are stretched or sheared, and the corner
+stays straight across the drawing), and the edge view shows the top edge
+in plan.
+
+So the tails slide along the pin board, as at a square corner: the pins
+are cut as usual on the bevelled end of the pin board, and the tails'
+sides are at an angle to the tail board's face (square to it only at a
+square corner).  A whole box can be shown (and exported) for a square box
+and for boxes with an even number of sides, alternating tail and pin
+boards: each board is cut square to its length at its middle and
+mirrored there, and the others are copies turned about the box's centre.
+Shown apart, every board moves out from the centre, the pin boards more
+slowly than the tail boards, which keeps each joint sliding along its pin
+board: that is how such a box goes together (all at once).
+
+**Alternatives:**
+
+* Tails cut square to the tail board's face (the tail board going on
+  square to itself).  At an obtuse corner the pins' ends would then have
+  to be cut back on the outside (they could no longer run through the pin
+  board's full thickness there), and at an acute one there would be gaps
+  inside.  The linear map handles neither, and the joint looks less like
+  an ordinary dovetail.
+* Boxes with an odd number of sides need each board to have tails at one
+  end and pins at the other.  The corner can be designed, but the whole
+  box isn't shown, and the toolbar's button says why.
+* A corner given as an angle that isn't from a regular box: only the
+  corner is shown.
+* The splay given per board (different angles for the tail and pin
+  boards): one angle is simpler and covers the usual hopper.  The model
+  could take two angles later.
+
+**What follows:** the marking-out list (m8) gives positions along the end
+line, which are true distances.  It should also give the angles to set
+(the bevel on each board's ends and edges, and the angle of the tails'
+sides to the tail board's face).  The SVG and DXF export the faces as
+drawn (true shapes).  The STEP export writes the mapped solids.
 
 ## Internationalisation
 
