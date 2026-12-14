@@ -216,6 +216,23 @@ application when it fills the screen, and open to the page's own styles).
 **What follows:** a new export or export setting goes in `buildExport()`,
 and so appears in both places.
 
+### Reset to defaults
+
+**Chosen:** (issue 29) a "Reset to defaults" button at the right-hand end
+of the settings' tab row (on its own line below the tabs on a narrow
+screen), so it is there whichever tab is open.  It puts every setting back
+to its default but keeps the design's name, which is what makes it
+different from the toolbar's New (a new design).  It is one step to undo,
+and a message over the drawing says so, instead of asking first.
+
+**Alternatives:** relying on New alone (the reset wasn't obvious); a
+button on each tab resetting only that tab's settings (more buttons, and
+settings on different tabs depend on each other); asking for confirmation
+(undo already covers a mistaken click).
+
+**What follows:** new settings are reset with the rest, from
+`defaultDesign()`.
+
 ## Files, autosave and presets
 
 **Chosen:** designs are saved by downloading a `.dovetail.json` file named

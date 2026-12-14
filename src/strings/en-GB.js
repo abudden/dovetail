@@ -60,6 +60,10 @@ export default {
     'mode.custom.hint': 'Every width set by hand (dragging a handle in the strip does this)',
 
     // The settings tabs
+    // The Reset to defaults button, by the tabs
+    'reset.button': 'Reset to defaults',
+    'reset.hint': 'Put every setting back to its default (the design keeps its name).  It can be undone.',
+    'reset.done': 'Every setting is back to its default (Ctrl+Z to undo)',
     'tab.boards': 'Boards',
     'tab.joint': 'Joint',
     'tab.layout': 'Layout',
@@ -196,7 +200,7 @@ export default {
     'help.start.h1': '1. The boards',
     'help.start.p2': 'In the Boards tab, give the width of the boards (across the joint) and the thickness of each.  The tail board has the tails, and the pin board the pins: in a drawer, the sides usually have the tails and the front the pins.  The lengths of the boards are only needed for the whole box in 3D.',
     'help.start.h2': '2. The joint',
-    'help.start.p3': 'The Joint tab chooses the style (through, lapped, secret lapped or secret mitre), the angle of the tails (1:6, 1:8 and so on, or in degrees) and the shape of the box.  The presets below the tabs set up a whole joint at once, keeping your boards.',
+    'help.start.p3': 'The Joint tab chooses the style (through, lapped, secret lapped or secret mitre), the angle of the tails (1:6, 1:8 and so on, or in degrees) and the shape of the box.  The presets below the tabs set up a whole joint at once, keeping your boards; Reset to defaults, beside the tabs, puts every setting back to its default.',
     'help.start.h3': '3. The layout',
     'help.start.p4': 'The layout strip shows the pins and tails along the end line, top edge on the left.  Drag the handles to move the boundaries, or tap a pin or tail to select it and type its width.  The Layout tab spaces them for you.',
     'help.start.h4': '4. Check it',
