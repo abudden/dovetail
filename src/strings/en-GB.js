@@ -64,6 +64,7 @@ export default {
     'tab.joint': 'Joint',
     'tab.layout': 'Layout',
     'tab.edges': 'Edges',
+    'tab.export': 'Export',
 
     // The Edges tab
     'edges.top': 'Top edge',
@@ -185,7 +186,7 @@ export default {
     'welcome.step1': 'Give the boards\' width and thicknesses (the Boards tab).',
     'welcome.step2': 'Choose the joint and its angle (the Joint tab), or start from a preset.',
     'welcome.step3': 'Drag the pins and tails in the strip below the drawing.',
-    'welcome.step4': 'Check it in 3D, then export the marking-out list, a drawing or a 3D model (the toolbar\'s Export button).',
+    'welcome.step4': 'Check it in 3D, then export the marking-out list, a drawing or a 3D model (the Export tab, or the toolbar\'s Export button).',
     'welcome.help': 'Read the help',
     'welcome.start': 'Start designing',
     'help.title': 'Help',
@@ -201,7 +202,7 @@ export default {
     'help.start.h4': '4. Check it',
     'help.start.p5': 'The 3D button shows the boards as solids: turn them round, show the joint apart, or show the whole box.  Messages over the drawing warn of pins narrower than your chisel and the like.',
     'help.start.h5': '5. Export',
-    'help.start.p6': 'The toolbar\'s Export button gives the marking-out list (the positions to mark along each board\'s end), a full-size drawing with dimensions (SVG or DXF), and a 3D model (STEP) for CAD programs.  Save the design itself with the toolbar\'s save button: it is also remembered by your browser.',
+    'help.start.p6': 'The Export tab (or the toolbar\'s Export button) gives the marking-out list (the positions to mark along each board\'s end), a full-size drawing with dimensions (SVG or DXF), and a 3D model (STEP) for CAD programs.  Save the design itself with the toolbar\'s save button: it is also remembered by your browser.',
     'help.layout': 'Layouts',
     'help.layout.p1': 'Equal: the given number of tails, all the same width, with pins of the given width between them (half pins, or tails, at the edges).',
     'help.layout.p2': 'Different ends: as equal, but the pins (or tails) at the edges have their own width.  Progression: the tails grow (or shrink) towards the middle by the given percentage each, as is often done on drawer sides.',

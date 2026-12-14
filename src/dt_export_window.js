@@ -3,7 +3,7 @@
 // The export window (issue 26): opened by the toolbar's Export button (or
 // the E key), over the whole application, with the export settings, the
 // downloads and the marking-out list as it stands (built by dt_panels.js
-// buildExport() into the window's body).  It replaces the Export tab, so
+// buildExport() into the window's body, as they are on the Export tab), so
 // that exporting is one click from anywhere.
 //
 // It closes with its × button, the Esc key, or a click on the shaded

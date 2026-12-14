@@ -198,21 +198,23 @@ and Download.  Those two are the least used, because the browser remembers
 the design.  Then comes the gap before the help and the window controls.
 The Export button (or the E key) opens a window over the whole
 application, with the export settings, the downloads and the marking-out
-list as it stands.  It replaces the Export tab: exporting is then one
-click from wherever the user is, and the four tabs that remain are all
-about the joint itself.  The window shades the application behind it and
+list as it stands, so exporting is one click from wherever the user is.
+The Export tab has the same contents (it was removed when the window was
+added, then brought back, as some people look for a tab): `buildExport()`
+builds them twice, the window's fields with an id suffix (`-window`) so
+that every label still belongs to its own box, and both copies are kept in
+step with the design like every other control.  The window shades the application behind it and
 takes its clicks, and it closes with its × button, Esc or a click on the
 shading.  Its settings change the design like any other control (and can
 be undone).
 
-**Alternatives:** keeping the Export tab as well as the window (two places
-for the same settings); a menu dropping down from the button, with one
+**Alternatives:** the window alone (tried first: the tab was missed); a menu dropping down from the button, with one
 item per file (no room for the settings or the list); the browser's own
 `<dialog>` element (simpler focus handling, but harder to keep within the
 application when it fills the screen, and open to the page's own styles).
 
-**What follows:** the window is the place for any new export or export
-setting.
+**What follows:** a new export or export setting goes in `buildExport()`,
+and so appears in both places.
 
 ## Files, autosave and presets
 
@@ -500,8 +502,8 @@ drawn (true shapes).  The STEP export writes the mapped solids.
 
 ## Exports (marking-out list, SVG and DXF)
 
-The export window (`dt_export_window.js`, its contents built by
-`dt_panels.js`) shows the marking-out list as it stands,
+The Export tab and the export window (`dt_export_window.js`), their
+contents built by `dt_panels.js`, show the marking-out list as it stands,
 with buttons to copy it and to download it, the SVG and the DXF.  Its
 settings (`export` in the design: the edge measured from, whether to give
 the baseline positions, how to dimension the drawings) are part of the

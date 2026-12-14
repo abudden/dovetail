@@ -123,7 +123,7 @@ export class App {
         // The export window (the toolbar's Export button), over the whole
         // application, with the export settings and downloads
         this.exportWindow = new ExportWindow(root, () => this.updateButtons());
-        this.panels.buildExport(this.exportWindow.body);
+        this.panels.buildExport(this.exportWindow.body, '-window');
         this.presets = new PresetBar(this.controls, (name) => {
             this.change((d) => applyPreset(d, name));
             this.history.endGroup();
