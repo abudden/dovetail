@@ -27,6 +27,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 ## How it works
 
 * **`src/`** holds the source: the application's modules (`dt_*.js`, plain ES modules).  The page doesn't load these directly.
+* **`package.json`** (at the top) makes this repository an npm package for Nodus Draw, which depends on it (pinned to a commit) to open design files: its only entry point is `dovetail-designer/nodus` (`src/dt_nodus.js`).  It isn't used to build or test Dovetail Designer itself (`tools/package.json` is).
 * **`tools/build.py`** builds **`scripts/`**, which is what the site publishes (and isn't kept in the repository):
   `dovetail_browserified.min.js` is the whole application (`src/dovetail.js` and everything it imports) bundled and minified by [esbuild](https://esbuild.github.io/).
   It's the only script the page includes: the site includes every `.js` file in `scripts/` unless some have "browserified" in their names, in which case only those (and, of those, the `.min.` ones by preference), so the name matters.
@@ -53,6 +54,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_units.js` | Lengths shown and typed in millimetres or inches: conversion, fractions, parsing (no browser dependencies) |
 | `dt_export_sheet.js` | The drawing sheet for the SVG and DXF: the 2D drawing, full size or to scale on a paper size, with title and dimensions (no browser dependencies) |
 | `dt_export_svg.js`, `dt_export_dxf.js` | The drawing as a Nodus SVG and as a DXF (no browser dependencies) |
+| `dt_nodus.js` | What Nodus Draw uses to open design files: recognises them and draws them as the Nodus SVG export does (no browser dependencies) |
 | `dt_export_window.js` | The export window: the export settings, downloads and marking-out list, over the application |
 | `dt_help.js` | The help panel and the first-visit welcome card |
 | `dt_longpress.js` | Long-press tips: a toolbar button's tooltip, on a touch screen (shared with the STEP Viewer) |

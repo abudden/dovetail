@@ -1,0 +1,20 @@
+{
+  "name": "dovetail-designer",
+  "version": "1.0.0",
+  "description": "Dovetail Designer: laying out dovetails on boxes, cabinets and other woodworking projects. As a package, it gives Nodus Draw what it needs to open design files (src/dt_nodus.js).",
+  "license": "GPL-3.0-only",
+  "author": "A. S. Budden",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abudden/dovetail.git"
+  },
+  "type": "module",
+  "exports": {
+    "./nodus": "./src/dt_nodus.js"
+  },
+  "files": [
+    "src/*.js",
+    "src/strings/",
+    "LICENCE"
+  ]
+}
