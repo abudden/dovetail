@@ -112,6 +112,9 @@ export class App {
             download: (content, extension, type) => this.download(content, fileNameFor(this.design, extension), type),
             fileName: (extension) => fileNameFor(this.design, extension),
             toast: (message) => this.showToast(message),
+            // Shows a design in the drawing without changing anything (null:
+            // back to the design itself), with a note over the drawing
+            preview: (design, note = null) => this.preview(design, note),
         };
         this.strip = new LayoutStrip(this.controls, ctx);
         this.panels = new Panels(this.controls, ctx);
@@ -379,8 +382,34 @@ export class App {
         this.updateButtons();
     }
 
+    // Shows a design in the 2D view and the layout strip for a moment, as a preview (e.g. of
+    // the layout rounded to the rule's marks), with a note saying so; null
+    // goes back to the design being worked on.  Any change to the design
+    // ends the preview.
+    preview(design, note = null) {
+        if (design === null) {
+            if (this.previewing) {
+                this.previewing = false;
+                this.view2d.setDesign(this.design);
+                const layout = layoutFor(this.design);
+                this.strip.sync(this.design, layout);
+                this.showStatus(layout);
+            }
+            return;
+        }
+        this.previewing = true;
+        const shown = normaliseDesign(design);
+        this.view2d.setDesign(shown);
+        // (The layout strip too: it only shows the widths)
+        this.strip.sync(shown, layoutFor(shown));
+        this.status.innerHTML = '';
+        element('div', 'dt-chip-preview', this.status).textContent = note;
+        this.status.hidden = false;
+    }
+
     // Problems with the layout (e.g. pins too narrow for the chisel)
     showStatus(layout) {
+        this.previewing = false;
         this.status.innerHTML = '';
         for (const w of layout.warnings) {
             element('div', 'dt-chip-warning', this.status).textContent = warningText(w);
@@ -614,6 +643,7 @@ const APP_CSS = `
 .dt-root.dt-wide .dt-panel { grid-template-columns: 1fr; }
 .dt-status { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
 .dt-status[hidden] { display: none; }
+.dt-chip-preview { padding: 3px 10px; border-radius: 12px; background: #e3eefb; border: 1px solid #2f6fbf; color: #173a66; font-size: 13px; }
 .dt-chip-warning { padding: 3px 10px; border-radius: 12px; background: #fff4d6; border: 1px solid #e0b84c; color: #5c4300; font-size: 13px; }
 .dt-toast { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 6px 14px; border-radius: 6px; background: #3a2020; color: #fff; font-size: 13px; }
 .dt-toast[hidden] { display: none; }

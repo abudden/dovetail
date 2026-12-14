@@ -75,6 +75,37 @@ are properties of the elements; marking-out positions on the other lines
 (tail baseline, inside face) are the end-line positions moved by the
 taper.
 
+### Rounding to the rule's marks
+
+**Chosen:** (issue 21) two buttons on the Layout tab, "Whole mm" and "Half
+mm", move every boundary between the pins and tails to the nearest mark of
+a rule (`roundLayout` in `src/dt_layout.js`).  The marks are measured from
+the edge the marking out starts from (the Export tab's setting), so the
+marking-out list's positions are all whole (or half) millimetres.  This
+really changes the design: the layout becomes a custom one with the new
+widths, which is one step to undo.  The ends of the span (the board's
+edges, or the ends of any mitres) stay where they are, as does everything
+else about each pin and tail.  A lock doesn't stop a boundary moving,
+because a locked width that isn't a whole number of marks couldn't be
+kept.  Pointing at a button (or tabbing to it) previews the result in the
+drawing and the layout strip, with a note of the largest move.  Clicking
+applies it.  A button is disabled, with a tooltip saying why, when the
+layout is already on its marks or when rounding would leave a pin or tail
+with no width.
+
+**Alternatives:** rounding only the numbers shown (the issue asks for the
+real positions to change); a rounding setting that applied to every
+generated layout (it would fight the generator's own spacing and the
+symmetry, and hide a change the user hasn't seen); a separate preview step
+with Apply and Cancel buttons (more clicks for a change that undo already
+reverses).
+
+**What follows:** after rounding, a layout that was symmetrical may not
+be, if the board's width isn't a whole number of marks (the odd part goes
+to the far edge).  Touch screens have no pointing, so there the button
+applies at once (and undo puts it back).  The application's `preview(design,
+note)` can show any other design in the drawing for a moment.
+
 ## The 2D view
 
 **Chosen:** the drawing's geometry (`src/dt_drawing.js`, no browser

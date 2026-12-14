@@ -8,7 +8,8 @@ import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
 import { numberField, textField, selectField, segmentedField, checkboxField, buttonField } from './dt_form.js';
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
-import { pinWidthForChisel, fitElements } from './dt_layout.js';
+import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
+import { formatNumber } from './dt_i18n.js';
 import { LIMITS } from './dt_model.js';
 import { cornerAngle } from './dt_corner.js';
 import { markingList } from './dt_export_text.js';
@@ -423,11 +424,72 @@ export class Panels {
                 }
             },
         }));
+        this.add(this.roundField(c));
         this.add(checkboxField(c, ctx, {
             labelKey: 'layout.symmetric', hintKey: 'layout.symmetricHint',
             get: (d) => d.layout.symmetric,
             set: (d, v) => { d.layout.symmetric = v; },
         }));
+    }
+
+    // Rounding the layout to the rule's marks (issue 21): a button for
+    // whole millimetres and one for half millimetres.  Pointing at a button
+    // (or tabbing to it) previews the rounded layout in the drawing, with
+    // a note of how far the boundaries move; clicking it applies it (one
+    // step to undo).  A button is disabled when the layout is already on
+    // its marks, or when rounding would make a pin or tail vanish.
+    roundField(parent) {
+        const ctx = this.ctx;
+        const row = element('div', 'dt-field dt-round', parent);
+        element('span', 'dt-field-label', row).textContent = t('layout.round');
+        const group = element('span', 'dt-field-input', row);
+        const choices = [
+            { step: 1, labelKey: 'layout.round.whole', hintKey: 'layout.round.wholeHint' },
+            { step: 0.5, labelKey: 'layout.round.half', hintKey: 'layout.round.halfHint' },
+        ];
+        // The preview's note, for a rounding of the current design
+        const note = (step, result) => t('layout.round.preview', {
+            step: formatNumber(step, (step < 1) ? 1 : 0),
+            moved: formatNumber(result.moved, 2),
+        });
+        const buttons = choices.map((choice) => {
+            const b = element('button', 'dt-text-btn', group);
+            b.type = 'button';
+            b.textContent = t(choice.labelKey);
+            b.dataset.step = String(choice.step);
+            const show = () => {
+                const result = roundLayout(ctx.design(), choice.step);
+                if (result && (result.moved > 0)) {
+                    ctx.preview(result.design, note(choice.step, result));
+                }
+            };
+            const hide = () => ctx.preview(null);
+            b.addEventListener('pointerenter', show);
+            b.addEventListener('focus', show);
+            b.addEventListener('pointerleave', hide);
+            b.addEventListener('blur', hide);
+            b.addEventListener('click', () => {
+                ctx.preview(null);
+                const result = roundLayout(ctx.design(), choice.step);
+                if (result) {
+                    ctx.change(() => result.design);
+                    ctx.endGroup();
+                    ctx.toast(t('layout.round.done', { step: formatNumber(choice.step, (choice.step < 1) ? 1 : 0) }));
+                }
+            });
+            return { b, choice };
+        });
+        return {
+            row,
+            sync(design) {
+                for (const { b, choice } of buttons) {
+                    const result = roundLayout(design, choice.step);
+                    b.disabled = (!result) || (result.moved <= 0);
+                    b.title = (!result) ? t('layout.round.impossible')
+                        : ((result.moved <= 0) ? t('layout.round.already') : t(choice.hintKey));
+                }
+            },
+        };
     }
 
     // The Edges tab: each edge (top, bottom) plain, mitred or offset, and a
