@@ -49,6 +49,11 @@ export const LIMITS = {
 
 // Choices
 export const STYLES = ['through', 'lapped', 'secretLap', 'secretMitre'];
+// (issue 43) Whether a style can have double (inlay) dovetails: not the
+// secret styles, which hide the joint, inlay and all
+export function doubleAllowed(style) {
+    return ((style !== 'secretLap') && (style !== 'secretMitre'));
+}
 export const LAYOUT_MODES = ['equal', 'ends', 'progression', 'custom'];
 export const EDGE_KINDS = ['pins', 'tails'];
 export const ELEMENT_KINDS = ['pin', 'tail'];
@@ -408,7 +413,8 @@ export function normaliseDesign(input) {
     d.box.splayAngle = number(bx.splayAngle, d.box.splayAngle, LIMITS.splay[0], LIMITS.splay[1]);
 
     const dbl = object(src.double);
-    d.double.enabled = (dbl.enabled === true);
+    // (Never in the secret styles: issue 43)
+    d.double.enabled = ((dbl.enabled === true) && doubleAllowed(d.joint.style));
     d.double.inlay = number(dbl.inlay, d.double.inlay, LIMITS.inlay[0], LIMITS.inlay[1]);
     // The inlay at the shoulder must leave most of the tails: at most a
     // quarter of the tail board's thickness

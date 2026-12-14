@@ -36,7 +36,9 @@
 // lines each socket in the pin board, so on the pin board's face it
 // outlines each tail on three sides (the two sloping sides and the
 // shoulder), and on the tail board's face it runs along each pin's
-// sloping sides.  The tails are slimmer by it; the pins are as laid out.
+// sloping sides (and, in lapped dovetails, across the end of each tail,
+// against the lap: issue 43).  The tails are slimmer by it; the pins are
+// as laid out.
 //
 // Angled boxes (dt_corner.js): everything is worked out for a square
 // corner, as above, and then each face is mapped to its true shape,
@@ -135,6 +137,12 @@ export function drawingFor(design) {
     if (visible.lapOnTailFace) {
         // (Not across mitred edges, which are mitred right through)
         shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(span.start, 0, span.end, shape.endLine) });
+    }
+    // Double lapped dovetails (issue 43): the inlay round the end of each
+    // tail, against the lap, shows as a strip across the tails below the
+    // lap's end grain (the pins, drawn next, cover it where they are)
+    if ((inlay > 0) && (design.joint.style === 'lapped')) {
+        shapes.push({ board: 'inlay', surface: 'face', view: 'faces', element: null, points: rect(span.start, shape.endLine, span.end, shape.endLine + inlay) });
     }
     // The pins' end grain shows on it (through and lapped joints):
     // narrowest on the end line, widening by the taper on each sloping side
@@ -235,6 +243,10 @@ export function drawingFor(design) {
         // tail's end, against the pin board's shoulder
         if ((inlay > 0) && (element.kind === 'tail') && (design.edges[side].treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
             view.push({ board: 'inlay', surface: 'face', view: 'edge', edge: side, element: null, points: rect(tailThickness - inlay, shape.endLine, tailThickness, pinThickness) });
+            // ... and lapped (issue 43): round the tail's end, against the lap
+            if (design.joint.style === 'lapped') {
+                view.push({ board: 'inlay', surface: 'face', view: 'edge', edge: side, element: null, points: rect(0, shape.endLine, tailThickness - inlay, shape.endLine + inlay) });
+            }
         }
         // The boards' thicknesses (issue 16), measured at the outer corner
         // (0, 0): the tail board's across its end, above the view; the pin

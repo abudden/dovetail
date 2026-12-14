@@ -810,6 +810,13 @@ test('the double dovetail preset: an inlay in 2D and in 3D', { skip }, async () 
     await page.locator('.dt-check', { hasText: 'Double (inlay)' }).locator('input').uncheck();
     assert.equal((await design(page)).double.enabled, false);
     assert.equal(await page.locator('polygon[data-board="inlay"]').count(), 0);
+    // The secret styles hide the joint, so the option is disabled (issue 43)
+    const check = page.locator('.dt-check', { hasText: 'Double (inlay)' }).locator('input');
+    assert.equal(await check.isDisabled(), false);
+    await page.locator('#dt-field-joint-style').selectOption('secretMitre');
+    assert.equal(await check.isDisabled(), true);
+    await page.locator('#dt-field-joint-style').selectOption('lapped');
+    assert.equal(await check.isDisabled(), false);
     assert.deepEqual(errors, []);
     await page.close();
 });

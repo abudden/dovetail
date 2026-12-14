@@ -169,7 +169,8 @@ export function markingList(design) {
     }
     // Double dovetails: the positions are of the sockets
     if (design.double.enabled) {
-        notes.push(t('marking.double', { inlay: mm(design.double.inlay) }));
+        // (Lapped: round the tails' ends too, issue 43)
+        notes.push(t((design.joint.style === 'lapped') ? 'marking.doubleLapped' : 'marking.double', { inlay: mm(design.double.inlay) }));
     }
     // Angled boxes: the angles to cut
     if (!isSquare(design)) {

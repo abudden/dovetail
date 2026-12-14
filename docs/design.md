@@ -457,8 +457,16 @@ shoulder, and is at most a quarter of the tail board's thickness.  In the
 solids, the inlay is the part of the tails within that distance of a pin's
 side (the pin prisms widened) or of the shoulder; it is a third part
 (`board: 'inlay'`, one per corner), which comes half way out when the joint
-is shown apart.  It works with every style (in the hidden styles only the
-3D view shows it).  With the inlay on, the pin board is drawn in a paler
+is shown apart.  In a lapped (half-blind) joint the inlay also goes round
+the end of each tail, against the pin board's lap (issue 43): a strip as
+thick as the inlay across the tail board at the end line, so on the tail
+board's outside face the inlay runs across the joint's end as well as
+round the pins, and in the edge views it shows at an edge tail's end.  The
+secret styles (secret lapped and secret mitre) hide the joint, so a
+decorative inlay there would never be seen: the option is disabled for
+them (`doubleAllowed()` in `src/dt_model.js`), and `normaliseDesign()`
+turns it off, keeping the inlay's thickness for when the style changes
+back.  With the inlay on, the pin board is drawn in a paler
 wood close to the tail board's and the inlay in a very dark one, so that
 the inlay is what stands out (`woodColours()` in `src/dt_view2d.js`); the
 layout strip keeps its usual colours, as it has to tell pins from tails.
@@ -475,8 +483,16 @@ pins would be laid out narrower than they look); a "dovetail within a
 dovetail", with a second, smaller tail of the contrasting wood inside each
 tail (harder to cut, and a different look).
 
-**What follows:** the marking-out list (m8) will need to say that the
-widths are of the sockets (the tails are cut slimmer by the inlay), and
+The alternatives for the lapped end were to leave the tails' ends bare
+(their end grain then meets the lap with no inlay, which looks unfinished
+on the tail board's face) or to line the lap rather than take the inlay
+from the tails (the lap would then be thinner than it is set to be).  For
+the secret styles the option could have stayed on for a hidden inlay; the
+owner judged that nobody would want one.
+
+**What follows:** the marking-out list says that the widths are of the
+sockets (the tails are cut slimmer by the inlay, and for a lapped joint
+shorter by it at the end too), and
 the STEP export (m9) exports the inlay as its own solid.
 
 ## Angled boxes

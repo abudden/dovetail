@@ -30,7 +30,8 @@
 // Double (inlay) dovetails: a third solid, the inlay, lines each socket
 // in the pin board: it is the part of the tails within the inlay's
 // thickness of a pin's side (measured along z, as the layout is) or of the
-// shoulder (x = the tail board's thickness).  The tails are what is left;
+// shoulder (x = the tail board's thickness), and in lapped dovetails of
+// the tail's end (y = the end line, against the lap: issue 43).  The tails are what is left;
 // the pin board is cut away for both.
 //
 // Angled boxes (corners other than 90° in plan, splayed boards): the
@@ -133,8 +134,15 @@ export function jointParts(wasm, design, layout) {
     let inlay = null;
     if (design.double.enabled) {
         const t = design.double.inlay;
-        const lining = unionAll(wasm, pinPrisms(wasm, design, layout, endLine, t).concat(
-            [box(wasm, tt - t, endLine - big, -big, tt + big, tp + big, width + big)]));
+        const linings = pinPrisms(wasm, design, layout, endLine, t).concat(
+            [box(wasm, tt - t, endLine - big, -big, tt + big, tp + big, width + big)]);
+        // Lapped (half-blind) dovetails (issue 43): round the end of each
+        // tail too, against the pin board's lap (which hides it from the
+        // pin board's face; it shows on the tail board's)
+        if (design.joint.style === 'lapped') {
+            linings.push(box(wasm, -big, endLine - big, -big, tt + big, endLine + t, width + big));
+        }
+        const lining = unionAll(wasm, linings);
         inlay = part.intersect(lining);
         part = consume(part, lining, 'subtract');
     }
