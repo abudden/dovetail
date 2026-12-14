@@ -41,6 +41,11 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_spacemouse.js` | 3Dconnexion SpaceMouse support (from the STEP Viewer) |
 | `vendor/` | Third-party code: three.js and manifold-3d (see `src/vendor/README.md`) |
 | `dt_strip.js` | The layout strip: the pins and tails as a bar, dragged, selected and edited |
+| `dt_names.js` | Names of the pins and tails, angles, joint styles and warnings, as shown (no browser dependencies) |
+| `dt_colours.js` | The colours of the woods (no browser dependencies) |
+| `dt_export_text.js` | The marking-out list (no browser dependencies) |
+| `dt_export_sheet.js` | The drawing sheet for the SVG and DXF: the 2D drawing, full size, with title and dimensions (no browser dependencies) |
+| `dt_export_svg.js`, `dt_export_dxf.js` | The drawing as a Nodus SVG and as a DXF (no browser dependencies) |
 | `dt_panels.js`, `dt_form.js` | The settings tabs, and the form controls they are made of |
 | `dt_presets.js` | Presets, with thumbnails |
 | `dt_history.js` | Undo and redo (no browser dependencies) |

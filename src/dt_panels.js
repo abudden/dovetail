@@ -1,8 +1,8 @@
 // dt_panels.js
 //
 // The settings tabs below the layout strip (docs/plan.md, section 3.4):
-// Boards, Joint and Layout so far.  (Edges, Decoration and Export are added
-// by later milestones.)  Each tab is a panel of controls from dt_form.js.
+// Boards, Joint, Layout, Edges and Export.  (Decoration is added by a later
+// milestone.)  Each tab is a panel of controls from dt_form.js.
 
 import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
@@ -11,6 +11,9 @@ import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from '.
 import { pinWidthForChisel, fitElements } from './dt_layout.js';
 import { LIMITS } from './dt_model.js';
 import { cornerAngle } from './dt_corner.js';
+import { markingList } from './dt_export_text.js';
+import { nodusSvg } from './dt_export_svg.js';
+import { dxf } from './dt_export_dxf.js';
 
 // The numbers of sides offered in the corner select (any other can be typed)
 const COMMON_SIDES = [3, 4, 5, 6, 8];
@@ -47,6 +50,7 @@ export class Panels {
         this.buildJoint(this.addTab('joint', 'tab.joint'));
         this.buildLayout(this.addTab('layout', 'tab.layout'));
         this.buildEdges(this.addTab('edges', 'tab.edges'));
+        this.buildExport(this.addTab('export', 'tab.export'));
         this.select('layout');
     }
 
@@ -522,6 +526,81 @@ export class Panels {
             },
         }));
     }
+
+    // The Export tab: the marking-out list (shown, to copy or download) and
+    // the drawing as a Nodus SVG or a DXF.  The settings (measured from
+    // which edge, the baseline, the dimensions) are kept in the design.
+    buildExport(panel) {
+        const ctx = this.ctx;
+        const column = element('div', 'dt-column', panel);
+        element('div', 'dt-column-title', column).textContent = t('export.settings');
+        this.add(segmentedField(column, ctx, {
+            labelKey: 'export.from', hintKey: 'export.fromHint',
+            choices: [
+                { value: 'top', labelKey: 'export.from.top' },
+                { value: 'bottom', labelKey: 'export.from.bottom' },
+            ],
+            get: (d) => d.export.from,
+            set: (d, v) => { d.export.from = v; },
+        }));
+        this.add(checkboxField(column, ctx, {
+            labelKey: 'export.baseline', hintKey: 'export.baselineHint',
+            get: (d) => d.export.baseline,
+            set: (d, v) => { d.export.baseline = v; },
+        }));
+        this.add(selectField(column, ctx, {
+            labelKey: 'export.dimensions', hintKey: 'export.dimensionsHint',
+            choices: [
+                { value: 'edge', labelKey: 'export.dimensions.edge' },
+                { value: 'chain', labelKey: 'export.dimensions.chain' },
+                { value: 'none', labelKey: 'export.dimensions.none' },
+            ],
+            get: (d) => d.export.dimensions,
+            set: (d, v) => { d.export.dimensions = v; },
+        }));
+
+        // The downloads (each made from the design as it is when clicked)
+        const files = element('div', 'dt-column', panel);
+        element('div', 'dt-column-title', files).textContent = t('export.files');
+        const download = (labelKey, hintKey, make) => {
+            const row = element('div', 'dt-field dt-buttons', files);
+            const b = element('button', 'dt-text-btn', row);
+            b.type = 'button';
+            b.textContent = t(labelKey);
+            b.title = t(hintKey);
+            b.addEventListener('click', make);
+            return b;
+        };
+        download('export.downloadText', 'export.downloadTextHint',
+            () => ctx.download(markingList(ctx.design()), '.txt', 'text/plain;charset=utf-8'));
+        download('export.downloadSvg', 'export.downloadSvgHint',
+            () => ctx.download(nodusSvg(ctx.design()), '.svg', 'image/svg+xml'));
+        download('export.downloadDxf', 'export.downloadDxfHint',
+            () => ctx.download(dxf(ctx.design()), '.dxf', 'application/dxf'));
+        const copy = download('export.copy', 'export.copyHint', async () => {
+            try {
+                await navigator.clipboard.writeText(markingList(ctx.design()));
+                ctx.toast(t('export.copied'));
+            }
+            catch (e) {
+                // (No clipboard: e.g. the page isn't served securely)
+                ctx.toast(t('export.copyFailed'));
+            }
+        });
+        copy.classList.add('dt-export-copy');
+
+        // The marking-out list as it stands, across the rest of the panel
+        const preview = element('div', 'dt-column dt-export-preview', panel);
+        element('div', 'dt-column-title', preview).textContent = t('export.list');
+        const text = element('pre', 'dt-marking-list', preview);
+        this.add({
+            row: preview,
+            input: text,
+            sync(design) {
+                text.textContent = markingList(design);
+            },
+        });
+    }
 }
 
 export const PANELS_CSS = `
@@ -532,4 +611,6 @@ export const PANELS_CSS = `
 .dt-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 24px; padding: 6px 14px 10px; }
 .dt-panel[hidden] { display: none; }
 .dt-column-title { font-weight: 600; margin: 8px 0 2px; }
+.dt-export-preview { grid-column: span 2; min-width: 0; }
+.dt-marking-list { margin: 4px 0; padding: 8px 10px; max-height: 260px; overflow: auto; background: #f6f8fa; border: 1px solid #dde2e8; border-radius: 4px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
 `;

@@ -1,0 +1,196 @@
+// dt_export_svg.js
+//
+// The drawing as a Nodus Draw drawing: an SVG file in Nodus's own form
+// (Nodus's userguide/file-format.md), which any SVG viewer shows too.  No
+// browser dependencies.
+//
+//   * One page, sized to the drawing; 1 SVG unit = 1 mm, at full size.
+//   * Three layers (Inkscape layers, which Nodus and Inkscape read):
+//     Outlines (the boards' faces, the edge view, the fold and saw lines),
+//     Text (title and labels) and Dimensions.
+//   * Each dimension is a group with its description in nodus:dimension,
+//     its ends attached to anchor points on the shapes they measure (added
+//     to those shapes in nodus:anchors), so that they stay attached when
+//     the drawing is edited in Nodus.  As Nodus does itself, the group
+//     also holds the dimension drawn with ordinary SVG (lines, arrowheads
+//     and text), so that other programs show it.  The document is marked
+//     "generated", so Nodus draws the dimensions again from their
+//     descriptions when it opens the file.
+
+import { t } from './dt_i18n.js';
+import { sheetFor, dimensionParts, dimensionText } from './dt_export_sheet.js';
+import { woodColours } from './dt_colours.js';
+
+const OUTLINE = '#000000';
+const OUTLINE_WIDTH = 0.25;
+const FOLD = '#2f6fbf';
+const SAW = '#c0392b';
+const DIMENSION = '#000000';
+const DIMENSION_WIDTH = 0.18;
+const FONT = 'Noto Sans';
+
+// Numbers: millimetres to 3 decimal places, without trailing zeros
+function n(value) {
+    const text = (Math.round(value * 1000) / 1000).toFixed(3).replace(/\.?0+$/, '');
+    return (text === '-0') ? '0' : text;
+}
+
+// Text in an element (quotes needn't be escaped)
+function escapeText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeXml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+// JSON in a single-quoted attribute (double quotes are left as they are,
+// as Nodus writes it)
+function escapeJsonAttribute(json) {
+    return json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '&apos;');
+}
+
+// A path through some points; closed: back to the first
+function pathData(points, closed) {
+    const d = points.map(([x, y], i) => `${(i === 0) ? 'M' : 'L'} ${n(x)} ${n(y)}`).join(' ');
+    return closed ? (d + ' Z') : d;
+}
+
+// The bounding box of some points
+function boxOf(points) {
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+}
+
+// Finds a shape with a corner at a point, and gives it an anchor point
+// there (once), for a dimension to be attached to: { objectId, anchor },
+// or null if no shape has a corner there
+function anchorAt(shapes, anchors, point) {
+    const [px, py] = point;
+    // The dimensions measure the tail board's face, below the point: the
+    // shapes there first
+    const below = (s) => (Math.min(...s.points.map(([, y]) => y)) >= (py - 1e-6));
+    const ordered = shapes.filter(below).concat(shapes.filter((s) => !below(s)));
+    for (const s of ordered) {
+        if (s.view !== 'faces') {
+            continue;
+        }
+        if (!s.points.some(([x, y]) => ((Math.abs(x - px) < 1e-6) && (Math.abs(y - py) < 1e-6)))) {
+            continue;
+        }
+        const list = anchors.get(s.id) || [];
+        const box = boxOf(s.points);
+        const fx = (box.maxX > box.minX) ? ((px - box.minX) / (box.maxX - box.minX)) : 0;
+        const fy = (box.maxY > box.minY) ? ((py - box.minY) / (box.maxY - box.minY)) : 0;
+        let anchor = list.find((a) => ((Math.abs(a.fx - fx) < 1e-9) && (Math.abs(a.fy - fy) < 1e-9)));
+        if (!anchor) {
+            anchor = { id: 'a' + String(list.length + 1), fx, fy };
+            list.push(anchor);
+            anchors.set(s.id, list);
+        }
+        return { objectId: s.id, anchor: anchor.id };
+    }
+    return null;
+}
+
+// The design's drawing as a Nodus SVG file (text)
+export function nodusSvg(design) {
+    const sheet = sheetFor(design);
+    const colours = woodColours(sheet.double);
+    const anchors = new Map();       // shape id -> [{ id, fx, fy }]
+
+    // ---- The dimensions (first, so that the shapes get their anchors) ----
+    const dimensionGroups = [];
+    for (const d of sheet.dimensions) {
+        const ends = [d.from, d.to].map((point) => {
+            const end = { x: Number(n(point[0])), y: Number(n(point[1])) };
+            const anchor = anchorAt(sheet.shapes, anchors, point);
+            if (anchor !== null) {
+                end.anchor = anchor;
+            }
+            return end;
+        });
+        // The dimension line is below its first end (offset positive is
+        // below a horizontal dimension measured left to right, as y is
+        // down); measured from left to right
+        if (ends[0].x > ends[1].x) {
+            ends.reverse();
+        }
+        const description = {
+            measure: 'linear',
+            orientation: 'horizontal',
+            ends,
+            offset: Number(n(d.y - ends[0].y)),
+            decimals: 1,
+            trimZeros: true,
+            showUnit: false,
+            arrow: 'triangleBar',
+            extensions: true,
+        };
+        const p = dimensionParts(d);
+        const children = [];
+        let k = 0;
+        const childId = () => {
+            k += 1;
+            return `${d.id}-${k}`;
+        };
+        for (const [a, b] of p.extensions.concat(p.bars, [p.line])) {
+            children.push(`<path id="${childId()}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+        }
+        for (const arrow of p.arrows) {
+            children.push(`<path id="${childId()}" d="${pathData(arrow, true)}" fill="${DIMENSION}" stroke="none"/>`);
+        }
+        children.push(`<text id="${childId()}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value))}</text>`);
+        dimensionGroups.push(`      <g id="${d.id}" nodus:dimension='${escapeJsonAttribute(JSON.stringify(description))}'>\n        ${children.join('\n        ')}\n      </g>`);
+    }
+
+    // ---- The outlines ----
+    const outlines = [];
+    for (const s of sheet.shapes) {
+        const list = anchors.get(s.id);
+        const anchorText = list ? ` nodus:anchors="${list.map((a) => `${a.id} ${n(a.fx)} ${n(a.fy)}`).join('; ')}"` : '';
+        outlines.push(`      <path id="${s.id}" d="${pathData(s.points, true)}" fill="${colours[s.board][s.surface]}" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round"${anchorText}/>`);
+    }
+    for (const line of sheet.lines) {
+        const saw = (line.style === 'saw');
+        outlines.push(`      <path id="${line.id}" d="${pathData(line.points, false)}" fill="none" stroke="${saw ? SAW : FOLD}" stroke-width="${OUTLINE_WIDTH}" stroke-dasharray="${saw ? '1 1.5' : '3 2'}"/>`);
+    }
+
+    // ---- The text ----
+    const texts = sheet.texts.map((text) => {
+        const anchor = { start: 'start', middle: 'middle', end: 'end' }[text.anchor];
+        const align = { start: 'left', middle: 'centre', end: 'right' }[text.anchor];
+        return `      <text id="${text.id}" nodus:shape="text" nodus:x="${n(text.x)}" nodus:y="${n(text.y)}" nodus:align="${align}"`
+            + ` font-family="${FONT}" font-size="${n(text.size)}"${text.bold ? ' font-weight="bold"' : ''} text-anchor="${anchor}" fill="#000000">`
+            + `<tspan x="${n(text.x)}" y="${n(text.y)}">${escapeText(text.text)}</tspan></text>`;
+    });
+
+    const w = n(sheet.width);
+    const h = n(sheet.height);
+    const settings = { generated: true, settings: { grid: { spacing: 5 } } };
+    return [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:nodus="urn:nodus-draw:1"',
+        '     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"',
+        '     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"',
+        `     width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}" version="1.1">`,
+        '  <metadata>',
+        `    <nodus:document version="1">${escapeText(JSON.stringify(settings))}</nodus:document>`,
+        '  </metadata>',
+        `  <g id="page-1" nodus:role="page" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.page'))}"`,
+        `     nodus:auto-name="false" nodus:width="${w}" nodus:height="${h}">`,
+        `    <g id="layer-outlines" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.outlines'))}">`,
+        ...outlines,
+        '    </g>',
+        `    <g id="layer-text" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.text'))}">`,
+        ...texts,
+        '    </g>',
+        `    <g id="layer-dimensions" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.dimensions'))}">`,
+        ...dimensionGroups,
+        '    </g>',
+        '  </g>',
+        '</svg>',
+        '',
+    ].join('\n');
+}

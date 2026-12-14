@@ -121,7 +121,7 @@ for (const dev of [false, true]) {
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
-        assert.equal(await page.locator('.dt-tab').count(), 4);
+        assert.equal(await page.locator('.dt-tab').count(), 5);
         assert.equal(await page.locator('.dt-preset').count(), 11);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
@@ -541,6 +541,60 @@ test('angled boxes: the corner and splay, and the whole box', { skip }, async ()
     assert.equal((await design(page)).box.splay, 'both');
     await page.locator('.dt-btn', { hasText: '2D' }).click();
     await page.screenshot({ path: path.join(output, 'hopper-2d.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('the Export tab: the marking list, SVG and DXF', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Boards' }).click();
+    await page.locator('#dt-field-boards-name').fill('Tea caddy');
+    await page.locator('#dt-field-boards-name').blur();
+    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    // The marking list as it stands, updated as the design changes
+    const list = page.locator('.dt-marking-list');
+    assert.match(await list.textContent(), /measured from the top edge/);
+    await page.locator('.dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
+    assert.equal((await design(page)).export.from, 'bottom');
+    assert.match(await list.textContent(), /measured from the bottom edge/);
+    await page.locator('.dt-field', { hasText: 'Positions along the baseline' }).locator('input').check();
+    assert.match(await list.textContent(), /Along the tail board's baseline/);
+    await page.screenshot({ path: path.join(output, 'export-tab.png') });
+    // The downloads, named after the design
+    const fetch = async (label, fileName) => {
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.locator('button', { hasText: label }).click(),
+        ]);
+        assert.equal(download.suggestedFilename(), fileName);
+        const file = path.join(output, fileName);
+        await download.saveAs(file);
+        return readFileSync(file, 'utf-8');
+    };
+    const text = await fetch('Download marking list', 'Tea caddy.txt');
+    assert.match(text, /measured from the bottom edge/);
+    const svg = await fetch('Download SVG', 'Tea caddy.svg');
+    assert.match(svg, /nodus:dimension=/);
+    const dxfText = await fetch('Download DXF', 'Tea caddy.dxf');
+    assert.match(dxfText, /AC1009/);
+    // The SVG is well-formed XML, and draws (the browser parses and shows it)
+    const parsed = await page.evaluate((source) => {
+        const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
+        const error = doc.querySelector('parsererror');
+        return {
+            error: error ? error.textContent : null,
+            root: doc.documentElement.localName,
+            dimensions: doc.querySelectorAll('[*|dimension]').length,
+        };
+    }, svg);
+    assert.equal(parsed.error, null);
+    assert.equal(parsed.root, 'svg');
+    assert.equal(parsed.dimensions, 9);
+    // Copy: the clipboard needs permission (granted here)
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.locator('button', { hasText: 'Copy marking list' }).click();
+    await page.waitForSelector('.dt-toast:not([hidden])');
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Dovetail Designer: marking out/);
     assert.deepEqual(errors, []);
     await page.close();
 });

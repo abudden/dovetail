@@ -10,10 +10,11 @@
 // (autosave) a moment later.
 
 import { wholeBox } from './dt_corner.js';
+import { warningText } from './dt_names.js';
 import { addStyles, BASE_CSS } from './dt_styles.js';
 import { element } from './dt_dom.js';
 import { ICONS } from './dt_icons.js';
-import { t, formatNumber } from './dt_i18n.js';
+import { t } from './dt_i18n.js';
 import { defaultDesign, cloneDesign, normaliseDesign, serialiseDesign, parseDesign, DesignFileError } from './dt_model.js';
 import { layoutFor } from './dt_layout.js';
 import { createView2D } from './dt_view2d.js';
@@ -34,10 +35,11 @@ const TOAST_TIME = 6000;
 const WIDE = 960;
 
 // The file name for a design: its name (without characters that file
-// systems don't allow), or "dovetail"
-export function fileNameFor(design) {
+// systems don't allow), or "dovetail", then the extension (the design file's
+// own unless another is given, e.g. ".dxf" for an export)
+export function fileNameFor(design, extension = '.dovetail.json') {
     const name = design.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
-    return ((name === '') ? 'dovetail' : name) + '.dovetail.json';
+    return ((name === '') ? 'dovetail' : name) + extension;
 }
 
 export class App {
@@ -100,6 +102,9 @@ export class App {
             lastGeneratedMode: () => this.generatedMode,
             select: (index) => this.select(index),
             selection: () => this.selected,
+            // The Export tab's downloads, named after the design
+            download: (content, extension, type) => this.download(content, fileNameFor(this.design, extension), type),
+            toast: (message) => this.showToast(message),
         };
         this.strip = new LayoutStrip(this.controls, ctx);
         this.panels = new Panels(this.controls, ctx);
@@ -362,11 +367,7 @@ export class App {
     showStatus(layout) {
         this.status.innerHTML = '';
         for (const w of layout.warnings) {
-            const params = {};
-            for (const [name, value] of Object.entries(w.params || {})) {
-                params[name] = (typeof value === 'number') ? formatNumber(value, 1) : value;
-            }
-            element('div', 'dt-chip-warning', this.status).textContent = t(w.key, params);
+            element('div', 'dt-chip-warning', this.status).textContent = warningText(w);
         }
         this.status.hidden = (layout.warnings.length === 0);
     }
@@ -419,11 +420,16 @@ export class App {
 
     // Downloads the design as a file
     save() {
-        const blob = new Blob([serialiseDesign(this.design)], { type: 'application/json' });
+        this.download(serialiseDesign(this.design), fileNameFor(this.design), 'application/json');
+    }
+
+    // Downloads text (a design or an export) as a file called fileName
+    download(content, fileName, type) {
+        const blob = new Blob([content], { type });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = fileNameFor(this.design);
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();

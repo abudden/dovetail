@@ -279,8 +279,8 @@ choices along the way will be offered as mock-ups for review first.
   they stay attached when edited in Nodus.  As Nodus does itself, each group
   holds its description and is also drawn with ordinary SVG (lines,
   arrowheads, text), so the file looks right in a browser or Inkscape too.
-* **DXF:** the same outlines (R12 `LINE`/`LWPOLYLINE` entities on layers,
-  millimetres), with dimensions as plain lines and text.
+* **DXF:** the same outlines (R12 `LINE` and closed `POLYLINE` entities on
+  layers, millimetres), with dimensions as plain lines and text.
 * **STEP:** AP214 solids of the corner, or of the whole box when the board
   lengths are given, each board a named, coloured part.
 
