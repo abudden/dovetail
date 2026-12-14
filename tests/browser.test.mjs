@@ -209,6 +209,27 @@ test('the 2D view pans, zooms and fits', { skip }, async () => {
     await page.close();
 });
 
+test('a tip on start-up points at the full-window button (issue 49)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const tip = page.locator('.dt-tip');
+    await page.waitForFunction(() => document.querySelector('.dt-tip').classList.contains('dt-show'));
+    assert.match(await tip.textContent(), /make the designer bigger/);
+    // Below the button, with its arrow under the button's middle
+    const button = await page.locator('.dt-btn[title^="Fill the browser window"]').boundingBox();
+    const box = await tip.boundingBox();
+    assert.ok(box.y > (button.y + button.height));
+    const arrow = await tip.evaluate((e) => parseFloat(e.style.getPropertyValue('--dt-tip-arrow')));
+    assert.ok(Math.abs((box.x + arrow) - (button.x + (button.width / 2))) < 1.5);
+    // ... and inside the application
+    const root = await page.locator('.dt-root').boundingBox();
+    assert.ok((box.x + box.width) <= (root.x + root.width));
+    // Pressing a button hides it (here the full-window button itself)
+    await page.locator('.dt-btn[title^="Fill the browser window"]').click();
+    assert.equal(await tip.evaluate((e) => e.classList.contains('dt-show')), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('fits a phone screen', { skip }, async () => {
     const { page, errors } = await openPage(false, { width: 390, height: 844 });
     const box = await page.locator('#dovetail').boundingBox();
