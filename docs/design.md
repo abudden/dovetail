@@ -80,7 +80,7 @@ taper.
 **Chosen:** (issue 21) two buttons on the Layout tab, "Whole mm" and "Half
 mm", move every boundary between the pins and tails to the nearest mark of
 a rule (`roundLayout` in `src/dt_layout.js`).  The marks are measured from
-the edge the marking out starts from (the Export tab's setting), so the
+the edge the marking out starts from (the export window's setting), so the
 marking-out list's positions are all whole (or half) millimetres.  This
 really changes the design: the layout becomes a custom one with the new
 widths, which is one step to undo.  The ends of the span (the board's
@@ -189,6 +189,30 @@ consistent with undo and normalisation).
 **What follows:** later tabs (Edges, Decoration, Export) are panels of the
 same controls; new design fields need a default and limits in
 `normaliseDesign` and nothing else to work with undo, files and autosave.
+
+### The toolbar and the export window
+
+**Chosen:** (issue 26) the toolbar runs New and Export (the most used),
+then Undo and Redo, the 2D and 3D views and their options, and last, Open
+and Download.  Those two are the least used, because the browser remembers
+the design.  Then comes the gap before the help and the window controls.
+The Export button (or the E key) opens a window over the whole
+application, with the export settings, the downloads and the marking-out
+list as it stands.  It replaces the Export tab: exporting is then one
+click from wherever the user is, and the four tabs that remain are all
+about the joint itself.  The window shades the application behind it and
+takes its clicks, and it closes with its × button, Esc or a click on the
+shading.  Its settings change the design like any other control (and can
+be undone).
+
+**Alternatives:** keeping the Export tab as well as the window (two places
+for the same settings); a menu dropping down from the button, with one
+item per file (no room for the settings or the list); the browser's own
+`<dialog>` element (simpler focus handling, but harder to keep within the
+application when it fills the screen, and open to the page's own styles).
+
+**What follows:** the window is the place for any new export or export
+setting.
 
 ## Files, autosave and presets
 
@@ -476,7 +500,8 @@ drawn (true shapes).  The STEP export writes the mapped solids.
 
 ## Exports (marking-out list, SVG and DXF)
 
-The Export tab (`dt_panels.js`) shows the marking-out list as it stands,
+The export window (`dt_export_window.js`, its contents built by
+`dt_panels.js`) shows the marking-out list as it stands,
 with buttons to copy it and to download it, the SVG and the DXF.  Its
 settings (`export` in the design: the edge measured from, whether to give
 the baseline positions, how to dimension the drawings) are part of the
@@ -532,7 +557,7 @@ DXF version (more to write, and nothing needed from it).
 
 ## STEP export
 
-The Export tab's STEP buttons write the corner, or the whole box (when the
+The export window's STEP buttons write the corner, or the whole box (when the
 box's shape allows one, as for the 3D view), as an AP214 STEP file
 (`dt_export_step.js`).  manifold-3d is loaded for it if the 3D view hasn't
 been shown.

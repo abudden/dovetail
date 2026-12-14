@@ -15,6 +15,9 @@ export const ICONS = {
     open: svg('<path d="M3 7V5h6l2 2h8v3"/><path d="M3 7v12h15l3-9H6l-3 9"/>'),
     // An arrow down into a tray: save (download) the design
     save: svg('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v5h16v-5"/>'),
+    // A sheet with an arrow leaving it: export (the marking-out list,
+    // drawings and 3D model)
+    export: svg('<path d="M13 4H5v16h14v-7"/><path d="M12 12l8-8M15 4h5v5"/>'),
     // Curved arrows: undo and redo
     undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
     redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),

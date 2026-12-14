@@ -18,7 +18,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 * Double dovetails: a contrasting inlay lining each socket in the pin board.
 * Angled boxes: corners of any angle in plan (or a box of 3 to 12 sides), and boards that lean outwards as in a hopper.
 * Help: a ? button (or the ? key) opens a help panel over the drawing, with topics on getting started, layouts, joints and boxes, the 3D view, exports and keys; on the first visit a welcome card gives the four steps of making a design.
-* Exports (the Export tab): a marking-out list (positions along the board ends, from the top or bottom edge, optionally along the baseline) to copy or download; the full-size drawing with dimensions as a Nodus SVG or a DXF; and the boards as solids in a STEP file (the corner or the whole box), named and coloured, for CAD programs.
+* Exports (the toolbar's Export button, or E): a marking-out list (positions along the board ends, from the top or bottom edge, optionally along the baseline) to copy or download; the full-size drawing with dimensions as a Nodus SVG or a DXF; and the boards as solids in a STEP file (the corner or the whole box), named and coloured, for CAD programs.
 * The 3D view: the boards as solids (one corner, or the whole box), which can be shown apart; rotate, pan and zoom as in the STEP Viewer (SolidWorks-style), and a 3Dconnexion SpaceMouse can be used (in the 2D view too, to pan and zoom).
 * The controls: the layout strip (drag the boundaries between pins and tails, select one to type its width or lock it), the Boards, Joint and Layout tabs, and presets; undo and redo; saving and opening design files, and the design is remembered by the browser between visits.  When the application fills a wide window, the controls go beside the drawing.
 
@@ -50,6 +50,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_export_text.js` | The marking-out list (no browser dependencies) |
 | `dt_export_sheet.js` | The drawing sheet for the SVG and DXF: the 2D drawing, full size, with title and dimensions (no browser dependencies) |
 | `dt_export_svg.js`, `dt_export_dxf.js` | The drawing as a Nodus SVG and as a DXF (no browser dependencies) |
+| `dt_export_window.js` | The export window: the export settings, downloads and marking-out list, over the application |
 | `dt_help.js` | The help panel and the first-visit welcome card |
 | `dt_brep.js` | A solid's triangles as flat faces bounded by loops of edges, for the STEP export (no browser dependencies) |
 | `dt_export_step.js` | The boards as a STEP file (AP214): an assembly of solids (no browser dependencies) |
