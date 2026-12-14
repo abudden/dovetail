@@ -21,6 +21,7 @@ import { createView2D } from './dt_view2d.js';
 import { History } from './dt_history.js';
 import { FORM_CSS } from './dt_form.js';
 import { Panels, PANELS_CSS } from './dt_panels.js';
+import { Help, HELP_CSS } from './dt_help.js';
 import { LayoutStrip, STRIP_CSS } from './dt_strip.js';
 import { PresetBar, PRESETS_CSS, applyPreset } from './dt_presets.js';
 import { loadSetting, saveSetting } from './dt_storage.js';
@@ -60,6 +61,7 @@ export class App {
         addStyles('strip', STRIP_CSS);
         addStyles('presets', PRESETS_CSS);
         addStyles('app', APP_CSS);
+        addStyles('help', HELP_CSS);
 
         // The design being worked on: the one saved in the browser last
         // time, if there is one (and it can be read), or a new one
@@ -92,6 +94,8 @@ export class App {
         this.toast = element('div', 'dt-toast', this.view);
         this.toast.setAttribute('role', 'alert');
         this.toast.hidden = true;
+        // The help panel, and the welcome card on the first visit
+        this.help = new Help(this.view, () => this.updateButtons());
 
         // The controls: the layout strip, the settings tabs and the presets
         this.controls = element('div', 'dt-controls', this.body);
@@ -207,6 +211,7 @@ export class App {
         // Everything else goes before this spacer, on the left; the window
         // controls stay on the right
         this.toolbarFeatures = element('span', 'dt-spacer', this.toolbar);
+        this.addButton('help', 'toolbar.help', () => this.help.toggle());
         this.addButton('fullWindow', 'toolbar.fullWindow', () => this.toggleFullWindow());
         this.addButton('fullScreen', 'toolbar.fullScreen', () => this.toggleFullScreen());
     }
@@ -230,6 +235,7 @@ export class App {
         this.setPressed(this.buttons.wholeBox, this.mode3d.whole);
         this.setPressed(this.buttons.apart, this.mode3d.apart);
         this.setPressed(this.buttons.seeThrough, this.mode3d.seeThrough);
+        this.setPressed(this.buttons.help, this.help.isOpen);
         const full = this.root.classList.contains('dt-fullwindow');
         this.buttons.fullWindow.classList.toggle('dt-active', full);
         this.setButtonTitle(this.buttons.fullWindow, full ? 'toolbar.exitFullWindow' : 'toolbar.fullWindow');
@@ -518,6 +524,12 @@ export class App {
         if (typing) {
             return;
         }
+        // The help (from anywhere in the application but a box)
+        if ((e.key === '?') && (!ctrl) && (!e.altKey)) {
+            this.help.toggle();
+            e.preventDefault();
+            return;
+        }
         if (ctrl && (e.key.toLowerCase() === 'z')) {
             if (e.shiftKey) {
                 this.redo();
@@ -539,7 +551,10 @@ export class App {
             return;
         }
         if (e.key === 'Escape') {
-            if (this.selected !== null) {
+            if (this.help.isOpen) {
+                this.help.close();
+            }
+            else if (this.selected !== null) {
                 this.select(null);
             }
             else if (this.root.classList.contains('dt-fullwindow')) {

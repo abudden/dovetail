@@ -33,6 +33,8 @@ export const ICONS = {
     // A window with a smaller frame inside it
     fullWindow: svg('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 9V8h3M17 9V8h-3M7 15v1h3M17 15v1h-3"/>'),
     // Corners pointing outwards, and inwards to exit
+    // A question mark in a circle
+    help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><path d="M12 17h.01"/>'),
     fullScreen: svg('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>'),
     exitFull: svg('<path d="M8 3v5H3M21 8h-5V3M16 21v-5h5M3 16h5v5"/>'),
 };
