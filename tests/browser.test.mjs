@@ -405,6 +405,41 @@ test('the 3D mouse pans and zooms the 2D view, as well as the 3D view (issue 18)
     await page.close();
 });
 
+test('rounding the layout to the rule\'s marks: previewed, then applied (issue 21)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.evaluate(() => {
+        const app = window.dovetailDesigner;
+        app.change((d) => { d.boards.width = 101.3; d.layout.tails = 5; });
+        app.history.endGroup();
+    });
+    await page.locator('.dt-tab[data-tab="layout"]').click();
+    const ticks = () => page.locator('.dt-svg .dt-dim-text').allTextContents();
+    const before = await ticks();
+    assert.ok(before.includes('19.5'));
+    // Pointing at the button previews it, without changing the design
+    await page.locator('.dt-round button[data-step="1"]').hover();
+    assert.match(await page.locator('.dt-chip-preview').textContent(), /1 mm mark.*0\.46 mm/);
+    const previewed = await ticks();
+    assert.ok(previewed.includes('19.0') && (!previewed.includes('19.5')));
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.design.layout.mode), 'equal');
+    // ... and moving away goes back
+    await page.mouse.move(5, 5);
+    assert.equal(await page.locator('.dt-chip-preview').count(), 0);
+    assert.deepEqual(await ticks(), before);
+    // Clicking applies it: a custom layout on the marks, one step to undo
+    await page.locator('.dt-round button[data-step="1"]').click();
+    await page.mouse.move(5, 5);
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.design.layout.mode), 'custom');
+    assert.deepEqual(await ticks(), previewed);
+    // Now on the marks, both buttons are disabled (half millimetres too)
+    assert.equal(await page.locator('.dt-round button[data-step="1"]').isDisabled(), true);
+    assert.equal(await page.locator('.dt-round button[data-step="0.5"]').isDisabled(), true);
+    await page.evaluate(() => window.dovetailDesigner.undo());
+    assert.deepEqual(await ticks(), before);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('presets change the layout but keep the boards', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-preset', { hasText: 'Tails at edges' }).click();

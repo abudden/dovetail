@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import {
+    roundLayout,
     layoutFor, generateElements, fitElements, jointDepth, jointTaper, pinWidthForChisel,
     toCustom, moveBoundary, setElementWidth, setElementLocked, mirrorIndex,
     pinOutline, setPinShape,
@@ -334,4 +335,59 @@ test('double dovetails: a warning if the inlay leaves nothing of a tail', () => 
     // ... and a thin one isn't
     const thin = layoutFor(design({ ...base, double: { enabled: true, inlay: 0.2 } }));
     assert.ok(!thin.warnings.some((w) => (w.key === 'layout.warning.inlay')));
+});
+
+// ---- Rounding to the rule's marks (issue 21) ----
+
+const onMarks = (positions, step) => positions.every((p) => (Math.abs((p / step) - Math.round(p / step)) < 1e-6));
+
+test('rounding moves every boundary to the nearest whole or half millimetre', () => {
+    const d = design({ boards: { width: 101.3 }, layout: { tails: 5 } });
+    const before = layoutFor(d);
+    for (const step of [1, 0.5]) {
+        const result = roundLayout(d, step);
+        const after = layoutFor(normaliseDesign(result.design));
+        // Really changed: a custom layout with the boundaries on the marks
+        assert.equal(result.design.layout.mode, 'custom');
+        assert.ok(onMarks(after.boundaries, step));
+        assert.ok(!onMarks(before.boundaries, step));
+        // Each the nearest mark, so none moves more than half a step
+        after.boundaries.forEach((b, i) => assert.ok(Math.abs(b - before.boundaries[i]) <= ((step / 2) + 1e-9)));
+        assert.ok(result.moved > 0);
+        assert.ok(result.moved <= (step / 2));
+        // The same pins and tails, filling the same width
+        assert.equal(after.elements.length, before.elements.length);
+        assert.ok(Math.abs(sum(after.elements) - 101.3) < 1e-6);
+        // Rounding again changes nothing
+        assert.equal(roundLayout(normaliseDesign(result.design), step).moved, 0);
+    }
+});
+
+test('rounding measures from the edge the marking out starts from', () => {
+    const d = design({ boards: { width: 101.3 }, layout: { tails: 5 }, export: { from: 'bottom' } });
+    const after = layoutFor(normaliseDesign(roundLayout(d, 1).design));
+    assert.ok(onMarks(after.boundaries.map((b) => (101.3 - b)), 1));
+    assert.ok(!onMarks(after.boundaries, 1));
+});
+
+test('rounding keeps the mitres, pin shapes and locks, and refuses to lose a pin', () => {
+    // A mitred top edge: the layout starts at the mitre's end, which stays put
+    const mitred = design({ edges: { top: { treatment: 'mitre', mitreWidth: 6.3 } } });
+    const span = layoutFor(mitred).span;
+    const rounded = layoutFor(normaliseDesign(roundLayout(mitred, 1).design));
+    assert.equal(rounded.span.start, span.start);
+    assert.ok(onMarks(rounded.boundaries.filter((b) => (b > span.start)), 1));
+    // A pin's own depth and lock are kept
+    const custom = design({ layout: { mode: 'custom', elements: [
+        { kind: 'pin', width: 4.3 }, { kind: 'tail', width: 25.4 }, { kind: 'pin', width: 4.6, depth: 5, locked: true },
+        { kind: 'tail', width: 25.4 }, { kind: 'pin', width: 4.3 },
+    ] }, boards: { width: 64 } });
+    const kept = roundLayout(custom, 1).design.layout.elements[2];
+    assert.equal(kept.depth, 5);
+    assert.equal(kept.locked, true);
+    // Pins too fine for the marks would vanish: no rounding
+    const fine = design({ layout: { mode: 'custom', elements: [
+        { kind: 'pin', width: 2.6 }, { kind: 'tail', width: 0.3 }, { kind: 'pin', width: 2.4 },
+    ] }, boards: { width: 5.3 } });
+    assert.equal(roundLayout(fine, 1), null);
 });

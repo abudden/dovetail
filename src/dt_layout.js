@@ -431,6 +431,57 @@ export function toCustom(design) {
     return { ...design, layout: { ...design.layout, mode: 'custom', elements } };
 }
 
+// ---------------------------------------------------------------------------
+// Rounding to the rule's marks (issue 21)
+// ---------------------------------------------------------------------------
+
+// The steps the layout can be rounded to: whole and half millimetres
+export const ROUND_STEPS = [1, 0.5];
+
+// The layout with every boundary between the pins and tails moved to the
+// nearest mark of a rule marked every step mm, measured from the edge the
+// marking out starts from (design.export.from: the top edge, or the bottom
+// edge, from which the positions are measured in the other direction), so
+// that the joint can be marked out with the rule.  This really changes the
+// widths, not just how they're shown.  The ends of the span (the board's
+// edges, or the ends of any mitres) stay where they are, and so does
+// everything else about each pin and tail (its lock, depth and square
+// side).  Locks don't stop a boundary moving: a locked width that isn't
+// a whole number of marks couldn't be kept.
+// Returns { design (the rounded design, with a custom layout), moved (the
+// largest distance any boundary moves, mm) }, or null if a pin or tail
+// would vanish (two boundaries rounding to the same mark).
+export function roundLayout(design, step) {
+    const layout = layoutFor(design);
+    const { width } = design.boards;
+    const fromBottom = (design.export.from === 'bottom');
+    // A position (mm from the top edge) moved to the nearest mark
+    const toMark = (p) => {
+        const measured = fromBottom ? (width - p) : p;
+        const marked = Math.round((measured / step) + EPSILON) * step;
+        return fromBottom ? (width - marked) : marked;
+    };
+    const original = [layout.span.start].concat(layout.boundaries, [layout.span.end]);
+    const rounded = [layout.span.start].concat(layout.boundaries.map(toMark), [layout.span.end]);
+    let moved = 0;
+    const widths = [];
+    for (let i = 0; i < (rounded.length - 1); i++) {
+        moved = Math.max(moved, Math.abs(rounded[i] - original[i]));
+        // (Kept to a millionth of a millimetre, so that the sums come out)
+        const w = Math.round((rounded[i + 1] - rounded[i]) * 1e6) / 1e6;
+        if (w < EPSILON) {
+            return null;
+        }
+        widths.push(w);
+    }
+    const custom = toCustom(design);
+    const elements = custom.layout.elements.map((e, i) => ({ ...e, width: widths[i] }));
+    return {
+        design: { ...custom, layout: { ...custom.layout, elements } },
+        moved: Math.round(moved * 1e6) / 1e6,
+    };
+}
+
 // The index of the element that mirrors element i about the centre
 export function mirrorIndex(count, i) {
     return (count - 1) - i;
