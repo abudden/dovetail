@@ -4,7 +4,14 @@
 // (Nodus's userguide/file-format.md), which any SVG viewer shows too.  No
 // browser dependencies.
 //
-//   * One page, sized to the drawing; 1 SVG unit = 1 mm, at full size.
+//   * One page: a paper size (design.export.page and orientation, A4
+//     landscape unless changed) with the drawing at the largest scale
+//     that fits (1:1 if it does), or (page 'fit') sized to the drawing at
+//     full size; 1 SVG unit = 1 mm on the page.  A page drawn to scale
+//     has nodus:scale, as Nodus Draw writes it (drawing millimetres per
+//     page millimetre: 5 for 1:5), so that Nodus shows the dimensions
+//     (and any lengths measured) at their real sizes; the page says its
+//     scale too.
 //   * Three layers (Inkscape layers, which Nodus and Inkscape read):
 //     Outlines (the boards' faces, the edge view, the fold and saw lines),
 //     Text (title and labels) and Dimensions.
@@ -188,6 +195,8 @@ export function nodusSvg(design) {
 
     const w = n(sheet.width);
     const h = n(sheet.height);
+    // (Left out at full size, as Nodus does)
+    const scaleAttribute = (sheet.scale === 1) ? '' : ` nodus:scale="${n(sheet.scale)}"`;
     const settings = { generated: true, settings: { grid: { spacing: 5 } } };
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -199,7 +208,7 @@ export function nodusSvg(design) {
         `    <nodus:document version="1">${escapeText(JSON.stringify(settings))}</nodus:document>`,
         '  </metadata>',
         `  <g id="page-1" nodus:role="page" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.page'))}"`,
-        `     nodus:auto-name="false" nodus:width="${w}" nodus:height="${h}">`,
+        `     nodus:auto-name="false" nodus:width="${w}" nodus:height="${h}"${scaleAttribute}>`,
         `    <g id="layer-outlines" inkscape:groupmode="layer" inkscape:label="${escapeXml(t('sheet.layer.outlines'))}">`,
         ...outlines,
         '    </g>',

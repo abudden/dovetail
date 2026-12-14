@@ -845,6 +845,45 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     await page.close();
 });
 
+test('the SVG\'s page size and orientation, with the scale it will be drawn at (issue 37)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    const tab = page.locator('.dt-panel[data-tab="export"]');
+    const select = tab.locator('#dt-field-export-page');
+    const orientation = tab.locator('.dt-field', { hasText: 'Orientation' });
+    const note = tab.locator('.dt-note');
+    // A4 landscape, full size, by default; the sizes in order
+    assert.equal(await select.inputValue(), 'A4');
+    assert.deepEqual(await select.locator('option').allTextContents(),
+        ['Fit drawing', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'US Letter']);
+    assert.equal(await orientation.locator('button', { hasText: 'Landscape' }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await note.textContent(), 'The SVG drawing is full size (1:1)');
+    // Portrait: the default joint no longer fits across at full size
+    await orientation.locator('button', { hasText: 'Portrait' }).click();
+    assert.equal((await design(page)).export.orientation, 'portrait');
+    assert.equal(await note.textContent(), 'The SVG drawing is at 1:2 to fit the page');
+    // The downloaded SVG is on that page, at that scale
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        tab.locator('button', { hasText: 'Download SVG' }).click(),
+    ]);
+    const svg = readFileSync(await download.path(), 'utf8');
+    assert.match(svg, /width="210mm" height="297mm"/);
+    assert.match(svg, /nodus:scale="2"/);
+    assert.match(svg, />Scale 1:2</);
+    // Fit drawing: no orientation, full size
+    await select.selectOption('fit');
+    assert.equal(await orientation.isVisible(), false);
+    assert.equal(await note.textContent(), 'The SVG drawing is full size (1:1)');
+    // Too small for anything: a warning
+    await select.selectOption('A6');
+    await orientation.locator('button', { hasText: 'Landscape' }).click();
+    assert.match(await note.textContent(), /doesn't fit this page, even at 1:\d+/);
+    assert.ok(await note.evaluate((e) => e.classList.contains('dt-warning')));
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('the Export tab has the same settings and downloads as the window', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-tab', { hasText: 'Export' }).click();
@@ -861,7 +900,7 @@ test('the Export tab has the same settings and downloads as the window', { skip 
     // Each label still belongs to its own box (the ids differ)
     const ids = await page.locator('[id^="dt-field-export-"]').evaluateAll((els) => els.map((e) => e.id));
     assert.equal(new Set(ids).size, ids.length);
-    assert.deepEqual(ids.sort(), ['dt-field-export-dimensions', 'dt-field-export-dimensions-window']);
+    assert.deepEqual(ids.sort(), ['dt-field-export-dimensions', 'dt-field-export-dimensions-window', 'dt-field-export-page', 'dt-field-export-page-window']);
     // The tab's downloads work as the window's do
     await page.keyboard.press('Escape');
     const [download] = await Promise.all([

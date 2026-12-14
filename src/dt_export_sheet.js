@@ -1,10 +1,12 @@
 // dt_export_sheet.js
 //
 // The exported drawing (SVG and DXF), laid out on a sheet: the 2D view's
-// drawing (dt_drawing.js) at full size, moved onto a page with a margin, a
-// title at the top and the dimensions (design.export.dimensions) below the
-// tail board.  The SVG and DXF exports both write this, so they match.  No
-// browser dependencies.
+// drawing (dt_drawing.js), moved onto a page with a margin, a title at the
+// top and the dimensions (design.export.dimensions) below the tail board.
+// The SVG and DXF exports both write this, so they match, except that the
+// SVG's page can be a paper size (issue 37), the drawing then being drawn
+// to the largest scale that fits; the DXF is always at full size on a
+// page sized to fit.  No browser dependencies.
 //
 // Coordinates are millimetres on the page, x to the right and y down (as
 // SVG; the DXF export turns them up the other way).
@@ -25,9 +27,11 @@ import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 import { angleText, styleName } from './dt_names.js';
 
 const MARGIN = 15;              // round everything (mm)
+const PAPER_MARGIN = 10;        // round everything on a paper size (issue 37)
 const TITLE_SIZE = 5;           // the title's text height (mm)
 const TEXT_SIZE = 3.528;        // other text (10 pt)
 const TITLE_SPACE = 18;         // room for the title above the drawing
+const PAPER_TITLE_SPACE = 15;   // the same on a paper size
 const FIRST_ROW = 10;           // the first row of dimensions below the drawing
 const ROW = 7.5;                // between rows of dimensions
 const LABEL_GAP = 4;            // between a label and what it labels
@@ -42,29 +46,145 @@ const SYMBOL_DIAMETER = 10;     // the large circle, and the cone's large end
 const SYMBOL_GAP = 5;           // between the two views
 const SYMBOL_OVER = 2;          // how far the centre lines run past the outlines
 
+// The paper sizes (mm, portrait: width, height), as Nodus Draw has them:
+// the ISO A sizes, then US Letter
+export const PAPER_SIZES = {
+    A0: [841, 1189],
+    A1: [594, 841],
+    A2: [420, 594],
+    A3: [297, 420],
+    A4: [210, 297],
+    A5: [148, 210],
+    A6: [105, 148],
+    letter: [215.9, 279.4],
+};
+// The scales a drawing is made at on a paper size (drawing millimetres
+// per page millimetre: 2 is 1:2), the first that fits being chosen: never
+// enlarged, and only the usual reducing scales (as Nodus Draw's)
+export const DRAWING_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+
+// A scale as text, as Nodus Draw writes it: "1:n" (or "n:1" for an
+// enlargement, which isn't used here)
+export function scaleText(scale) {
+    if (scale >= 1) {
+        return '1:' + String(Number(scale.toFixed(2)));
+    }
+    return String(Number((1 / scale).toFixed(2))) + ':1';
+}
+
+// The page for a design's export settings: { width, height } (mm), or
+// null for 'fit' (a page sized to the drawing)
+export function paperFor(page, orientation) {
+    const size = PAPER_SIZES[page];
+    if (!size) {
+        return null;
+    }
+    const [short, long] = size;
+    return (orientation === 'portrait') ? { width: short, height: long } : { width: long, height: short };
+}
+
+// The estimated width of some text (about half the text's height a
+// character, about right for the usual fonts; bold a little wider)
+function textWidth(text, size, bold) {
+    return text.length * size * (bold ? 0.55 : 0.5);
+}
+
+// Splits text into lines no wider than width (at spaces; a word longer
+// than the width gets a line of its own)
+function wrapText(text, size, width) {
+    const words = text.split(' ');
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+        const next = (line === '') ? word : (line + ' ' + word);
+        if ((line !== '') && (textWidth(next, size, false) > width)) {
+            lines.push(line);
+            line = word;
+        }
+        else {
+            line = next;
+        }
+    }
+    lines.push(line);
+    return lines;
+}
+
 // The sheet for a design:
 //   width, height   the page (mm)
+//   scale           drawing millimetres per page millimetre (1: full
+//                   size; 2: 1:2): the drawing's geometry is made smaller
+//                   by it, but the text and the gaps between the rows of
+//                   dimensions aren't, and the dimensions' values are the
+//                   real sizes
 //   shapes          the drawing's shapes (dt_drawing.js), moved onto the page
 //   lines           its lines (fold, saw)
-//   texts           [{ id, text, x, y, size, anchor ('start' | 'middle'), bold }]
-//                   (x, y: the baseline's start, middle or end)
+//   texts           [{ id, text, x, y, size, anchor ('start' | 'middle' |
+//                   'end'), bold }] (x, y: the baseline's start, middle or
+//                   end)
 //   dimensions      [{ id, from: [x, y], to: [x, y], y (the dimension
-//                   line), value }]: horizontal
+//                   line), value (the real size) }]: horizontal
 //   projection      the third-angle projection symbol: { circles: [{ cx,
 //                   cy, r }], outline (the cone's side view, a closed
 //                   polygon), centreLines: [[p, q]] }, with its caption in
 //                   texts
 //   double          true for double dovetails (their colours)
-export function sheetFor(design) {
-    const drawing = drawingFor(design);
-    const maps = faceMaps(cornerGeometry(design));
-    const width = design.boards.width;
-    const b = drawing.bounds;
+//
+// page: the page size: design.export.page ('fit', a paper size, or
+// 'letter') unless given (the DXF is always 'fit': CAD programs have
+// their own pages).  On a paper size (in design.export.orientation), the
+// drawing is made at the first of DRAWING_SCALES at which it fits (see
+// below if none does).
+export function sheetFor(design, page = design.export.page) {
+    const paper = paperFor(page, design.export.orientation);
+    // (The drawing and the end line are worked out once, whatever the
+    // scales tried)
+    const parts = {
+        drawing: drawingFor(design),
+        maps: faceMaps(cornerGeometry(design)),
+        endLine: jointShape(design).endLine,
+    };
+    if (paper === null) {
+        return layoutSheet(design, parts, 1, null);
+    }
+    const tried = [];
+    for (const scale of DRAWING_SCALES) {
+        const sheet = layoutSheet(design, parts, scale, paper);
+        if (sheet.fits) {
+            return sheet;
+        }
+        tried.push(sheet);
+    }
+    // Nothing fits (the paper is too small for the title and the text
+    // round the drawing, which aren't made smaller): the first scale at
+    // which making it smaller makes little more difference (within GRID,
+    // 5 mm, of the least it runs off the page)
+    const least = Math.min(...tried.map((sheet) => sheet.overflow));
+    return tried.find((sheet) => (sheet.overflow <= (least + GRID)));
+}
 
-    // ---- The dimensions, in the drawing's coordinates ----
+// The sheet at a scale, on a page of a fixed size (paper: { width, height
+// }) or (paper null) on one sized to fit; fits: whether the drawing fits
+// on the page (always true when the page is sized to fit).  parts: the
+// design's drawing, face maps and end line (sheetFor)
+function layoutSheet(design, parts, scale, paper) {
+    const { drawing, maps, endLine } = parts;
+    // (A narrower margin on paper, leaving more room for the drawing: a
+    // printer's own margin is usually 5 mm or less)
+    const margin = (paper === null) ? MARGIN : PAPER_MARGIN;
+    const width = design.boards.width;
+    // The drawing's geometry made smaller by the scale (text sizes and
+    // the gaps between rows aren't: they stay readable on the page)
+    const shrink = ([x, y]) => [x / scale, y / scale];
+    const b = {
+        minX: drawing.bounds.minX / scale,
+        minY: drawing.bounds.minY / scale,
+        maxX: drawing.bounds.maxX / scale,
+        maxY: drawing.bounds.maxY / scale,
+    };
+
+    // ---- The dimensions, in the drawing's coordinates (shrunk) ----
     // The end line on the tail board's face, mapped as the drawing is
-    const endLine = jointShape(design).endLine;
-    const onEndLine = (p) => mapPoint(maps.tail, [p, endLine]);
+    const onEndLine = (p) => shrink(mapPoint(maps.tail, [p, endLine]));
     const marks = [0].concat(drawing.dimensions.ticks, [width]);
     const below = b.maxY;
     const raw = [];
@@ -85,18 +205,9 @@ export function sheetFor(design) {
     }
     const lowest = raw.reduce((y, d) => Math.max(y, d.y), below);
 
-    // ---- The page ----
-    // The tail board's label goes below the dimensions
-    const tailLabelY = lowest + LABEL_GAP + TEXT_SIZE + ((raw.length > 0) ? TEXT_SIZE : 0);
-    const contentWidth = b.maxX - b.minX;
-    // The projection symbol goes in the bottom right corner, below the
-    // dimensions, with its caption below it
-    const symbolTop = lowest + LABEL_GAP;
-    const captionY = symbolTop + SYMBOL_DIAMETER + LABEL_GAP + TEXT_SIZE;
-    const contentBottom = Math.max(tailLabelY, captionY) + 2;
-    // The title and the line below it, which the page must be wide
-    // enough for (their widths estimated at half their height a character,
-    // about right for the usual fonts)
+    // ---- The title ----
+    // The design's name and what it is, with the scale at the end of the
+    // line below the title ("full size", or e.g. "scale 1:5")
     const name = (design.name === '') ? t('sheet.untitled') : design.name;
     const title = t('sheet.title', { name });
     const subtitle = t('sheet.subtitle', {
@@ -105,31 +216,117 @@ export function sheetFor(design) {
         width: formatNumber(width, 1),
         tail: formatNumber(design.boards.tailThickness, 1),
         pin: formatNumber(design.boards.pinThickness, 1),
+        scale: (scale === 1) ? t('sheet.fullSize') : t('sheet.scale', { scale: scaleText(scale) }),
     });
-    const titleWidth = Math.max(title.length * TITLE_SIZE * 0.55, subtitle.length * TEXT_SIZE * 0.5);
-    const pageWidth = Math.ceil(((Math.max(contentWidth, titleWidth) + (2 * MARGIN)) / GRID) - 1e-9) * GRID;
+    // On a page sized to fit, the page is made wide enough for the title
+    // and the line below it; on paper, the line below it is wrapped to
+    // the page's width, and the title made smaller if need be
+    let titleSize = TITLE_SIZE;
+    let subtitleLines = [subtitle];
+    if (paper !== null) {
+        const room = paper.width - (2 * margin);
+        // (The title shares its line with the scale, at the right)
+        const scaleRoom = (scale === 1) ? 0 : (textWidth(t('sheet.scaleNote', { scale: scaleText(scale) }), TITLE_SIZE, true) + GRID);
+        titleSize = Math.min(TITLE_SIZE, (room - scaleRoom) / Math.max(1, title.length * 0.55));
+        subtitleLines = wrapText(subtitle, TEXT_SIZE, room);
+    }
+    // (Each line of the subtitle after the first moves the drawing down)
+    // (A little less room on paper, which is closer to full)
+    const titleSpace = ((paper === null) ? TITLE_SPACE : PAPER_TITLE_SPACE) + ((subtitleLines.length - 1) * 1.6 * TEXT_SIZE);
+
+    // ---- The page ----
+    // The tail board's label goes below the dimensions
+    const tailLabelY = lowest + LABEL_GAP + TEXT_SIZE + ((raw.length > 0) ? TEXT_SIZE : 0);
+    const contentWidth = b.maxX - b.minX;
+    // The projection symbol goes at the right, below the dimensions, with
+    // its caption below it (on paper, in the bottom right corner if it's
+    // clear of the drawing there: see below)
+    const symbolHeight = SYMBOL_DIAMETER + LABEL_GAP + TEXT_SIZE;
+    const captionWidth = textWidth(t('sheet.projection'), TEXT_SIZE, false);
+    const symbolWidth = Math.max((2 * SYMBOL_DIAMETER) + SYMBOL_GAP, captionWidth);
+    let symbolTop = lowest + LABEL_GAP;
     // Moves a point from the drawing onto the page: below the title, with
     // room for the pin board's label above it
     // (By whole millimetres, so that the drawing's corners stay on a
-    // millimetre grid)
-    const dx = Math.ceil(MARGIN - b.minX);
-    const dy = Math.ceil((MARGIN + TITLE_SPACE + LABEL_GAP + TEXT_SIZE) - b.minY);
-    const pageHeight = Math.ceil(((contentBottom + dy + MARGIN) / GRID) - 1e-9) * GRID;
+    // millimetre grid at full size)
+    const dx = Math.ceil(margin - b.minX);
+    const dy = Math.ceil((margin + titleSpace + LABEL_GAP + TEXT_SIZE) - b.minY);
     const move = ([x, y]) => [x + dx, y + dy];
+    // The room the drawing needs (not counting the title, which is fitted
+    // to the page instead)
+    const needWidth = Math.max(contentWidth, symbolWidth) + (2 * margin);
+    // (The symbol below the dimensions, and the drawing without it, on
+    // the page)
+    // (With a little to spare below on a page sized to fit)
+    const spare = (paper === null) ? 2 : 0;
+    const belowBottom = Math.max(tailLabelY, symbolTop + symbolHeight) + spare + dy;
+    const drawingBottom = tailLabelY + spare + dy;
+    let pageWidth;
+    let pageHeight;
+    let fits = true;
+    let overflow = 0;
+    if (paper === null) {
+        const titleWidth = Math.max(textWidth(title, TITLE_SIZE, true), textWidth(subtitle, TEXT_SIZE, false));
+        pageWidth = Math.ceil(((Math.max(contentWidth, titleWidth) + (2 * margin)) / GRID) - 1e-9) * GRID;
+        pageHeight = Math.ceil(((belowBottom + margin) / GRID) - 1e-9) * GRID;
+    }
+    else {
+        pageWidth = paper.width;
+        pageHeight = paper.height;
+        // The symbol in the page's bottom right corner if it's clear of
+        // the drawing there (beside it, or below it); otherwise below the
+        // dimensions, as on a page sized to fit
+        // (Clear of two boxes: the views with their labels, and the
+        // dimensions below them with the tail board's label, each with a
+        // gap round it)
+        const corner = {
+            minX: pageWidth - margin - symbolWidth,
+            minY: pageHeight - margin - symbolHeight - TEXT_SIZE,
+            maxX: pageWidth - margin,
+            maxY: pageHeight - margin,
+        };
+        const views = {
+            minX: b.minX + dx, minY: b.minY + dy,
+            maxX: b.maxX + dx, maxY: b.maxY + dy + LABEL_GAP + TEXT_SIZE,
+        };
+        const tailLabel = drawing.labels.find((label) => (label.key === 'view.tailBoard'));
+        const xs = raw.flatMap((d) => [d.from[0], d.to[0]]);
+        if (tailLabel) {
+            const half = textWidth(t(tailLabel.key), TEXT_SIZE, false) / 2;
+            xs.push((tailLabel.x / scale) - half, (tailLabel.x / scale) + half);
+        }
+        const stack = {
+            minX: Math.min(...xs) + dx, minY: b.maxY + dy,
+            maxX: Math.max(...xs) + dx, maxY: drawingBottom,
+        };
+        const apart = (p, q) => ((p.maxX + GRID) <= q.minX) || ((q.maxX + GRID) <= p.minX)
+            || ((p.maxY + LABEL_GAP) <= q.minY) || ((q.maxY + LABEL_GAP) <= p.minY);
+        const clear = (apart(corner, views) && ((xs.length === 0) || apart(corner, stack)));
+        const cornerTop = corner.minY + TEXT_SIZE;
+        if (clear) {
+            symbolTop = cornerTop - dy;
+        }
+        // How far the drawing runs off the page, if it does
+        const bottom = clear ? drawingBottom : belowBottom;
+        overflow = Math.max(0, needWidth - pageWidth, bottom - (pageHeight - margin));
+        fits = (overflow < 1e-9);
+    }
+    const captionY = symbolTop + SYMBOL_DIAMETER + LABEL_GAP + TEXT_SIZE;
 
-    const shapes = drawing.shapes.map((s, i) => ({ ...s, id: 'shape-' + String(i + 1), points: s.points.map(move) }));
-    const lines = drawing.lines.map((l, i) => ({ ...l, id: 'line-' + String(i + 1), points: l.points.map(move) }));
+    const shapes = drawing.shapes.map((sh, i) => ({ ...sh, id: 'shape-' + String(i + 1), points: sh.points.map((p) => move(shrink(p))) }));
+    const lines = drawing.lines.map((l, i) => ({ ...l, id: 'line-' + String(i + 1), points: l.points.map((p) => move(shrink(p))) }));
     const texts = [];
-    // The title: the design's name and what it is
-    texts.push({ id: 'title', text: title, x: MARGIN, y: MARGIN + TITLE_SIZE, size: TITLE_SIZE, anchor: 'start', bold: true });
-    texts.push({
-        id: 'subtitle',
-        text: subtitle,
-        x: MARGIN, y: MARGIN + TITLE_SIZE + (1.6 * TEXT_SIZE), size: TEXT_SIZE, anchor: 'start', bold: false,
+    texts.push({ id: 'title', text: title, x: margin, y: margin + TITLE_SIZE, size: titleSize, anchor: 'start', bold: true });
+    subtitleLines.forEach((line, k) => {
+        texts.push({
+            id: (k === 0) ? 'subtitle' : ('subtitle-' + String(k + 1)),
+            text: line,
+            x: margin, y: margin + TITLE_SIZE + ((k + 1) * 1.6 * TEXT_SIZE), size: TEXT_SIZE, anchor: 'start', bold: false,
+        });
     });
     // The drawing's labels
     drawing.labels.forEach((label, i) => {
-        let [x, y] = move([label.x, label.y]);
+        let [x, y] = move(shrink([label.x, label.y]));
         if (label.key === 'view.tailBoard') {
             y = tailLabelY + dy;
         }
@@ -145,7 +342,7 @@ export function sheetFor(design) {
     // view (two circles) on the left, the cone's side view on the right,
     // its small end towards them
     const r = SYMBOL_DIAMETER / 2;
-    const right = pageWidth - MARGIN;
+    const right = pageWidth - margin;
     const cy = symbolTop + dy + r;
     const coneLeft = right - SYMBOL_DIAMETER;
     const cx = coneLeft - SYMBOL_GAP - r;
@@ -157,7 +354,18 @@ export function sheetFor(design) {
             [[cx, cy - r - SYMBOL_OVER], [cx, cy + r + SYMBOL_OVER]],
         ],
     };
-    texts.push({ id: 'projection', text: t('sheet.projection'), x: (cx - r + right) / 2, y: captionY + dy, size: TEXT_SIZE, anchor: 'middle', bold: false });
+    // (Its caption centred below it, but kept inside the margin)
+    const captionX = Math.min((cx - r + right) / 2, right - (captionWidth / 2));
+    texts.push({ id: 'projection', text: t('sheet.projection'), x: captionX, y: captionY + dy, size: TEXT_SIZE, anchor: 'middle', bold: false });
+    // (issue 37) A drawing not at full size says its scale, large, at the
+    // top right, where a title block gives it (as well as at the end of
+    // the line below the title)
+    if (scale !== 1) {
+        texts.push({
+            id: 'scale', text: t('sheet.scaleNote', { scale: scaleText(scale) }),
+            x: pageWidth - margin, y: margin + TITLE_SIZE, size: TITLE_SIZE, anchor: 'end', bold: true,
+        });
+    }
     const dimensions = raw.map((d, i) => ({
         id: 'dimension-' + String(i + 1),
         from: move(d.from),
@@ -165,7 +373,10 @@ export function sheetFor(design) {
         y: d.y + dy,
         value: d.value,
     }));
-    return { width: pageWidth, height: pageHeight, shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE };
+    return {
+        width: pageWidth, height: pageHeight, scale, fits, overflow,
+        shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE,
+    };
 }
 
 // A dimension's value as text: one decimal place, trailing zeros left off

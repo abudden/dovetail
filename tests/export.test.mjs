@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { markingList } from '../src/dt_export_text.js';
-import { sheetFor } from '../src/dt_export_sheet.js';
+import { sheetFor, paperFor, scaleText, PAPER_SIZES } from '../src/dt_export_sheet.js';
 import { nodusSvg } from '../src/dt_export_svg.js';
 import { dxf } from '../src/dt_export_dxf.js';
 
@@ -90,7 +90,7 @@ test('the marking list notes lapped joints, lids and angled boxes', () => {
 // The drawing sheet
 
 test('the sheet fits the drawing within margins, on whole millimetres', () => {
-    const s = sheetFor(design());
+    const s = sheetFor(design(), 'fit');
     assert.equal(s.width % 5, 0);
     assert.equal(s.height % 5, 0);
     for (const shape of s.shapes) {
@@ -244,8 +244,9 @@ test('hidden pins and tails are dashed in both exports (issue 20)', () => {
 });
 
 test('the drawings carry the third-angle projection symbol (issue 28)', () => {
-    for (const d of [design(), design({ boards: { width: 60, tailThickness: 4, pinThickness: 4 }, export: { dimensions: 'chain' } })]) {
-        const s = sheetFor(d);
+    const designs = [design(), design({ boards: { width: 60, tailThickness: 4, pinThickness: 4 }, export: { dimensions: 'chain' } })];
+    for (const [d, page] of designs.flatMap((x) => [[x, 'fit'], [x, 'A4']])) {
+        const s = sheetFor(d, page);
         const { circles, outline } = s.projection;
         // Two concentric circles, the small one half the size
         assert.equal(circles.length, 2);
@@ -263,9 +264,20 @@ test('the drawings carry the third-angle projection symbol (issue 28)', () => {
         };
         close(height(left), 2 * circles[1].r);
         close(height(right), 2 * circles[0].r);
-        // On the page, in the bottom right, below every dimension
+        // On the page, in the bottom right: on a page sized to fit, below
+        // every dimension; on paper (issue 37), in the corner, clear of
+        // them (beside or below)
         assert.ok(right <= (s.width - 10));
-        assert.ok(Math.max(...s.dimensions.map((x) => x.y)) < (circles[0].cy - circles[0].r));
+        const top = circles[0].cy - circles[0].r;
+        const lowest = Math.max(...s.dimensions.map((x) => x.y));
+        if (page === 'fit') {
+            assert.ok(lowest < top);
+        }
+        else {
+            const rightmost = Math.max(...s.dimensions.flatMap((x) => [x.from[0], x.to[0]]));
+            assert.ok((lowest < top) || (rightmost < (circles[0].cx - circles[0].r)));
+            close(right, s.width - 10);
+        }
         assert.ok((circles[0].cy + circles[0].r) < s.height);
         // ... captioned
         const caption = s.texts.find((x) => (x.id === 'projection'));
@@ -276,7 +288,7 @@ test('the drawings carry the third-angle projection symbol (issue 28)', () => {
 });
 
 test('the page is wide enough for its title', () => {
-    const s = sheetFor(design({ boards: { width: 30, tailThickness: 3, pinThickness: 3 } }));
+    const s = sheetFor(design({ boards: { width: 30, tailThickness: 3, pinThickness: 3 } }), 'fit');
     const subtitle = s.texts.find((x) => (x.id === 'subtitle'));
     assert.ok(s.width >= ((subtitle.text.length * subtitle.size * 0.5) + 30));
 });
@@ -288,9 +300,152 @@ test('the DXF\'s text is ASCII, with other characters escaped', () => {
 });
 
 test('the export settings are read from files, with defaults for anything wrong', () => {
-    assert.deepEqual(normaliseDesign({}).export, { from: 'top', baseline: false, dimensions: 'edge' });
-    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain' } }).export,
-        { from: 'bottom', baseline: true, dimensions: 'chain' });
-    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7 } }).export,
-        { from: 'top', baseline: false, dimensions: 'edge' });
+    const defaults = { from: 'top', baseline: false, dimensions: 'edge', page: 'A4', orientation: 'landscape' };
+    assert.deepEqual(normaliseDesign({}).export, defaults);
+    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait' } }).export,
+        { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait' });
+    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7, page: 'B5', orientation: 'sideways' } }).export,
+        defaults);
+});
+
+// ---------------------------------------------------------------------------
+// Page sizes and scales (issue 37)
+
+// Every point of a sheet's drawing (shapes, lines, dimension ends)
+const sheetPoints = (s) => [
+    ...s.shapes.flatMap((x) => x.points),
+    ...s.lines.flatMap((x) => x.points),
+    ...s.dimensions.flatMap((x) => [x.from, x.to, [x.from[0], x.y]]),
+];
+
+test('the SVG\'s page is A4 landscape at full size by default (issue 37)', () => {
+    const d = design();
+    assert.equal(d.export.page, 'A4');
+    assert.equal(d.export.orientation, 'landscape');
+    const s = sheetFor(d);
+    assert.equal(s.width, 297);
+    assert.equal(s.height, 210);
+    assert.equal(s.scale, 1);
+    assert.ok(s.fits);
+    // At full size, the drawing is as on a page sized to fit, only moved
+    const fit = sheetFor(d, 'fit');
+    const a = s.shapes[0].points;
+    const b = fit.shapes[0].points;
+    close(a[1][0] - a[0][0], b[1][0] - b[0][0]);
+    close(a[1][1] - a[0][1], b[1][1] - b[0][1]);
+    // ... within the page's margins
+    for (const [x, y] of sheetPoints(s)) {
+        assert.ok((x >= 10) && (x <= (s.width - 10)) && (y >= 10) && (y <= (s.height - 10)), `${x}, ${y} on the page`);
+    }
+    // ... says it's full size, and the SVG has no scale
+    assert.match(s.texts.find((x) => (x.id === 'subtitle')).text, /millimetres, full size$/);
+    assert.equal(s.texts.find((x) => (x.id === 'scale')), undefined);
+    const svg = nodusSvg(d);
+    assert.match(svg, /width="297mm" height="210mm" viewBox="0 0 297 210"/);
+    assert.ok(!/nodus:scale=/.test(svg));
+});
+
+test('a drawing too big for the page is made smaller, at the first scale that fits (issue 37)', () => {
+    // A wide board on A4 landscape, then portrait (narrower still)
+    const wide = design({ boards: { width: 300 } });
+    const s = sheetFor(wide);
+    assert.equal(s.scale, 5);
+    assert.ok(s.fits);
+    assert.equal(sheetFor(wide, 'A3').scale, 2);
+    assert.equal(sheetFor(wide, 'A0').scale, 1);
+    // The geometry is made smaller by the scale, but the dimensions'
+    // values are the real sizes
+    const fit = sheetFor(wide, 'fit');
+    const a = s.shapes[0].points;
+    const b = fit.shapes[0].points;
+    close((a[2][1] - a[0][1]) * 5, b[2][1] - b[0][1]);
+    assert.deepEqual(s.dimensions.map((x) => x.value), fit.dimensions.map((x) => x.value));
+    for (const x of s.dimensions) {
+        close(Math.abs(x.to[0] - x.from[0]) * 5, x.value);
+    }
+    // ... and still on the page
+    for (const [x, y] of sheetPoints(s)) {
+        assert.ok((x >= 10) && (x <= (s.width - 10)) && (y >= 10) && (y <= (s.height - 10)), `${x}, ${y} on the page`);
+    }
+    // The text isn't made smaller
+    assert.equal(s.textSize, fit.textSize);
+    // Changing the orientation can change the scale
+    const portrait = design({ export: { orientation: 'portrait' } });
+    assert.equal(sheetFor(portrait).scale, 2);
+    assert.equal(sheetFor(portrait).width, 210);
+});
+
+test('a drawing at a scale says so, and Nodus is given the scale (issue 37)', () => {
+    const d = design({ boards: { width: 300 } });
+    const s = sheetFor(d);
+    const note = s.texts.find((x) => (x.id === 'scale'));
+    assert.equal(note.text, 'Scale 1:5');
+    assert.equal(note.anchor, 'end');
+    assert.ok(note.x <= s.width);
+    assert.match(s.texts.find((x) => (x.id === 'subtitle')).text, /millimetres, scale 1:5$/);
+    // Nodus's page scale: drawing millimetres per page millimetre
+    const svg = nodusSvg(d);
+    assert.match(svg, /nodus:role="page"[^>]*nodus:scale="5"/);
+    // ... and the dimensions' own text (for other programs) is the real size
+    assert.match(svg, />300<\/text>/);
+    // The scales are written as Nodus writes them
+    assert.equal(scaleText(1), '1:1');
+    assert.equal(scaleText(20), '1:20');
+    assert.equal(scaleText(1000), '1:1000');
+    assert.equal(scaleText(0.5), '2:1');
+});
+
+test('"Fit drawing" sizes the page to the drawing at full size; the DXF always does (issue 37)', () => {
+    const d = design({ boards: { width: 300 }, export: { page: 'fit' } });
+    const s = sheetFor(d);
+    assert.equal(s.scale, 1);
+    assert.equal(s.width % 5, 0);
+    assert.ok(s.width > 297);
+    assert.ok(!/nodus:scale=/.test(nodusSvg(d)));
+    // The DXF is at full size whatever the page
+    const onA4 = design({ boards: { width: 300 } });
+    const text = dxf(onA4);
+    assert.equal(text, dxf(d));
+});
+
+test('the paper sizes are the ISO A sizes and US Letter, either way round (issue 37)', () => {
+    assert.deepEqual(Object.keys(PAPER_SIZES), ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'letter']);
+    assert.deepEqual(paperFor('A4', 'portrait'), { width: 210, height: 297 });
+    assert.deepEqual(paperFor('A3', 'landscape'), { width: 420, height: 297 });
+    assert.deepEqual(paperFor('letter', 'landscape'), { width: 279.4, height: 215.9 });
+    assert.equal(paperFor('fit', 'landscape'), null);
+    // Every size gives a sheet of that size, with the projection symbol
+    // and the title on it
+    for (const page of Object.keys(PAPER_SIZES)) {
+        for (const orientation of ['landscape', 'portrait']) {
+            const s = sheetFor(design({ export: { page, orientation } }));
+            const paper = paperFor(page, orientation);
+            assert.equal(s.width, paper.width);
+            assert.equal(s.height, paper.height);
+            const right = Math.max(...s.projection.outline.map(([x]) => x));
+            assert.ok(right <= (s.width - 10), `${page} ${orientation}: the symbol on the page`);
+            assert.ok((s.projection.circles[0].cy + s.projection.circles[0].r) <= (s.height - 10));
+            // (A6 landscape is too small for the default joint's text and
+            // dimensions at any scale: the drawing is still made small)
+            if (s.fits) {
+                for (const [x, y] of sheetPoints(s)) {
+                    assert.ok((x >= 0) && (x <= s.width) && (y >= 0) && (y <= s.height), `${page} ${orientation}: ${x}, ${y}`);
+                }
+            }
+            else {
+                assert.ok(s.scale > 1);
+            }
+        }
+    }
+});
+
+test('on paper, the title is fitted to the page\'s width (issue 37)', () => {
+    const s = sheetFor(design({ name: 'A rather long name for a small box of dovetails', export: { page: 'A5', orientation: 'portrait' } }));
+    const room = s.width - 20;
+    for (const text of s.texts.filter((x) => x.id.startsWith('subtitle'))) {
+        assert.ok((text.text.length * text.size * 0.5) <= room, text.text);
+    }
+    assert.ok(s.texts.filter((x) => x.id.startsWith('subtitle')).length > 1);
+    const title = s.texts.find((x) => (x.id === 'title'));
+    assert.ok(title.size < 5);
 });

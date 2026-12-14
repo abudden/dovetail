@@ -268,6 +268,9 @@ export const FORM_CSS = `
     content: ''; flex: 1 1 12px; min-width: 12px; border-bottom: 1px dotted #b7bfca; transform: translateY(-3px);
 }
 .dt-field.dt-disabled .dt-field-label { opacity: 0.55; }
+/* (issue 37) A line of information below a field, e.g. the SVG drawing's scale */
+.dt-field.dt-note { display: block; margin-top: -2px; font-size: 12px; color: #7a8594; }
+.dt-field.dt-note.dt-warning { color: #b0451b; }
 .dt-field-input { display: inline-flex; align-items: center; gap: 4px; }
 .dt-root input.dt-number { width: 84px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; text-align: right; background: #fff; color: var(--dt-text); }
 .dt-root input.dt-number:disabled { background: #f2f4f7; color: #8a93a0; }

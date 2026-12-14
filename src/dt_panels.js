@@ -14,6 +14,7 @@ import { LIMITS } from './dt_model.js';
 import { cornerAngle } from './dt_corner.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
+import { sheetFor, scaleText } from './dt_export_sheet.js';
 import { dxf } from './dt_export_dxf.js';
 import { designStep } from './dt_export_step.js';
 import { loadManifold } from './dt_manifold.js';
@@ -30,6 +31,29 @@ function generated(ctx, d) {
         d.layout.mode = ctx.lastGeneratedMode();
         d.layout.elements = null;
     }
+}
+
+// (issue 37) A line below the page size saying the scale the SVG drawing
+// will be made at (worked out as the export does), and whether it fits
+function scaleNote(parent) {
+    const row = element('div', 'dt-field dt-note', parent);
+    row.setAttribute('aria-live', 'polite');
+    return {
+        row,
+        sync(design) {
+            const sheet = sheetFor(design);
+            if (!sheet.fits) {
+                row.textContent = t('export.scaleNoFit', { scale: scaleText(sheet.scale) });
+            }
+            else if (sheet.scale === 1) {
+                row.textContent = t('export.scaleFull');
+            }
+            else {
+                row.textContent = t('export.scaleReduced', { scale: scaleText(sheet.scale) });
+            }
+            row.classList.toggle('dt-warning', !sheet.fits);
+        },
+    };
 }
 
 export class Panels {
@@ -663,6 +687,35 @@ export class Panels {
             get: (d) => d.export.dimensions,
             set: (d, v) => { d.export.dimensions = v; },
         }));
+        // (issue 37) The SVG drawing's page: a paper size (the drawing at
+        // the largest scale that fits) or a page sized to the drawing
+        this.add(selectField(column, ctx, {
+            labelKey: 'export.page', hintKey: 'export.pageHint', idSuffix,
+            choices: [
+                { value: 'fit', labelKey: 'export.page.fit' },
+                { value: 'A0', labelKey: 'export.page.a0' },
+                { value: 'A1', labelKey: 'export.page.a1' },
+                { value: 'A2', labelKey: 'export.page.a2' },
+                { value: 'A3', labelKey: 'export.page.a3' },
+                { value: 'A4', labelKey: 'export.page.a4' },
+                { value: 'A5', labelKey: 'export.page.a5' },
+                { value: 'A6', labelKey: 'export.page.a6' },
+                { value: 'letter', labelKey: 'export.page.letter' },
+            ],
+            get: (d) => d.export.page,
+            set: (d, v) => { d.export.page = v; },
+        }));
+        this.add(segmentedField(column, ctx, {
+            labelKey: 'export.orientation', hintKey: 'export.orientationHint', idSuffix,
+            choices: [
+                { value: 'landscape', labelKey: 'export.orientation.landscape' },
+                { value: 'portrait', labelKey: 'export.orientation.portrait' },
+            ],
+            visible: (d) => (d.export.page !== 'fit'),
+            get: (d) => d.export.orientation,
+            set: (d, v) => { d.export.orientation = v; },
+        }));
+        this.add(scaleNote(column));
 
         // The downloads (each made from the design as it is when clicked)
         const files = element('div', 'dt-column', panel);

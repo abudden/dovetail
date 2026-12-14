@@ -549,7 +549,8 @@ boards: the positions along the end line are the same on each.
 page (the SVG serves for that).
 
 **The drawing sheet** (`dt_export_sheet.js`) is shared by the SVG and the
-DXF: the 2D view's faces and edge views, full size, moved onto a sheet with
+DXF: the 2D view's faces and edge views, full size (or, for the SVG on a
+paper size, to scale: see below), moved onto a sheet with
 margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
 title and a description of the joint, the labels, and the dimensions.  The
 dimensions measure the end line (where the faces fold): from the chosen
@@ -589,6 +590,53 @@ drawn by the writer, and programs differ in how they redraw them); a newer
 DXF version (more to write, and nothing needed from it).
 
 **What follows:** the STEP export (m9) adds buttons to this tab.
+
+### The SVG's page size and scale (issue 37)
+
+**Chosen:** the SVG's page is a setting (`export.page`, with
+`export.orientation`): *Fit drawing* (a page sized to the drawing at full
+size, as before), the ISO A sizes A0 to A6, then US Letter; A4 landscape
+by default, so that the file prints as it is.  On a paper size the drawing
+is made at the first of the scales 1:1, 1:2, 1:5, 1:10, 1:20, 1:50 and so on
+to 1:1000 at which it fits (never enlarged): when the page size or
+orientation is changed, the scale follows.  Only the geometry is made
+smaller: the text, the gaps between rows of dimensions and the projection
+symbol stay their size on the page, and the dimensions give the real
+sizes.  As Nodus Draw does it, the page group then has `nodus:scale`
+(drawing millimetres per page millimetre: `5` for 1:5), so that Nodus shows
+the dimensions (which it redraws from the page millimetres) and any lengths
+measured at their real sizes; and as Nodus's own guide asks, the page says
+its scale: "Scale 1:5" at the top right and "scale 1:5" (or "full size") at
+the end of the description.  The Export settings say the scale the SVG
+will be drawn at, and warn when the paper is too small even at the
+smallest scale (A6 for most joints: the text and dimensions take most of
+it), when the drawing is made at the scale beyond which making it smaller
+gains little.
+
+On paper the margin is 10 mm (15 mm on a fitted page) and the room above
+the drawing a little less, the description is wrapped and the title made
+smaller to fit the page's width, and the projection symbol goes in the
+page's bottom right corner when it is clear of the drawing there (beside
+the dimensions or below them), otherwise below the dimensions as on a
+fitted page.  With these the default joint (120 mm boards) fits A4
+landscape at full size.  The drawing stays at the top left, under the
+title.
+
+The DXF is always at full size on a fitted page: CAD programs draw in real
+sizes and have their own paper layouts.
+
+*Alternatives:* any scale that fits exactly (1:2.37: unusual, and harder to
+measure from); scaling the text with the drawing (unreadable at 1:5);
+offering the scale as a setting of its own (the issue asked for it to
+follow the page); centring the drawing on the page (it then often meets
+the projection symbol in the corner).
+
+**What follows:** A4 landscape has room for little more than the default
+joint at full size: with dimensions from the edge, boards wider than
+143 mm, or thicker than 12 mm (the drawing's height is about seven times
+the thickness, and the title and the stack of dimensions take about
+120 mm), are drawn at 1:2.  A3 (or *Fit drawing*) gives full size for most
+joints; the Export settings say which scale each page gives.
 
 ## STEP export
 
