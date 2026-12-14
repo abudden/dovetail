@@ -245,13 +245,13 @@ export const HELP_CSS = `
 .dt-help[hidden] { display: none; }
 .dt-help-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 14px; border-bottom: 1px solid #dde2e8; }
 .dt-help-title { font-weight: 600; }
-.dt-root button.dt-help-close { all: unset; width: 28px; height: 28px; text-align: center; line-height: 28px; font-size: 20px; border-radius: 5px; cursor: pointer; color: var(--dt-muted); }
+.dt-root button.dt-help-close { all: unset; width: 28px; height: 28px; text-align: center; line-height: 28px; font-size: 20px; border-radius: 5px; cursor: pointer; --dt-fg: var(--dt-muted); }
 .dt-root button.dt-help-close:hover { background: #eef1f5; }
 .dt-root button.dt-help-close:focus-visible { outline: 2px solid var(--dt-accent); }
 .dt-help-topics { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-bottom: 1px solid #eef0f3; }
-.dt-root button.dt-help-topic { all: unset; padding: 3px 10px; border-radius: 12px; color: var(--dt-muted); cursor: pointer; font-size: 13px; }
+.dt-root button.dt-help-topic { all: unset; padding: 3px 10px; border-radius: 12px; --dt-fg: var(--dt-muted); cursor: pointer; font-size: 13px; }
 .dt-root button.dt-help-topic:hover { background: #eef1f5; }
-.dt-root button.dt-help-topic.dt-on { background: var(--dt-accent); color: #fff; }
+.dt-root button.dt-help-topic.dt-on { background: var(--dt-accent); --dt-fg: #fff; }
 .dt-root button.dt-help-topic:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: 1px; }
 .dt-help-body { padding: 6px 16px 12px; overflow: auto; line-height: 1.45; }
 .dt-help-body:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: -2px; }
@@ -268,6 +268,6 @@ export const HELP_CSS = `
 .dt-welcome-title { font-weight: 600; font-size: 1.1em; }
 .dt-welcome ol { margin: 6px 0 10px 0; padding-left: 20px; }
 .dt-welcome-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.dt-root button.dt-text-btn.dt-primary { background: var(--dt-accent); color: #fff; }
+.dt-root button.dt-text-btn.dt-primary { background: var(--dt-accent); --dt-fg: #fff; }
 .dt-root button.dt-text-btn.dt-primary:hover { background: #2a62b8; }
 `;

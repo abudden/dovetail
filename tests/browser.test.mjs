@@ -648,3 +648,55 @@ test('help: the welcome card on the first visit, and the help panel', { skip }, 
     assert.deepEqual(errors, []);
     await page.close();
 });
+
+// A stylesheet like a website's own, of the kinds that have spoilt the
+// application when it was put on a site's page (issue 15): every button's
+// text coloured with !important, form controls without their native look,
+// checkboxes hidden (for the site's own drawn ones), labels as bold blocks,
+// tall full-width selects
+const HOSTILE_CSS = `
+button { color: #e0457b !important; height: 4em; line-height: 4em; padding: 0 3em; text-transform: uppercase; box-shadow: inset 0 0 0 2px #e0457b; }
+input, select, textarea { -webkit-appearance: none; appearance: none; }
+input[type="checkbox"] { display: block; float: left; opacity: 0; width: 1em; margin-right: -2em; z-index: -1; }
+label { display: block; font-weight: 700; margin: 0 0 1em 0; }
+select, input[type="text"] { display: block; width: 100%; height: 3em; }
+`;
+
+test('the application keeps its look on a page with its own styles', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.addStyleTag({ content: HOSTILE_CSS });
+    await page.locator('.dt-tab', { hasText: 'Edges' }).click();
+    const style = (locator, names) => locator.evaluate((e, n) => {
+        const s = getComputedStyle(e);
+        return Object.fromEntries(n.map((k) => [k, s.getPropertyValue(k)]));
+    }, names);
+    // A selected segment: white text on the accent colour
+    const on = page.locator('.dt-segment.dt-on').first();
+    assert.equal((await style(on, ['color'])).color, 'rgb(255, 255, 255)');
+    // Other buttons in the application's own colours, at their own size
+    const tab = await style(page.locator('.dt-tab', { hasText: 'Edges' }), ['color', 'text-transform']);
+    assert.notEqual(tab.color, 'rgb(224, 69, 123)');
+    assert.equal(tab['text-transform'], 'none');
+    assert.ok((await page.locator('.dt-btn[title^="Help"]').boundingBox()).height <= 32);
+    // The checkbox can be seen and used
+    const box = page.locator('.dt-field', { hasText: 'Saw off a lid' }).locator('input');
+    assert.equal((await style(box, ['opacity'])).opacity, '1');
+    await box.check();
+    assert.equal((await design(page)).lid.enabled, true);
+    // Sliders and selects look as the browser draws them
+    const slider = page.locator('input.dt-slider').first();
+    assert.notEqual((await style(slider, ['appearance'])).appearance, 'none');
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    const select = page.locator('select.dt-select:visible').first();
+    assert.notEqual((await style(select, ['appearance'])).appearance, 'none');
+    assert.ok((await select.boundingBox()).height < 36);
+    // Labels as before
+    const label = await style(page.locator('.dt-field-label:visible').first(), ['font-weight', 'margin-bottom']);
+    assert.equal(label['font-weight'], '400');
+    assert.equal(label['margin-bottom'], '0px');
+    // The file input stays hidden
+    assert.equal(await page.locator('.dt-file-input').isVisible(), false);
+    await page.screenshot({ path: path.join(output, 'hostile-styles.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});

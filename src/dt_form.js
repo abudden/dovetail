@@ -265,14 +265,14 @@ export const FORM_CSS = `
 .dt-root input.dt-text { flex: 1; min-width: 120px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }
 .dt-root select.dt-select { padding: 3px 4px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }
 .dt-segmented { display: inline-flex; border: 1px solid #c8d0da; border-radius: 6px; overflow: hidden; }
-.dt-root button.dt-segment { all: unset; padding: 4px 10px; cursor: pointer; font: inherit; color: var(--dt-text); pointer-events: auto; }
+.dt-root button.dt-segment { all: unset; padding: 4px 10px; cursor: pointer; font: inherit; --dt-fg: var(--dt-text); pointer-events: auto; }
 .dt-root button.dt-segment + button.dt-segment { border-left: 1px solid #c8d0da; }
-.dt-root button.dt-segment.dt-on { background: var(--dt-accent); color: #fff; }
+.dt-root button.dt-segment.dt-on { background: var(--dt-accent); --dt-fg: #fff; }
 .dt-root button.dt-segment:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: -2px; }
 .dt-check label { cursor: pointer; }
 .dt-root button.dt-text-btn {
     all: unset; display: inline-block; padding: 4px 11px; border: 1px solid var(--dt-accent); border-radius: 5px;
-    color: var(--dt-accent); background: #fff; cursor: pointer; font: inherit; pointer-events: auto;
+    --dt-fg: var(--dt-accent); background: #fff; cursor: pointer; font: inherit; pointer-events: auto;
 }
 .dt-root button.dt-text-btn:hover { background: #eef4fc; }
 .dt-root button.dt-text-btn:disabled { opacity: 0.45; cursor: default; }
