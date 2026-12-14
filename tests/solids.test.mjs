@@ -136,3 +136,43 @@ test('secret mitre: neither board shows the other on its outside face', () => {
         }
     }
 });
+
+test('mitred edges: the boards still fill the joint block', () => {
+    for (const style of ['through', 'lapped', 'secretMitre']) {
+        const design = defaultDesign();
+        design.joint.style = style;
+        design.edges.top.treatment = 'mitre';
+        design.edges.top.mitreWidth = 8;
+        design.edges.bottom.treatment = 'mitre';
+        const d = normaliseDesign(design);
+        const lengths = boardLengths(d, false);
+        const [tail, pin] = meshesFor(wasm, d, false);
+        const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
+        close(tail.volume + pin.volume, blocks, 1e-2);
+    }
+});
+
+test('offset edges: the wider board runs to the corner', () => {
+    const design = defaultDesign();
+    design.edges.top.treatment = 'offset';
+    design.edges.top.offsetBoard = 'tail';
+    design.edges.top.offset = 10;
+    const d = normaliseDesign(design);
+    const lengths = boardLengths(d, false);
+    const [tail, pin] = meshesFor(wasm, d, false);
+    // The tail board is 10 mm wider, including over the corner
+    close(tail.volume, (12 * lengths.tail * 130) - pinVolume(d));
+    close(pin.volume, (lengths.pin * 12 * 120) - ((12 * 12 * 120) - pinVolume(d)));
+});
+
+test('a lid: the kerf is taken out of both boards', () => {
+    const design = defaultDesign();
+    design.lid.enabled = true;
+    design.lid.kerf = 2;
+    const d = normaliseDesign(design);
+    const lengths = boardLengths(d, false);
+    const [tail, pin] = meshesFor(wasm, d, false);
+    const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
+    // Less a 2 mm slice of the two boards (which overlap the joint block)
+    close(tail.volume + pin.volume, blocks - (2 * ((12 * lengths.tail) + (lengths.pin * 12) - (12 * 12))), 1e-2);
+});

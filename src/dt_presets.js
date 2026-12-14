@@ -12,7 +12,7 @@ import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
 import { drawingFor } from './dt_drawing.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
-import { normaliseDesign, cloneDesign } from './dt_model.js';
+import { normaliseDesign, cloneDesign, defaultDesign } from './dt_model.js';
 import { pinWidthForChisel } from './dt_layout.js';
 
 // Rounds to the nearest half millimetre
@@ -26,6 +26,18 @@ function tailsFor(width, spacing) {
     return Math.max(1, Math.round(width / spacing));
 }
 
+// The standard layout, which some presets start from: through dovetails,
+// evenly spaced tails with fairly stout pins
+function standard(d) {
+    d.joint.style = 'through';
+    d.joint.angle = { kind: 'ratio', ratio: 7 };
+    d.layout.mode = 'equal';
+    d.layout.edges = 'pins';
+    d.layout.tails = tailsFor(d.boards.width, 30);
+    d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
+    d.layout.progression = 0;
+}
+
 // Each preset: name, the keys of its name and tooltip, and apply(design),
 // which changes a copy of the design.  The thickness used for proportions is the pin board's, as the
 // pins are what is cut through it.
@@ -36,13 +48,7 @@ export const PRESETS = [
         labelKey: 'preset.standard',
         hintKey: 'preset.standard.hint',
         apply(d) {
-            d.joint.style = 'through';
-            d.joint.angle = { kind: 'ratio', ratio: 7 };
-            d.layout.mode = 'equal';
-            d.layout.edges = 'pins';
-            d.layout.tails = tailsFor(d.boards.width, 30);
-            d.layout.pinWidth = half(Math.max(2, 0.4 * d.boards.pinThickness));
-            d.layout.progression = 0;
+            standard(d);
         },
     },
     {
@@ -113,6 +119,48 @@ export const PRESETS = [
         },
     },
     {
+        // A mitre at the bottom edge, e.g. to hide the groove for a bottom
+        // panel (the mitre covers the groove's distance from the edge and
+        // its width: here a 6 mm groove 4 mm from the edge)
+        name: 'mitredEdges',
+        labelKey: 'preset.mitredEdges',
+        hintKey: 'preset.mitredEdges.hint',
+        apply(d) {
+            standard(d);
+            d.edges.bottom.treatment = 'mitre';
+            d.edges.bottom.mitreWidth = Math.min(10, half(d.boards.width / 4));
+        },
+    },
+    {
+        // The tail boards wider than the pin boards at the top edge, so the
+        // end tail stands proud (as on some tea caddies)
+        name: 'offsetEdges',
+        labelKey: 'preset.offsetEdges',
+        hintKey: 'preset.offsetEdges.hint',
+        apply(d) {
+            standard(d);
+            d.layout.edges = 'tails';
+            d.layout.tails = Math.max(2, tailsFor(d.boards.width, 30) + 1);
+            d.edges.top.treatment = 'offset';
+            d.edges.top.offsetBoard = 'tail';
+            d.edges.top.offset = half(Math.max(3, 0.08 * d.boards.width));
+        },
+    },
+    {
+        // A box made in one and the lid sawn off through a pin
+        name: 'lid',
+        labelKey: 'preset.lid',
+        hintKey: 'preset.lid.hint',
+        apply(d) {
+            standard(d);
+            d.layout.tails = Math.max(3, tailsFor(d.boards.width, 25));
+            d.lid.enabled = true;
+            d.lid.balance = 'whole';
+            d.lid.pin = 1;
+            d.lid.kerf = 2;
+        },
+    },
+    {
         // Tails growing towards the centre
         name: 'progression',
         labelKey: 'preset.progression',
@@ -135,6 +183,10 @@ export function applyPreset(design, name) {
     const preset = PRESETS.find((p) => (p.name === name));
     const d = cloneDesign(design);
     d.layout.elements = null;
+    // Everything but the boards starts afresh: plain edges, no lid
+    const fresh = defaultDesign();
+    d.edges = fresh.edges;
+    d.lid = fresh.lid;
     preset.apply(d);
     return normaliseDesign(d);
 }

@@ -217,7 +217,8 @@ export class LayoutStrip {
         this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         this.svg.setAttribute('height', height);
         const selected = this.ctx.selection();
-        const parts = [];
+        const parts = ['<defs><pattern id="dt-strip-mitre" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+            + '<rect width="5" height="5" fill="#d9dde3"/><line x1="0" y1="0" x2="0" y2="5" stroke="#9aa3ae" stroke-width="1.5"/></pattern></defs>'];
         this.layout.elements.forEach((e, i) => {
             const x = MARGIN + (e.start * s);
             const w = e.width * s;
@@ -234,6 +235,19 @@ export class LayoutStrip {
                 parts.push(`<circle cx="${(x + (w / 2)).toFixed(1)}" cy="${BAR_TOP + BAR_HEIGHT - 4}" r="2" fill="#2f6fbf" pointer-events="none"/>`);
             }
         });
+        // Mitred edges: grey, hatched
+        const span = this.layout.span;
+        const W = this.design.boards.width;
+        for (const [a, b] of [[0, span.start], [span.end, W]]) {
+            if ((b - a) > 1e-9) {
+                parts.push(`<rect x="${(MARGIN + (a * s)).toFixed(1)}" y="${BAR_TOP}" width="${((b - a) * s).toFixed(1)}" height="${BAR_HEIGHT}" fill="url(#dt-strip-mitre)" stroke="#3b2a1e" stroke-width="1" class="dt-strip-mitre"><title>${t('strip.mitre')}</title></rect>`);
+            }
+        }
+        // A lid's saw cut
+        if (this.layout.cut !== null) {
+            const x = MARGIN + (this.layout.cut.centre * s);
+            parts.push(`<line x1="${x.toFixed(1)}" y1="${BAR_TOP - 3}" x2="${x.toFixed(1)}" y2="${BAR_TOP + BAR_HEIGHT + 3}" stroke="#c0392b" stroke-width="2" stroke-dasharray="3 2" pointer-events="none" class="dt-strip-cut"/>`);
+        }
         // A handle on every boundary
         this.layout.boundaries.forEach((b, i) => {
             const x = MARGIN + (b * s);
@@ -274,7 +288,8 @@ export class LayoutStrip {
         }
         const rect = this.svg.getBoundingClientRect();
         const { s } = this.scale();
-        const position = ((e.clientX - rect.left) - MARGIN) / s;
+        // Measured from the start of the elements (after any mitre at the top)
+        const position = (((e.clientX - rect.left) - MARGIN) / s) - this.layout.span.start;
         const { boundary, elements, symmetric } = this.drag;
         this.ctx.change((d) => {
             d.layout.mode = 'custom';

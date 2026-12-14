@@ -105,3 +105,30 @@ test('joint styles: the edge view shares the corner between the boards', () => {
         assert.ok(Math.abs(area - (12 * 12)) < 1e-9, style);
     }
 });
+
+test('edges: offset boards reach beyond the joint; mitres are dimensioned', () => {
+    const d = defaultDesign();
+    d.edges.top.treatment = 'offset';
+    d.edges.top.offsetBoard = 'tail';
+    d.edges.top.offset = 8;
+    d.edges.bottom.treatment = 'mitre';
+    d.edges.bottom.mitreWidth = 6;
+    const drawing = drawingFor(normaliseDesign(d));
+    // The tail board's face starts 8 mm above the top edge, and its end
+    // grain shows beside the pin board's face
+    const tailFace = drawing.shapes.find((s) => ((s.board === 'tail') && (s.surface === 'face') && (s.view === 'faces')));
+    assert.equal(Math.min(...tailFace.points.map((p) => p[0])), -8);
+    assert.ok(drawing.shapes.some((s) => ((s.board === 'tail') && (s.surface === 'end') && (s.element === null))));
+    assert.equal(drawing.bounds.minX, -8);
+    // The mitre's start is dimensioned
+    assert.equal(drawing.dimensions.ticks[drawing.dimensions.ticks.length - 1], 114);
+});
+
+test('a lid: the saw cut is drawn through the cut pin', () => {
+    const d = defaultDesign();
+    d.lid.enabled = true;
+    const drawing = drawingFor(normaliseDesign(d));
+    const saw = drawing.lines.filter((l) => (l.style === 'saw'));
+    assert.equal(saw.length, 2);
+    close(saw[1].points[0][0] - saw[0].points[0][0], 2);
+});

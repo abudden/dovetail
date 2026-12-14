@@ -29,7 +29,7 @@
 // milestones.
 
 import { layoutFor } from './dt_layout.js';
-import { jointShape, visibleEndGrain, edgeSection } from './dt_joint.js';
+import { jointShape, visibleEndGrain, edgeSection, boardOverhangs } from './dt_joint.js';
 
 // How much of each board is shown beyond the joint: enough to see the
 // boards, but not so much that the joint is small
@@ -64,8 +64,20 @@ export function drawingFor(design) {
     // ---- The faces ----
     const visible = visibleEndGrain(design);
     const shape = jointShape(design);
+    const span = layout.span;
+    // Offset edges: a board wider than the joint reaches beyond its top
+    // (negative positions) or bottom (beyond the width)
+    const over = boardOverhangs(design);
     // Pin board's outside face, above the fold
-    shapes.push({ board: 'pin', surface: 'face', view: 'faces', element: null, points: rect(0, -pinShown, width, 0) });
+    shapes.push({ board: 'pin', surface: 'face', view: 'faces', element: null, points: rect(0 - over.pin.top, -pinShown, width + over.pin.bottom, 0) });
+    // Where the tail board is wider, its end grain shows beside the pin
+    // board's face, running to the corner
+    if (over.tail.top > 0) {
+        shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: null, points: rect(0 - over.tail.top, -tailThickness, 0, 0) });
+    }
+    if (over.tail.bottom > 0) {
+        shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: null, points: rect(width, -tailThickness, width + over.tail.bottom, 0) });
+    }
     // Through dovetails: the tails' end grain shows on it, as wide as the
     // tails on the end line and as deep as the tail board is thick.  (In
     // the other styles the pin board's lap hides them.)
@@ -75,11 +87,19 @@ export function drawingFor(design) {
         }
     });
     // Tail board's outside face, below the fold
-    shapes.push({ board: 'tail', surface: 'face', view: 'faces', element: null, points: rect(0, 0, width, tailShown) });
+    shapes.push({ board: 'tail', surface: 'face', view: 'faces', element: null, points: rect(0 - over.tail.top, 0, width + over.tail.bottom, tailShown) });
+    // ... and the pin board's beside the tail board's
+    if (over.pin.top > 0) {
+        shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(0 - over.pin.top, 0, 0, pinThickness) });
+    }
+    if (over.pin.bottom > 0) {
+        shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(width, 0, width + over.pin.bottom, pinThickness) });
+    }
     // Lapped and secret lapped joints: the end grain of the pin board's
     // lap shows along it, from the fold to the end line
     if (visible.lapOnTailFace) {
-        shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(0, 0, width, shape.endLine) });
+        // (Not across mitred edges, which are mitred right through)
+        shapes.push({ board: 'pin', surface: 'end', view: 'faces', element: null, points: rect(span.start, 0, span.end, shape.endLine) });
     }
     // The pins' end grain shows on it (through and lapped joints):
     // narrowest on the end line, widening by the taper on each sloping side
@@ -99,7 +119,7 @@ export function drawingFor(design) {
 
     // ---- The edge view (the top edge of the corner) ----
     const gap = Math.max(12, 0.12 * width);
-    const ex = width + gap;              // the outer corner
+    const ex = width + Math.max(over.tail.bottom, over.pin.bottom) + gap;    // the outer corner
     const edgeShown = 3 * Math.max(tailThickness, pinThickness);
     // Tail board running down, its outside face on the left; pin board
     // running right, its outside face at the top
@@ -110,7 +130,7 @@ export function drawingFor(design) {
     // board runs to the tail board's outside face; a tail: the other way
     // round); the other styles show their laps or mitre too
     const top = layout.elements[0];
-    const section = edgeSection(design, top.kind);
+    const section = edgeSection(design, top.kind, 'top');
     for (const board of ['pin', 'tail']) {
         for (const polygon of section[board]) {
             shapes.push({ board, surface: 'face', view: 'edge', element: 0, points: polygon.map(([x, y]) => [ex + x, y]) });
@@ -119,7 +139,14 @@ export function drawingFor(design) {
 
     // ---- Lines, labels and dimensions ----
     const overhang = Math.max(3, 0.03 * width);
+    // The view's lines: 'fold' (the joint line) and 'saw' (a lid's saw cut)
     const lines = [{ style: 'fold', points: [[-overhang, 0], [width + overhang, 0]] }];
+    // A lid's saw cut: its two sides, across both faces
+    if (layout.cut !== null) {
+        for (const x of [layout.cut.centre - (layout.cut.kerf / 2), layout.cut.centre + (layout.cut.kerf / 2)]) {
+            lines.push({ style: 'saw', points: [[x, -pinShown], [x, tailShown]] });
+        }
+    }
     const labels = [
         { key: 'view.pinBoard', x: width / 2, y: -pinShown, anchor: 'middle', place: 'above' },
         { key: 'view.tailBoard', x: width / 2, y: tailShown, anchor: 'middle', place: 'below' },
@@ -129,7 +156,8 @@ export function drawingFor(design) {
         y: tailShown,
         x0: 0,
         x1: width,
-        ticks: layout.boundaries.slice(),
+        // The boundaries between the pins and tails, and of any mitres
+        ticks: [span.start].filter((p) => (p > 0)).concat(layout.boundaries, [span.end].filter((p) => (p < width))),
     };
 
     // Everything drawn (the labels and dimensions are added by the view, in

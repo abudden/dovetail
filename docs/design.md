@@ -215,6 +215,38 @@ mitre is what is seen on the edges).
 **What follows:** mitred and offset edges (m5-edges) change the edge
 elements' strips of the joint block in the same way.
 
+## Edges and lids
+
+**Chosen:** each edge of the joint (top, bottom) is plain, mitred or
+offset (`design.edges`):
+
+* **mitred:** the corner is mitred right through over a given width from
+  the edge (the width to cover, e.g., a groove's distance from the edge
+  plus its width); the pins and tails are laid out between the mitres
+  (`layoutSpan()` in `src/dt_layout.js`), and positions are still
+  measured from the top edge.  From the faces it looks like the boards
+  run to the corner; from the edge, a mitre.
+* **offset:** the tail boards (or the pin boards) are wider than the
+  others at that edge, and run right to the corner, so the end tail or pin
+  projects into free space (as on some tea caddies).  The board width in
+  the design is the width of the joint (where both boards are).
+
+A lid (`design.lid`) is sawn off through a pin, made wider by the kerf (and
+any allowance for cleaning up), so that each half of it is like the other
+pins once sawn.  Balanced over the whole box, the layout is worked out for
+the width less the kerf and the kerf is added to the chosen pin; balanced
+in parts, the lid and the body are each laid out on their own (with half
+pins at their edges), and the half pins either side of the cut, with the
+kerf, make the cut pin.  The saw cut is drawn in the 2D view and the strip,
+and taken out of the solids, so the 3D view shows the lid sawn off.
+
+**Alternatives:** an edge both mitred and offset (rare; would complicate
+the corner); a lid in a custom layout chosen by tapping a pin (the pin
+number does the same job, and works in every mode).
+
+**What follows:** the bottom edge isn't drawn in 2D yet (only the top
+edge's view); the marking-out list (m8) gives the cut's position.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table

@@ -37,6 +37,7 @@ export default {
     'strip.tail': 'Tail {n}',
     'strip.atEdge': '{name} (at the edge)',
     'strip.width': 'Width on the end line',
+    'strip.mitre': 'Mitred edge',
     'strip.lock': 'Lock',
     'strip.lockHint': 'Keep this width when other widths are changed',
     'strip.deselect': 'Done',
@@ -55,6 +56,39 @@ export default {
     'tab.boards': 'Boards',
     'tab.joint': 'Joint',
     'tab.layout': 'Layout',
+    'tab.edges': 'Edges',
+
+    // The Edges tab
+    'edges.top': 'Top edge',
+    'edges.bottom': 'Bottom edge',
+    'edges.treatment': 'Edge',
+    'edges.treatmentHint': 'Plain; mitred (looks like a mitre from the edge, e.g. to hide a groove); or offset (one board wider than the other)',
+    'edges.treatment.plain': 'Plain',
+    'edges.treatment.mitre': 'Mitred',
+    'edges.treatment.offset': 'Offset',
+    'edges.mitreWidth': 'Mitre width',
+    'edges.mitreWidthHint': 'How far the mitre goes in from the edge: for a groove, its distance from the edge plus its width',
+    'edges.offsetBoard': 'Wider boards',
+    'edges.offsetBoard.tail': 'Tail boards',
+    'edges.offsetBoard.pin': 'Pin boards',
+    'edges.offset': 'Wider by',
+    'edges.offsetHint': 'How far the wider boards reach beyond the others',
+
+    // A lid to be sawn off
+    'lid.title': 'Lid',
+    'lid.enabled': 'Saw off a lid',
+    'lid.enabledHint': 'Make the box in one and saw the lid off: the saw cut goes through a pin, made wider to allow for it',
+    'lid.kerf': 'Saw kerf',
+    'lid.kerfHint': 'The width of the saw cut, with anything allowed for cleaning up',
+    'lid.balance': 'Spacing',
+    'lid.balanceHint': 'Space the pins and tails over the whole box (lid shut), or the lid and the body each on their own',
+    'lid.balance.whole': 'Whole box',
+    'lid.balance.parts': 'Lid and body',
+    'lid.pin': 'Cut through pin',
+    'lid.pinHint': 'Which pin the saw cut goes through, counting from the top edge (not the half pin at the edge)',
+    'lid.height': 'Lid height',
+    'lid.heightHint': 'From the top edge to the middle of the saw cut',
+    'lid.tails': 'Tails in the lid',
 
     // The Boards tab
     'boards.name': 'Name',
@@ -114,6 +148,12 @@ export default {
     'preset.lapped.hint': 'Lapped (half-blind) dovetails with fine pins: nothing shows on the front',
     'preset.secretMitre': 'Secret mitre',
     'preset.secretMitre.hint': 'Looks like a plain mitre from outside: the dovetails are hidden',
+    'preset.mitredEdges': 'Mitred edge',
+    'preset.mitredEdges.hint': 'Mitred at the bottom edge, e.g. to hide the groove for the bottom',
+    'preset.offsetEdges': 'Offset edge',
+    'preset.offsetEdges.hint': 'The tail boards wider at the top, so the end tails stand proud',
+    'preset.lid': 'Lid saw gap',
+    'preset.lid.hint': 'Make the box in one and saw the lid off: the cut pin is wider to allow for the saw',
     'preset.progression': 'Graduated',
     'preset.progression.hint': 'Tails growing towards the centre',
 
@@ -153,6 +193,8 @@ export default {
 
     // Problems with a layout
     'layout.warning.chisel': 'The narrowest pin is {width} mm at its widest: narrower than your {chisel} mm chisel',
+    'layout.warning.noCutPin': 'There isn\'t a pin there for the lid\'s saw cut',
+    'layout.warning.kerf': 'The pin the lid is sawn through is {width} mm: narrower than the {kerf} mm saw cut',
     'layout.warning.noRoom': 'There isn\'t room for these pins: some tails come to nothing',
 
     // Reading design files

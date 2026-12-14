@@ -39,6 +39,7 @@ export class Panels {
         this.buildBoards(this.addTab('boards', 'tab.boards'));
         this.buildJoint(this.addTab('joint', 'tab.joint'));
         this.buildLayout(this.addTab('layout', 'tab.layout'));
+        this.buildEdges(this.addTab('edges', 'tab.edges'));
         this.select('layout');
     }
 
@@ -305,6 +306,120 @@ export class Panels {
             set: (d, v) => { d.layout.symmetric = v; },
         }));
     }
+
+    // The Edges tab: each edge (top, bottom) plain, mitred or offset, and a
+    // lid sawn off the box
+    buildEdges(panel) {
+        const ctx = this.ctx;
+        // One column per edge
+        const sides = [
+            { side: 'top', titleKey: 'edges.top' },
+            { side: 'bottom', titleKey: 'edges.bottom' },
+        ];
+        for (const { side, titleKey } of sides) {
+            const column = element('div', 'dt-column', panel);
+            element('div', 'dt-column-title', column).textContent = t(titleKey);
+            const edge = (d) => d.edges[side];
+            this.add(segmentedField(column, ctx, {
+                labelKey: 'edges.treatment', hintKey: 'edges.treatmentHint',
+                choices: [
+                    { value: 'plain', labelKey: 'edges.treatment.plain' },
+                    { value: 'mitre', labelKey: 'edges.treatment.mitre' },
+                    { value: 'offset', labelKey: 'edges.treatment.offset' },
+                ],
+                get: (d) => edge(d).treatment,
+                set: (d, v) => { edge(d).treatment = v; },
+            }));
+            this.add(numberField(column, ctx, {
+                labelKey: 'edges.mitreWidth', hintKey: 'edges.mitreWidthHint', min: 0.5,
+                slider: { min: 1, max: (d) => Math.max(10, Math.min(40, d.boards.width / 4)), step: 0.5 },
+                visible: (d) => (edge(d).treatment === 'mitre'),
+                get: (d) => edge(d).mitreWidth,
+                set: (d, v) => { edge(d).mitreWidth = v; },
+            }));
+            this.add(segmentedField(column, ctx, {
+                labelKey: 'edges.offsetBoard',
+                choices: [
+                    { value: 'tail', labelKey: 'edges.offsetBoard.tail' },
+                    { value: 'pin', labelKey: 'edges.offsetBoard.pin' },
+                ],
+                visible: (d) => (edge(d).treatment === 'offset'),
+                get: (d) => edge(d).offsetBoard,
+                set: (d, v) => { edge(d).offsetBoard = v; },
+            }));
+            this.add(numberField(column, ctx, {
+                labelKey: 'edges.offset', hintKey: 'edges.offsetHint', min: 0.5,
+                slider: { min: 1, max: 40, step: 0.5 },
+                visible: (d) => (edge(d).treatment === 'offset'),
+                get: (d) => edge(d).offset,
+                set: (d, v) => { edge(d).offset = v; },
+            }));
+        }
+
+        // The lid
+        const column = element('div', 'dt-column', panel);
+        element('div', 'dt-column-title', column).textContent = t('lid.title');
+        const lidOn = (d) => d.lid.enabled;
+        this.add(checkboxField(column, ctx, {
+            labelKey: 'lid.enabled', hintKey: 'lid.enabledHint',
+            get: (d) => d.lid.enabled,
+            set: (d, v) => {
+                d.lid.enabled = v;
+                generated(ctx, d);
+            },
+        }));
+        this.add(numberField(column, ctx, {
+            labelKey: 'lid.kerf', hintKey: 'lid.kerfHint', min: 0, max: 20,
+            slider: { min: 0, max: 5, step: 0.1 },
+            visible: lidOn,
+            get: (d) => d.lid.kerf,
+            set: (d, v) => {
+                d.lid.kerf = v;
+                generated(ctx, d);
+            },
+        }));
+        this.add(segmentedField(column, ctx, {
+            labelKey: 'lid.balance', hintKey: 'lid.balanceHint',
+            choices: [
+                { value: 'whole', labelKey: 'lid.balance.whole' },
+                { value: 'parts', labelKey: 'lid.balance.parts' },
+            ],
+            visible: lidOn,
+            get: (d) => d.lid.balance,
+            set: (d, v) => {
+                d.lid.balance = v;
+                generated(ctx, d);
+            },
+        }));
+        this.add(numberField(column, ctx, {
+            labelKey: 'lid.pin', hintKey: 'lid.pinHint', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
+            visible: (d) => (lidOn(d) && (d.lid.balance === 'whole')),
+            get: (d) => d.lid.pin,
+            set: (d, v) => {
+                d.lid.pin = Math.round(v);
+                generated(ctx, d);
+            },
+        }));
+        this.add(numberField(column, ctx, {
+            labelKey: 'lid.height', hintKey: 'lid.heightHint', min: 1,
+            slider: { min: 5, max: (d) => d.boards.width, step: 0.5 },
+            visible: (d) => (lidOn(d) && (d.lid.balance === 'parts')),
+            get: (d) => d.lid.height,
+            set: (d, v) => {
+                d.lid.height = v;
+                generated(ctx, d);
+            },
+        }));
+        this.add(numberField(column, ctx, {
+            labelKey: 'lid.tails', unitKey: 'unit.none', decimals: 0, step: 1, min: 1,
+            visible: (d) => (lidOn(d) && (d.lid.balance === 'parts')),
+            get: (d) => d.lid.tails,
+            set: (d, v) => {
+                d.lid.tails = Math.round(v);
+                generated(ctx, d);
+            },
+        }));
+    }
 }
 
 export const PANELS_CSS = `
@@ -314,4 +429,5 @@ export const PANELS_CSS = `
 .dt-root button.dt-tab:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: -2px; }
 .dt-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 24px; padding: 6px 14px 10px; }
 .dt-panel[hidden] { display: none; }
+.dt-column-title { font-weight: 600; margin: 8px 0 2px; }
 `;

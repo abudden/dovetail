@@ -121,8 +121,8 @@ for (const dev of [false, true]) {
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
-        assert.equal(await page.locator('.dt-tab').count(), 3);
-        assert.equal(await page.locator('.dt-preset').count(), 6);
+        assert.equal(await page.locator('.dt-tab').count(), 4);
+        assert.equal(await page.locator('.dt-preset').count(), 9);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -419,6 +419,35 @@ test('joint styles: lapped and secret joints', { skip }, async () => {
     // The button turns it off
     await page.locator('.dt-btn[title^="See through"]').click();
     assert.equal(await page.evaluate(() => window.dovetailDesigner.mode3d.view.seeThrough), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('edges and lids', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Edges' }).click();
+    // A mitre at the bottom: the strip shows it, and the layout stops short of it
+    await page.locator('.dt-segment', { hasText: 'Mitred' }).nth(1).click();
+    assert.equal((await design(page)).edges.bottom.treatment, 'mitre');
+    assert.equal(await page.locator('.dt-strip-mitre').count(), 1);
+    // A lid: the saw cut is drawn
+    await page.locator('label', { hasText: 'Saw off a lid' }).click();
+    assert.equal((await design(page)).lid.enabled, true);
+    assert.equal(await page.locator('.dt-svg .dt-saw').count(), 2);
+    assert.equal(await page.locator('.dt-strip-cut').count(), 1);
+    await page.screenshot({ path: path.join(output, 'edges-lid.png') });
+    // The presets: offset edges, in 3D
+    await page.locator('.dt-preset', { hasText: 'Offset edge' }).click();
+    const d = await design(page);
+    assert.equal(d.edges.top.treatment, 'offset');
+    assert.equal(d.lid.enabled, false);
+    await page.locator('.dt-btn', { hasText: '3D' }).click();
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 2);
+    });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(output, 'offset-3d.png') });
     assert.deepEqual(errors, []);
     await page.close();
 });
