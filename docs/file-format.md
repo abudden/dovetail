@@ -142,7 +142,7 @@ their widest, and together they exactly fill the board's width.
 | `double` | Double (inlay) dovetails (added in version 1; if missing: none) | |
 | `double.enabled` | Whether a contrasting inlay lines each socket in the pin board | `true` / `false` |
 | `double.inlay` | The inlay's thickness: across each sloping side (measured along the end line) and at the shoulder; the tails are slimmer and shorter by it | 0.2 to 5, and at most a quarter of the tail board's thickness |
-| `export` | The Export tab's settings (added in version 1; if missing: the defaults shown) | |
+| `export` | The export window's settings (once the Export tab's) (added in version 1; if missing: the defaults shown) | |
 | `export.from` | Which edge the marking-out list measures from | `top` / `bottom` |
 | `export.baseline` | Whether the marking-out list also gives the pins' positions along the tail board's baseline | `true` / `false` |
 | `export.dimensions` | How the SVG and DXF drawings are dimensioned: `edge` (every position from the chosen edge), `chain` (each pin and tail, and the overall width) or `none` | |

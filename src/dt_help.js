@@ -81,6 +81,7 @@ const TOPICS = [
                 ['help.keys.redo', 'help.keys.redoAction'],
                 ['help.keys.save', 'help.keys.saveAction'],
                 ['help.keys.open', 'help.keys.openAction'],
+                ['help.keys.export', 'help.keys.exportAction'],
                 ['help.keys.help', 'help.keys.helpAction'],
                 ['help.keys.escape', 'help.keys.escapeAction'],
                 ['help.keys.select', 'help.keys.selectAction'],

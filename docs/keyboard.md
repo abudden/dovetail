@@ -11,8 +11,9 @@ The keyboard shortcuts work when the application has the keyboard focus
 | Ctrl + Y, or Ctrl + Shift + Z | Redo |
 | Ctrl + S | Save the design as a file |
 | Ctrl + O | Open a design file |
+| E | Show or hide the export window (the toolbar's Export button) |
 | ? | Show or hide the help |
-| Esc | Close the help; otherwise deselect the selected pin or tail; otherwise restore the normal size after filling the window |
+| Esc | Close the export window or the help; otherwise deselect the selected pin or tail; otherwise restore the normal size after filling the window |
 
 (On a Mac, Cmd works in place of Ctrl.)
 

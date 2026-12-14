@@ -17,6 +17,7 @@ import { ICONS } from './dt_icons.js';
 import { t } from './dt_i18n.js';
 import { defaultDesign, cloneDesign, normaliseDesign, serialiseDesign, parseDesign, DesignFileError } from './dt_model.js';
 import { layoutFor } from './dt_layout.js';
+import { ExportWindow, EXPORT_WINDOW_CSS } from './dt_export_window.js';
 import { createView2D } from './dt_view2d.js';
 import { History } from './dt_history.js';
 import { FORM_CSS } from './dt_form.js';
@@ -62,6 +63,7 @@ export class App {
         addStyles('presets', PRESETS_CSS);
         addStyles('app', APP_CSS);
         addStyles('help', HELP_CSS);
+        addStyles('exportWindow', EXPORT_WINDOW_CSS);
 
         // The design being worked on: the one saved in the browser last
         // time, if there is one (and it can be read), or a new one
@@ -108,7 +110,7 @@ export class App {
             lastGeneratedMode: () => this.generatedMode,
             select: (index) => this.select(index),
             selection: () => this.selected,
-            // The Export tab's downloads, named after the design
+            // The export window's downloads, named after the design
             download: (content, extension, type) => this.download(content, fileNameFor(this.design, extension), type),
             fileName: (extension) => fileNameFor(this.design, extension),
             toast: (message) => this.showToast(message),
@@ -118,6 +120,10 @@ export class App {
         };
         this.strip = new LayoutStrip(this.controls, ctx);
         this.panels = new Panels(this.controls, ctx);
+        // The export window (the toolbar's Export button), over the whole
+        // application, with the export settings and downloads
+        this.exportWindow = new ExportWindow(root, () => this.updateButtons());
+        this.panels.buildExport(this.exportWindow.body);
         this.presets = new PresetBar(this.controls, (name) => {
             this.change((d) => applyPreset(d, name));
             this.history.endGroup();
@@ -191,10 +197,12 @@ export class App {
         button.setAttribute('aria-label', title);
     }
 
+    // (issue 26) New and Export first, as the most used; Open and Download
+    // (saving the design, which the browser also remembers) last, before
+    // the gap, as the least used
     buildToolbar() {
         this.addButton('newDesign', 'toolbar.new', () => this.newDesign());
-        this.addButton('open', 'toolbar.open', () => this.fileInput.click());
-        this.addButton('save', 'toolbar.save', () => this.save());
+        this.addButton('export', 'toolbar.export', () => this.exportWindow.toggle());
         element('span', 'dt-sep', this.toolbar);
         this.addButton('undo', 'toolbar.undo', () => this.undo());
         this.addButton('redo', 'toolbar.redo', () => this.redo());
@@ -213,6 +221,9 @@ export class App {
         this.addButton('apart', 'toolbar.apart', () => this.mode3d.setApart(!this.mode3d.apart));
         this.addButton('seeThrough', 'toolbar.seeThrough', () => this.mode3d.setSeeThrough(!this.mode3d.seeThrough));
         this.addButton('resetView', 'toolbar.resetView', () => this.mode3d.ensureView().resetView());
+        element('span', 'dt-sep', this.toolbar);
+        this.addButton('open', 'toolbar.open', () => this.fileInput.click());
+        this.addButton('save', 'toolbar.save', () => this.save());
         // Everything else goes before this spacer, on the left; the window
         // controls stay on the right
         this.toolbarFeatures = element('span', 'dt-spacer', this.toolbar);
@@ -241,6 +252,7 @@ export class App {
         this.setPressed(this.buttons.apart, this.mode3d.apart);
         this.setPressed(this.buttons.seeThrough, this.mode3d.seeThrough);
         this.setPressed(this.buttons.help, this.help.isOpen);
+        this.setPressed(this.buttons.export, this.exportWindow.isOpen);
         const full = this.root.classList.contains('dt-fullwindow');
         this.buttons.fullWindow.classList.toggle('dt-active', full);
         this.setButtonTitle(this.buttons.fullWindow, full ? 'toolbar.exitFullWindow' : 'toolbar.fullWindow');
@@ -589,7 +601,10 @@ export class App {
             return;
         }
         if (e.key === 'Escape') {
-            if (this.help.isOpen) {
+            if (this.exportWindow.isOpen) {
+                this.exportWindow.close();
+            }
+            else if (this.help.isOpen) {
                 this.help.close();
             }
             else if (this.selected !== null) {
@@ -602,6 +617,12 @@ export class App {
             return;
         }
         if ((!ctrl) && (!e.altKey)) {
+            // E: the export window
+            if ((e.key === 'e') || (e.key === 'E')) {
+                this.exportWindow.toggle();
+                e.preventDefault();
+                return;
+            }
             if ((e.key === ']') || (e.key === '[')) {
                 this.selectStep((e.key === ']') ? 1 : -1);
                 e.preventDefault();

@@ -125,7 +125,16 @@ for (const dev of [false, true]) {
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
-        assert.equal(await page.locator('.dt-tab').count(), 5);
+        assert.equal(await page.locator('.dt-tab').count(), 4);
+        // The toolbar (issue 26): New and Export first; Open and Download
+        // last before the gap
+        const titles = await page.locator('.dt-toolbar > .dt-btn').evaluateAll((bs) => bs.filter((b) => (!b.hidden)).map((b) => b.title));
+        assert.match(titles[0], /^New design/);
+        assert.match(titles[1], /^Export/);
+        assert.match(titles[2], /^Undo/);
+        const open = titles.findIndex((x) => /^Open/.test(x));
+        assert.ok(open > titles.findIndex((x) => /dimensions/i.test(x)));
+        assert.match(titles[open + 1], /^Save/);
         assert.equal(await page.locator('.dt-preset').count(), 11);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
@@ -703,12 +712,17 @@ test('angled boxes: the corner and splay, and the whole box', { skip }, async ()
     await page.close();
 });
 
-test('the Export tab: the marking list, SVG and DXF', { skip }, async () => {
+test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-tab', { hasText: 'Boards' }).click();
     await page.locator('#dt-field-boards-name').fill('Tea caddy');
     await page.locator('#dt-field-boards-name').blur();
-    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    // The toolbar's Export button opens the window, with the focus in it
+    const exportButton = page.locator('.dt-toolbar .dt-btn[title^="Export"]');
+    await exportButton.click();
+    assert.equal(await page.locator('.dt-export-window').isVisible(), true);
+    assert.equal(await exportButton.getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.evaluate(() => document.querySelector('.dt-export-window').contains(document.activeElement)));
     // The marking list as it stands, updated as the design changes
     const list = page.locator('.dt-marking-list');
     assert.match(await list.textContent(), /measured from the top edge/);
@@ -754,16 +768,26 @@ test('the Export tab: the marking list, SVG and DXF', { skip }, async () => {
     assert.equal((corner.match(/MANIFOLD_SOLID_BREP/g) || []).length, 2);
     const box = await fetch('Download STEP: whole box', 'Tea caddy.step');
     assert.equal((box.match(/MANIFOLD_SOLID_BREP/g) || []).length, 4);
+    // Esc closes the window, and the focus goes back where it was
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.dt-export-window').isVisible(), false);
+    assert.equal(await exportButton.getAttribute('aria-pressed'), 'false');
     // No whole box with five sides
     await page.locator('.dt-tab', { hasText: 'Joint' }).click();
     await page.locator('.dt-field', { hasText: 'Corner' }).locator('select').selectOption('5');
-    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    await exportButton.click();
     assert.equal(await page.locator('button', { hasText: 'Download STEP: whole box' }).isDisabled(), true);
     // Copy: the clipboard needs permission (granted here)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.locator('button', { hasText: 'Copy marking list' }).click();
     await page.waitForSelector('.dt-toast:not([hidden])');
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Dovetail Designer: marking out/);
+    // A click on the shaded background closes it too; E opens it again
+    await page.locator('.dt-export-backdrop').click({ position: { x: 5, y: 5 } });
+    assert.equal(await page.locator('.dt-export-window').isVisible(), false);
+    await page.locator('.dt-svg').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('e');
+    assert.equal(await page.locator('.dt-export-window').isVisible(), true);
     assert.deepEqual(errors, []);
     await page.close();
 });
@@ -782,7 +806,7 @@ test('help: the welcome card on the first visit, and the help panel', { skip }, 
     assert.equal(await page.locator('.dt-btn[title^="Help"]').getAttribute('aria-pressed'), 'true');
     // Each topic
     await panel.locator('.dt-help-topic', { hasText: 'Keys' }).click();
-    assert.equal(await panel.locator('.dt-help-keys tr').count(), 11);
+    assert.equal(await panel.locator('.dt-help-keys tr').count(), 12);
     await panel.locator('.dt-help-topic', { hasText: 'Exports' }).click();
     assert.match(await panel.locator('.dt-help-body').textContent(), /marking-out list/);
     await page.screenshot({ path: path.join(output, 'help.png') });
