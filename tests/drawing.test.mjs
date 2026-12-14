@@ -71,11 +71,15 @@ test('the bottom edge has its own view, to the right of the faces (issue 17)', (
     const xs = (side) => edge(side).flatMap((s) => s.points.map(([x]) => x));
     assert.ok(Math.min(...xs('bottom')) > 120);
     assert.ok(Math.max(...xs('top')) < 0);
-    // A mirror image of the top's: the pin board runs to the left, away
-    // from the outer corner on the right
-    const pin = edge('bottom').find((s) => ((s.board === 'pin') && (s.element === null)));
-    const tail = edge('bottom').find((s) => ((s.board === 'tail') && (s.element === null)));
-    assert.ok(Math.min(...pin.points.map(([x]) => x)) < Math.min(...tail.points.map(([x]) => x)));
+    // (Issue 42) In each, the tail board is next to the faces and the pin
+    // board runs away from them: to the right of the bottom edge's view,
+    // to the left of the top edge's (a mirror image of it)
+    const board = (side, kind) => edge(side).find((s) => ((s.board === kind) && (s.element === null)));
+    const xsOf = (shape) => shape.points.map(([x]) => x);
+    assert.ok(Math.max(...xsOf(board('bottom', 'pin'))) > Math.max(...xsOf(board('bottom', 'tail'))));
+    assert.ok(Math.min(...xsOf(board('bottom', 'tail'))) <= (Math.min(...xs('bottom')) + 1e-6));
+    assert.ok(Math.min(...xsOf(board('top', 'pin'))) < Math.min(...xsOf(board('top', 'tail'))));
+    assert.ok(Math.max(...xsOf(board('top', 'tail'))) >= (Math.max(...xs('top')) - 1e-6));
     // Each view labelled
     assert.deepEqual(d.labels.map((l) => l.key).filter((k) => k.endsWith('Edge')), ['view.topEdge', 'view.bottomEdge']);
     // The bottom edge's corner belongs to the last element
@@ -97,15 +101,19 @@ test('each edge view dimensions both boards\' thicknesses (issue 16)', () => {
         close(Math.abs(tail.to[0] - tail.from[0]), 12);
         close(tail.to[1], tail.from[1]);
         assert.deepEqual(tail.out.map((v) => (Math.round(v) + 0)), [0, -1]);
-        // ... the pin board's down, standing off on the view's outer side
-        // (the left for the top edge, the right for the mirrored bottom)
+        // ... the pin board's down, across its far end, standing off on
+        // the side away from the faces (the left for the top edge, the
+        // right for the bottom: issue 42)
         close(pin.to[1] - pin.from[1], 19);
         close(pin.to[0], pin.from[0]);
         assert.deepEqual(pin.out.map((v) => (Math.round(v) + 0)), [(side === 'top') ? -1 : 1, 0]);
-        // Both from the outer corner, which is a corner of the view
-        assert.deepEqual(tail.from, pin.from);
         const corners = d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side))).flatMap((s) => s.points);
+        const xs = corners.map(([x]) => x);
+        close(pin.from[0], (side === 'top') ? Math.min(...xs) : Math.max(...xs));
+        // The tail board's from the outer corner, which is a corner of the
+        // view, next to the faces
         assert.ok(corners.some(([x, y]) => ((Math.abs(x - tail.from[0]) < 1e-6) && (Math.abs(y - tail.from[1]) < 1e-6))));
+        close(tail.from[0], (side === 'top') ? Math.max(...xs) : Math.min(...xs));
     }
     // An angled box: the dimensions still name the boards' thicknesses
     const hex = drawingFor(design({ box: { corner: 'sides', sides: 6 } }));
@@ -261,11 +269,19 @@ test('angled boxes: each face in its true shape, the positions along the end lin
     tails(hex).forEach((s, k) => close(polygonArea(s.points), stretch * polygonArea(tails(square)[k].points)));
     const pins = (d) => find(d, { board: 'pin', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
     pins(hex).forEach((s, k) => close(polygonArea(s.points), stretch * polygonArea(pins(square)[k].points)));
-    // The top edge, seen from above: the pin board runs off at 120° to the tail board
+    // The top edge, seen from above: the pin board runs off at 120° to the
+    // tail board, rising away from the faces, to the left (issue 42: the
+    // view is a mirror image of the bottom's): its sides at 30° to the
+    // horizontal, rising to the left (as a line, either way along it)
     const edge = find(hex, { view: 'edge', board: 'pin', edge: 'top' })[0].points;
     const [x0, y0] = edge[0];
     const [x1, y1] = edge[1];
-    close(Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI), -30);
+    const angle = Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI);
+    close((((angle % 180) + 180) % 180), 30);
+    const pinXs = edge.map(([x]) => x);
+    const pinYs = edge.map(([, y]) => y);
+    const highest = edge[pinYs.indexOf(Math.min(...pinYs))];
+    close(highest[0], Math.min(...pinXs));
     // ... to the left of the faces (and the bottom edge to the right)
     const facesX = hex.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x));
     const edgeX = (side) => hex.shapes.filter((s) => (s.edge === side)).flatMap((s) => s.points.map(([x]) => x));

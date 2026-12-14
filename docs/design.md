@@ -116,7 +116,11 @@ the left) and, either side of it, the edges of the corner seen end on:
 the top edge on the left and the bottom edge (seen from below, so a mirror
 image) on the right, each next to its end of the faces, as in third-angle
 projection (issue 17: a mitred bottom edge used to sit beside the top
-edge's view, which didn't show it).  The
+edge's view, which didn't show it).  In each, the tail board (at the outer
+corner) is next to the faces and the pin board runs away from them (issue
+42: they were the other way round, the pin board running towards the
+faces, which made each view the mirror image of what third-angle
+projection gives).  The
 view (`src/dt_view2d.js`) keeps a centre and a scale, and redraws the
 whole SVG in screen pixels whenever either changes; text and lines then
 stay the same size at any zoom.  The view refits itself when the design or
@@ -133,10 +137,12 @@ so they can be coloured, labelled and selected.
 
 ### The boards' thicknesses on the drawing
 
-**Chosen:** (issue 16) each edge view dimensions both boards' thicknesses
-from the outer corner: the tail board's above the view, the pin board's on
-the view's outer side (the left of the top edge, the right of the
-mirrored bottom edge), clear of the labels, the faces and the gap between.
+**Chosen:** (issue 16) each edge view dimensions both boards' thicknesses:
+the tail board's across its end at the outer corner, above the view; the
+pin board's across its far end, on the side away from the faces (the left
+of the top edge, the right of the bottom edge; issue 42 moved it from the
+outer corner, which is now next to the faces, where it crowded the gap),
+clear of the labels, the faces and the gap between.
 The drawing gives each as two points, an outward direction and the value
 (`thicknesses`); the view stands it off by a fixed number of pixels and
 draws arrowheads (outside the extension lines when the dimension is too

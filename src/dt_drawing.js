@@ -16,11 +16,14 @@
 //
 // Either side of the faces are the edge views (third-angle projection):
 // on the left, next to the top edge, the top edge of the corner seen end
-// on, with the tail board running down the page (as in the face view) and
-// the pin board running to the right, their outside faces meeting at the
-// outer corner; on the right, next to the bottom edge, the bottom edge,
-// seen from below, so a mirror image of the top's (the pin board running
-// to the left).  Each edge view's shapes have edge: 'top' or 'bottom'.
+// on, with the tail board running down the page (as in the face view) next
+// to the faces and the pin board running away from them, to the left,
+// their outside faces meeting at the outer corner; on the right, next to
+// the bottom edge, the bottom edge, seen from below, so a mirror image of
+// the top's (the tail board next to the faces again, the pin board running
+// to the right).  (Issue 42: they were the other way round, the pin board
+// running towards the faces.)  Each edge view's shapes have edge: 'top' or
+// 'bottom'.
 //
 // Each shape is a closed polygon with:
 //   board     'tail' or 'pin'
@@ -202,7 +205,8 @@ export function drawingFor(design) {
     // ---- The edge views (the top and bottom edges of the corner) ----
     // Each drawn with the outer corner at x = 0, then mapped to the edge's
     // true shape (seen from above) and moved beside the faces: the top's
-    // to the left, the bottom's (mirrored) to the right
+    // (mirrored, so that its pin board runs away from the faces) to the
+    // left, the bottom's to the right
     const gap = Math.max(12, 0.12 * width);
     const edgeShown = 3 * Math.max(tailThickness, pinThickness);
     const facesLeft = Math.min(...shapes.map((s) => Math.min(...s.points.map(([x]) => x))));
@@ -234,7 +238,7 @@ export function drawingFor(design) {
         }
         // The boards' thicknesses (issue 16), measured at the outer corner
         // (0, 0): the tail board's across its end, above the view; the pin
-        // board's across its end, on the outer side of the view.  Each is
+        // board's across its far end, on the side away from the faces.  Each is
         // { key (the Boards tab's field, which is also its name), value,
         // from, to (the points measured between), out (the unit direction,
         // away from the view, in which the dimension line stands off) }.
@@ -243,17 +247,21 @@ export function drawingFor(design) {
         // thickness.
         const measures = [
             { key: 'boards.tailThickness', value: tailThickness, from: [0, 0], to: [tailThickness, 0], out: [0, -1] },
-            { key: 'boards.pinThickness', value: pinThickness, from: [0, 0], to: [0, pinThickness], out: [-1, 0] },
+            // (At the pin board's far end, away from the faces: the outer
+            // corner is next to them, issue 42)
+            { key: 'boards.pinThickness', value: pinThickness, from: [edgeShown, 0], to: [edgeShown, pinThickness], out: [1, 0] },
         ];
-        // The edge's true shape, seen from above; the bottom mirrored
-        const mirror = (side === 'bottom') ? -1 : 1;
+        // The edge's true shape, seen from above; the top mirrored, so
+        // that the tail board (at the outer corner) is next to the faces
+        // and the pin board runs away from them (issue 42)
+        const mirror = (side === 'top') ? -1 : 1;
         const toEdge = (point) => {
             const [x, y] = mapPoint(maps.edge, point);
             return [(mirror * x), y];
         };
         for (const v of view) {
             v.points = v.points.map(toEdge);
-            if (side === 'bottom') {
+            if (mirror < 0) {
                 // (Mirroring turns a polygon round: keep them all the same way round)
                 v.points.reverse();
             }
