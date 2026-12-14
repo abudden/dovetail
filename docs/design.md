@@ -507,8 +507,32 @@ rest of the website's pages, rather than application text.
 
 **Chosen:** the CSS is in the code (`src/dt_styles.js`, added to the page
 when the application starts), scoped to `.dt-root`, with buttons reset, as
-in the STEP Viewer.  The page needs no stylesheet, and the site's own styles
-don't leak into the application.
+in the STEP Viewer.  The page needs no stylesheet.
+
+**Defence against the site's styles** (issue 15): resetting the buttons
+wasn't enough.  The site the application is published on styles every
+`button`'s text colour with `!important` (which hid the text of selected
+buttons, blue on blue), takes away the native look of every `input` and
+`select` (leaving the sliders as bare dots), hides checkboxes (for its own
+drawn ones) and makes labels bold blocks.  `dt_styles.js` now restores all
+of these within `.dt-root`, with rules more specific than a site's element
+rules (form controls are named by type for this).  For the text colour of
+buttons, the one property that needs `!important` to win, every button
+rule sets a custom property, `--dt-fg`, and a single rule applies it with
+`!important`; custom properties are the application's alone.  A browser
+test adds a stylesheet of the same kinds of rules and checks that the
+application keeps its look.
+
+*Alternatives:* putting the application in a shadow root, which a page's
+styles can't reach (complete isolation, but the pointer, keyboard, focus
+and full-screen handling and the tests all assume the ordinary document,
+and the 3D mouse library looks up its elements there); `!important` on
+every rule (harder to follow, and still beaten by a site's more specific
+`!important` rules).
+
+**What follows:** new buttons set `--dt-fg`, never `color`; new kinds of
+element that a site might style (e.g. `textarea`, `fieldset`) join the
+reset in `dt_styles.js`.
 
 ## Testing
 

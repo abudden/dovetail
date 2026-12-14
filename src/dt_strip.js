@@ -357,7 +357,7 @@ export const STRIP_CSS = `
 .dt-grow { flex: 1; }
 .dt-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .dt-root button.dt-chip { all: unset; padding: 3px 10px; border: 1px solid #c8d0da; border-radius: 12px; font-size: 13px; cursor: pointer; background: #fff; pointer-events: auto; }
-.dt-root button.dt-chip.dt-on { background: var(--dt-accent); border-color: var(--dt-accent); color: #fff; }
+.dt-root button.dt-chip.dt-on { background: var(--dt-accent); border-color: var(--dt-accent); --dt-fg: #fff; }
 .dt-root button.dt-chip:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: 1px; }
 .dt-strip-bar { display: block; width: 100%; margin-top: 4px; touch-action: none; user-select: none; }
 .dt-strip-bar .dt-strip-handle { cursor: ew-resize; }

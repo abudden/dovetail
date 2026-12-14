@@ -635,8 +635,8 @@ export class Panels {
 
 export const PANELS_CSS = `
 .dt-tabs { display: flex; flex-wrap: wrap; border-top: 1px solid var(--dt-border); border-bottom: 1px solid #dde2e8; background: #fafbfc; padding: 0 6px; }
-.dt-root button.dt-tab { all: unset; padding: 7px 12px; color: var(--dt-muted); border-bottom: 2px solid transparent; cursor: pointer; font: inherit; pointer-events: auto; }
-.dt-root button.dt-tab.dt-on { color: #1d4f91; border-bottom-color: var(--dt-accent); font-weight: 600; }
+.dt-root button.dt-tab { all: unset; padding: 7px 12px; --dt-fg: var(--dt-muted); border-bottom: 2px solid transparent; cursor: pointer; font: inherit; pointer-events: auto; }
+.dt-root button.dt-tab.dt-on { --dt-fg: #1d4f91; border-bottom-color: var(--dt-accent); font-weight: 600; }
 .dt-root button.dt-tab:focus-visible { outline: 2px solid var(--dt-accent); outline-offset: -2px; }
 .dt-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 24px; padding: 6px 14px 10px; }
 .dt-panel[hidden] { display: none; }
