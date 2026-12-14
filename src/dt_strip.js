@@ -13,7 +13,8 @@
 //   The chips choose the layout mode.
 
 import { element } from './dt_dom.js';
-import { t, formatNumber } from './dt_i18n.js';
+import { t } from './dt_i18n.js';
+import { lengthNumber, parseLength, boxText, suitBox, unitLabel } from './dt_units.js';
 import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
 import { angleText, elementName } from './dt_names.js';
@@ -74,7 +75,9 @@ export class LayoutStrip {
         this.widthInput.step = 'any';
         this.widthInput.min = '0';
         this.widthInput.setAttribute('aria-label', t('strip.width'));
-        element('span', 'dt-unit', box).textContent = t('unit.mm');
+        // (issue 38) The units (and the boxes' kind) follow the design's: see sync
+        this.widthUnit = element('span', 'dt-unit', box);
+        this.widthUnit.textContent = t('unit.mm');
         const lockLabel = element('label', 'dt-strip-lock', this.editor);
         this.lockBox = element('input', '', lockLabel);
         this.lockBox.type = 'checkbox';
@@ -91,7 +94,8 @@ export class LayoutStrip {
         this.depthInput.step = 'any';
         this.depthInput.min = '0.5';
         this.depthInput.placeholder = t('strip.depthFull');
-        element('span', 'dt-unit', depthBox).textContent = t('unit.mm');
+        this.depthUnit = element('span', 'dt-unit', depthBox);
+        this.depthUnit.textContent = t('unit.mm');
         this.squareSelect = element('select', 'dt-select', this.pinControls);
         this.squareSelect.title = t('strip.squareHint');
         this.squareSelect.setAttribute('aria-label', t('strip.squareHint'));
@@ -155,7 +159,9 @@ export class LayoutStrip {
 
     typeWidth() {
         const index = this.ctx.selection();
-        const value = Number(this.widthInput.value);
+        // (Typed in the design's units: millimetres, or inches as decimals
+        // or fractions)
+        const value = parseLength(this.widthInput.value, this.units());
         if ((index === null) || (this.widthInput.value.trim() === '') || (!Number.isFinite(value))) {
             return;
         }
@@ -173,7 +179,7 @@ export class LayoutStrip {
             return;
         }
         const text = this.depthInput.value.trim();
-        const depth = (text === '') ? null : Number(text);
+        const depth = (text === '') ? null : parseLength(text, this.units());
         if ((depth !== null) && ((!Number.isFinite(depth)) || (depth <= 0))) {
             return;
         }
@@ -202,9 +208,20 @@ export class LayoutStrip {
     // Drawing
     // ---------------------------------------------------------------------
 
+    // The design's units (issue 38)
+    units() {
+        return this.design ? this.design.boards.units : 'mm';
+    }
+
     sync(design, layout) {
         this.design = design;
         this.layout = layout;
+        const units = design.boards.units;
+        for (const input of [this.widthInput, this.depthInput]) {
+            suitBox(input, units);
+        }
+        this.widthUnit.textContent = unitLabel(units);
+        this.depthUnit.textContent = unitLabel(units);
         const tails = layout.elements.filter((e) => (e.kind === 'tail')).length;
         this.summary.textContent = t((tails === 1) ? 'strip.summary.one' : 'strip.summary.other', {
             tails,
@@ -221,7 +238,7 @@ export class LayoutStrip {
             const e = layout.elements[index];
             this.editorName.textContent = elementName(layout.elements, index);
             if (document.activeElement !== this.widthInput) {
-                this.widthInput.value = String(Number(e.width.toFixed(2)));
+                this.widthInput.value = boxText(e.width, units, 2);
             }
             this.lockBox.checked = Boolean(e.locked);
             // Pins: their depth (blank: as deep as the joint) and square side
@@ -229,7 +246,7 @@ export class LayoutStrip {
             this.pinControls.hidden = !isPin;
             if (isPin) {
                 if (document.activeElement !== this.depthInput) {
-                    this.depthInput.value = ((e.depth !== undefined) && (e.depth !== null)) ? String(Number(e.depth.toFixed(2))) : '';
+                    this.depthInput.value = ((e.depth !== undefined) && (e.depth !== null)) ? boxText(e.depth, units, 2) : '';
                 }
                 this.squareSelect.value = e.square || '';
                 // An edge pin's outer side is square already
@@ -273,7 +290,7 @@ export class LayoutStrip {
             }
             if (w > 30) {
                 const colour = (e.kind === 'pin') ? '#fff' : '#3b2a1e';
-                parts.push(`<text x="${(x + (w / 2)).toFixed(1)}" y="${BAR_TOP + 17}" text-anchor="middle" fill="${colour}" pointer-events="none" class="dt-strip-text">${formatNumber(e.width, 1)}</text>`);
+                parts.push(`<text x="${(x + (w / 2)).toFixed(1)}" y="${BAR_TOP + 17}" text-anchor="middle" fill="${colour}" pointer-events="none" class="dt-strip-text">${lengthNumber(e.width, this.units(), 1)}</text>`);
             }
             if (e.locked) {
                 parts.push(`<circle cx="${(x + (w / 2)).toFixed(1)}" cy="${BAR_TOP + BAR_HEIGHT - 4}" r="2" fill="#2f6fbf" pointer-events="none"/>`);

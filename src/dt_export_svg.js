@@ -12,6 +12,9 @@
 //     page millimetre: 5 for 1:5), so that Nodus shows the dimensions
 //     (and any lengths measured) at their real sizes; the page says its
 //     scale too.
+//   * In an inch design (issue 38) the text and dimensions are in inches,
+//     but the geometry is still millimetres (Nodus works in them): each
+//     dimension is given its own text, the size in inches.
 //   * Three layers (Inkscape layers, which Nodus and Inkscape read):
 //     Outlines (the boards' faces, the edge view, the fold and saw lines),
 //     Text (title and labels) and Dimensions.
@@ -135,6 +138,12 @@ export function nodusSvg(design) {
             arrow: 'triangleBar',
             extensions: true,
         };
+        // (issue 38) Nodus measures in millimetres: an inch design's
+        // dimensions are given their own text, the size in inches (which
+        // Nodus shows in place of the measurement)
+        if (sheet.units === 'in') {
+            description.text = dimensionText(d.value, sheet.units);
+        }
         const p = dimensionParts(d);
         const children = [];
         let k = 0;
@@ -148,7 +157,7 @@ export function nodusSvg(design) {
         for (const arrow of p.arrows) {
             children.push(`<path id="${childId()}" d="${pathData(arrow, true)}" fill="${DIMENSION}" stroke="none"/>`);
         }
-        children.push(`<text id="${childId()}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value))}</text>`);
+        children.push(`<text id="${childId()}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value, sheet.units))}</text>`);
         dimensionGroups.push(`      <g id="${d.id}" nodus:dimension='${escapeJsonAttribute(JSON.stringify(description))}'>\n        ${children.join('\n        ')}\n      </g>`);
     }
 

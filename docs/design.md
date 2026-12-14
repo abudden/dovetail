@@ -704,6 +704,53 @@ tool a second time).
 `docs/keyboard.md` stays the full reference for the keys, and the Keys
 topic its summary.
 
+## Units (issue 38)
+
+**Chosen:** a design is always in millimetres: the layout, the drawings,
+the files' geometry and every length saved.  `boards.units` (`mm` or `in`,
+the Units choice at the end of the Boards tab) only says how lengths are
+shown and typed, and `dt_units.js` does every conversion.  Millimetres are
+the default, and New and Reset to defaults go back to them (AGENTS.md:
+metric and international standards are always the default).
+
+- **Inches** are shown as fractions where they are exact to 1/64" (as on a
+  rule: `4 15/16`), otherwise as decimals (three places; four in a box).
+  In inches a length box becomes a text box, so that fractions can be
+  typed: `1.5`, `1 1/2`, `1-1/2`, `3/4`, with or without `"`.  In
+  millimetres it stays a number box with its spinner.
+- **Changing the units** (`setUnits`) of a design still at the defaults
+  gives it the other units' defaults: 5" boards, 1/2" thick, and a 1/8"
+  chisel (if the chisel is at its default too), and back again.  Sizes
+  already changed are kept and shown in the new units.
+- **The chisel** has its own units (`layout.chiselUnits`): a small mm / in
+  switch in place of the unit beside its box.  They follow the design's
+  when those change, but a metric chisel can be used on an inch design.
+  The chisel warning gives both widths in the chisel's units.
+- **Rounding** to the rule's marks offers 1/16" and 1/32" in inches (whole
+  and half millimetres in millimetres).
+- **What is shown in the units:** the boxes (Boards, Joint, Layout, Edges
+  and the layout strip's editor), the 2D view's dimensions and the strip's
+  widths, warnings, the rounding notes, the marking-out list, and the
+  exported drawings' description and dimensions.
+- **The exported drawings' geometry stays in millimetres**: the SVG because
+  Nodus Draw works in millimetres (an inch design's dimensions are given
+  Nodus's own `text`, the size in inches, which Nodus shows in place of
+  its measurement in mm); the DXF says it is metric (`$MEASUREMENT`), and
+  only its text is in inches.  The STEP file is millimetres, as before.
+  Angles, ratios and percentages don't change.
+
+*Alternatives:* storing the design in its own units (every limit, default
+and calculation twice, and rounding errors on each change); decimal inches
+only (not how a rule is marked); fractions in the number boxes' place
+everywhere (spinners lost in millimetres too); converting the drawings'
+geometry to inches (Nodus can't, and CAD programs handle a metric DXF);
+one units setting for the chisel too (the owner chose its own switch).
+
+**What follows:** a new length field is a length unless it gives its own
+`unitKey` (`numberField`), and any new text with a length must go through
+`lengthText` or `lengthNumber`, never `formatNumber` directly.  Strings
+with lengths take the unit with the value (`{width}`, not `{width} mm`).
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table

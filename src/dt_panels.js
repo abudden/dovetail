@@ -9,8 +9,8 @@ import { t } from './dt_i18n.js';
 import { numberField, textField, selectField, segmentedField, checkboxField, buttonField } from './dt_form.js';
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
 import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
-import { formatNumber } from './dt_i18n.js';
-import { LIMITS } from './dt_model.js';
+import { LIMITS, setUnits } from './dt_model.js';
+import { MM_PER_INCH, lengthText } from './dt_units.js';
 import { cornerAngle } from './dt_corner.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
@@ -206,6 +206,18 @@ export class Panels {
             min: LIMITS.length[0], max: LIMITS.length[1],
             get: (d) => d.boards.pinLength,
             set: (d, v) => { d.boards.pinLength = v; },
+        }));
+        // (issue 38) The units, last: millimetres unless changed (and New
+        // and Reset to defaults go back to them).  A design still at the
+        // defaults gets the inch defaults (setUnits)
+        this.add(segmentedField(c, ctx, {
+            labelKey: 'boards.units', hintKey: 'boards.unitsHint',
+            choices: [
+                { value: 'mm', labelKey: 'boards.units.mm' },
+                { value: 'in', labelKey: 'boards.units.in' },
+            ],
+            get: (d) => d.boards.units,
+            set: (d, v) => setUnits(d, v),
         }));
     }
 
@@ -441,11 +453,7 @@ export class Panels {
             get: (d) => d.layout.progression,
             set: (d, v) => { d.layout.progression = v; },
         }));
-        this.add(numberField(c, ctx, {
-            labelKey: 'layout.chisel', min: LIMITS.chisel[0], max: LIMITS.chisel[1],
-            get: (d) => d.layout.chisel,
-            set: (d, v) => { d.layout.chisel = v; },
-        }));
+        this.add(this.chiselField(c));
         this.add(buttonField(c, ctx, {
             labelKey: 'layout.fitChisel', hintKey: 'layout.fitChiselHint',
             action: (d) => {
@@ -469,8 +477,55 @@ export class Panels {
         }));
     }
 
+    // (issue 38) The narrowest chisel, in its own units: a small mm / in
+    // switch in place of the unit beside the box (they follow the design's
+    // units when those are changed, but a metric chisel can be used on an
+    // inch design, or the other way round).  The chisel is kept in
+    // millimetres whichever is shown.
+    chiselField(parent) {
+        const ctx = this.ctx;
+        const field = numberField(parent, ctx, {
+            labelKey: 'layout.chisel', min: LIMITS.chisel[0], max: LIMITS.chisel[1],
+            // (Three decimals: a 1/8" chisel in millimetres is 3.175)
+            decimals: 3,
+            units: (d) => d.layout.chiselUnits,
+            get: (d) => d.layout.chisel,
+            set: (d, v) => { d.layout.chisel = v; },
+        });
+        const box = field.input.parentElement;
+        box.classList.add('dt-has-switch');
+        const group = element('span', 'dt-segmented dt-unit-switch', box);
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', t('layout.chiselUnits'));
+        group.title = t('layout.chiselUnits');
+        const buttons = [['mm', 'unit.mm'], ['in', 'unit.in']].map(([value, key]) => {
+            const b = element('button', 'dt-segment', group);
+            b.type = 'button';
+            b.textContent = t(key);
+            b.dataset.value = value;
+            b.addEventListener('click', () => {
+                ctx.change((d) => { d.layout.chiselUnits = value; });
+                ctx.endGroup();
+            });
+            return b;
+        });
+        return {
+            row: field.row,
+            input: field.input,
+            sync(design) {
+                field.sync(design);
+                for (const b of buttons) {
+                    const on = (b.dataset.value === design.layout.chiselUnits);
+                    b.classList.toggle('dt-on', on);
+                    b.setAttribute('aria-pressed', String(on));
+                }
+            },
+        };
+    }
+
     // Rounding the layout to the rule's marks (issue 21): a button for
-    // whole millimetres and one for half millimetres.  Pointing at a button
+    // whole millimetres and one for half millimetres (in inches, issue 38:
+    // 1/16" and 1/32", a rule's usual marks).  Pointing at a button
     // (or tabbing to it) previews the rounded layout in the drawing, with
     // a note of how far the boundaries move; clicking it applies it (one
     // step to undo).  A button is disabled when the layout is already on
@@ -480,24 +535,35 @@ export class Panels {
         const row = element('div', 'dt-field dt-round', parent);
         element('span', 'dt-field-label', row).textContent = t('layout.round');
         const group = element('span', 'dt-field-input', row);
-        const choices = [
-            { step: 1, labelKey: 'layout.round.whole', hintKey: 'layout.round.wholeHint' },
-            { step: 0.5, labelKey: 'layout.round.half', hintKey: 'layout.round.halfHint' },
-        ];
+        // The steps (mm) for each of the design's units: the buttons show
+        // those of the design's units
+        const CHOICES = {
+            mm: [
+                { step: 1, labelKey: 'layout.round.whole', hintKey: 'layout.round.wholeHint' },
+                { step: 0.5, labelKey: 'layout.round.half', hintKey: 'layout.round.halfHint' },
+            ],
+            in: [
+                { step: MM_PER_INCH / 16, labelKey: 'layout.round.sixteenth', hintKey: 'layout.round.sixteenthHint' },
+                { step: MM_PER_INCH / 32, labelKey: 'layout.round.thirtySecond', hintKey: 'layout.round.thirtySecondHint' },
+            ],
+        };
+        // A step as text, with its unit: "1 mm", "0.5 mm", "1/16""
+        const stepText = (step, units) => lengthText(step, units, Number.isInteger(step) ? 0 : 1);
         // The preview's note, for a rounding of the current design
-        const note = (step, result) => t('layout.round.preview', {
-            step: formatNumber(step, (step < 1) ? 1 : 0),
-            moved: formatNumber(result.moved, 2),
+        const note = (step, result, units) => t('layout.round.preview', {
+            step: stepText(step, units),
+            moved: lengthText(result.moved, units, 2),
         });
-        const buttons = choices.map((choice) => {
+        const buttons = [0, 1].map((k) => {
             const b = element('button', 'dt-text-btn', group);
             b.type = 'button';
-            b.textContent = t(choice.labelKey);
-            b.dataset.step = String(choice.step);
+            // (Set by sync, for the design's units)
+            let choice = CHOICES.mm[k];
+            let units = 'mm';
             const show = () => {
                 const result = roundLayout(ctx.design(), choice.step);
                 if (result && (result.moved > 0)) {
-                    ctx.preview(result.design, note(choice.step, result));
+                    ctx.preview(result.design, note(choice.step, result, units));
                 }
             };
             const hide = () => ctx.preview(null);
@@ -511,15 +577,29 @@ export class Panels {
                 if (result) {
                     ctx.change(() => result.design);
                     ctx.endGroup();
-                    ctx.toast(t('layout.round.done', { step: formatNumber(choice.step, (choice.step < 1) ? 1 : 0) }));
+                    ctx.toast(t('layout.round.done', { step: stepText(choice.step, units) }));
                 }
             });
-            return { b, choice };
+            const button = {
+                b,
+                // Shows the step for the design's units
+                setUnits(newUnits) {
+                    units = newUnits;
+                    choice = CHOICES[units][k];
+                    b.textContent = t(choice.labelKey);
+                    b.dataset.step = String(choice.step);
+                    return choice;
+                },
+            };
+            button.setUnits('mm');
+            return button;
         });
         return {
             row,
             sync(design) {
-                for (const { b, choice } of buttons) {
+                for (const button of buttons) {
+                    const b = button.b;
+                    const choice = button.setUnits(design.boards.units);
                     const result = roundLayout(design, choice.step);
                     b.disabled = (!result) || (result.moved <= 0);
                     b.title = (!result) ? t('layout.round.impossible')

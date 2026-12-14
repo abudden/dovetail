@@ -63,6 +63,13 @@ export const LID_BALANCES = ['whole', 'parts'];
 export const CORNER_KINDS = ['sides', 'angle'];
 // Which boards are splayed (lean outwards, as in a hopper)
 export const SPLAYS = ['none', 'tail', 'pin', 'both'];
+// The units lengths are shown in (issue 38): millimetres (the default) or
+// inches
+export const UNITS = ['mm', 'in'];
+// The defaults for a design in inches (issue 38), used when a design still
+// at the metric defaults is changed to inches (and back): 5" boards, 1/2"
+// thick, and a 1/8" chisel; in millimetres
+export const INCH_DEFAULTS = { width: 127, thickness: 12.7, chisel: 3.175 };
 // Which edge the exports measure from
 export const EXPORT_FROM = ['top', 'bottom'];
 // The exported drawing's dimensions: each mark from the edge, each pin and
@@ -103,6 +110,10 @@ export function defaultDesign() {
             // Lengths of the boards, for a whole box (optional: null if not given)
             tailLength: null,
             pinLength: null,
+            // (issue 38) The units lengths are shown and typed in: 'mm'
+            // or 'in'.  Only what is shown: the design is always in
+            // millimetres.  Metric is always the default
+            units: 'mm',
         },
         joint: {
             style: 'through',
@@ -127,6 +138,10 @@ export function defaultDesign() {
             progression: 0,
             // The narrowest chisel available
             chisel: 2,
+            // (issue 38) The units the chisel is given in ('mm' or 'in'),
+            // which follow the design's units when they are changed, but
+            // can differ (a metric chisel used on an inch design)
+            chiselUnits: 'mm',
             // Keep the layout symmetrical when it is edited by hand
             symmetric: true,
             // The pins and tails, in order from the top edge ('custom' mode
@@ -189,6 +204,35 @@ export function defaultDesign() {
             orientation: 'landscape',
         },
     };
+}
+
+// (issue 38) Changes the units a design is shown in.  A design still at
+// the defaults for the units it was in gets the other units' defaults (a
+// new design changed to inches is 5" wide and 1/2" thick, with a 1/8"
+// chisel, not 4.724" and 0.472"); anything already changed is kept, and
+// shown in the new units.  The chisel's units follow (they can then be
+// changed on their own).  Mutates the design.
+export function setUnits(d, units) {
+    if ((!UNITS.includes(units)) || (d.boards.units === units)) {
+        return;
+    }
+    const base = defaultDesign();
+    const metric = { width: base.boards.width, thickness: base.boards.tailThickness, chisel: base.layout.chisel };
+    const [from, to] = (units === 'in') ? [metric, INCH_DEFAULTS] : [INCH_DEFAULTS, metric];
+    const close = (a, b) => (Math.abs(a - b) < 1e-9);
+    const boardsAtDefaults = (close(d.boards.width, from.width)
+        && close(d.boards.tailThickness, from.thickness)
+        && close(d.boards.pinThickness, from.thickness));
+    if (boardsAtDefaults) {
+        d.boards.width = to.width;
+        d.boards.tailThickness = to.thickness;
+        d.boards.pinThickness = to.thickness;
+        if (close(d.layout.chisel, from.chisel)) {
+            d.layout.chisel = to.chisel;
+        }
+    }
+    d.boards.units = units;
+    d.layout.chiselUnits = units;
 }
 
 // A deep copy of a design (designs are plain data)
@@ -287,6 +331,7 @@ export function normaliseDesign(input) {
         : (d.boards.tailThickness === d.boards.pinThickness);
     d.boards.tailLength = optionalNumber(b.tailLength, LIMITS.length[0], LIMITS.length[1]);
     d.boards.pinLength = optionalNumber(b.pinLength, LIMITS.length[0], LIMITS.length[1]);
+    d.boards.units = choice(b.units, d.boards.units, UNITS);
 
     const j = object(src.joint);
     d.joint.style = choice(j.style, d.joint.style, STYLES);
@@ -313,6 +358,8 @@ export function normaliseDesign(input) {
     d.layout.edgeWidth = number(l.edgeWidth, d.layout.edgeWidth, 0, width);
     d.layout.progression = number(l.progression, d.layout.progression, LIMITS.progression[0], LIMITS.progression[1]);
     d.layout.chisel = number(l.chisel, d.layout.chisel, LIMITS.chisel[0], LIMITS.chisel[1]);
+    // (A file without the chisel's units: the design's)
+    d.layout.chiselUnits = choice(l.chiselUnits, d.boards.units, UNITS);
     d.layout.symmetric = (typeof l.symmetric === 'boolean') ? l.symmetric : d.layout.symmetric;
     d.layout.elements = validElements(l.elements);
     // A custom layout needs its elements; without them, start again from equal spacing

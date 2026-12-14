@@ -15,6 +15,7 @@
 
 import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
+import { parseLength, boxText, suitBox, unitLabel, toUnits } from './dt_units.js';
 
 // The number as typed in a number box: rounded to decimals places, with no
 // trailing zeros (number inputs always use "." for the decimal point)
@@ -52,8 +53,16 @@ function applyState(row, controls, options, design) {
 //   get(design) -> number (or null if optional and not given)
 //   set(design, value) mutates the design (value null: cleared, if optional)
 //   min, max: the box's limits; slider: { min, max } (numbers or functions of the design)
+//   A field without a unitKey of its own is a length (issue 38): get and
+//   set are in millimetres, but it is shown and typed in the design's
+//   units (options.units(design), the boards' units unless given), as
+//   decimals or (in inches) fractions
 export function numberField(parent, ctx, options) {
     const { labelKey, unitKey = 'unit.mm', decimals = 2, step = 'any', get, set } = options;
+    const isLength = (options.unitKey === undefined);
+    const unitsOf = options.units || ((d) => d.boards.units);
+    // (The units shown, as of the last sync: what's typed is read in them)
+    let units = 'mm';
     const { row, id } = fieldRow(parent, labelKey, options);
     const box = element('span', 'dt-field-input', row);
     const input = element('input', 'dt-number', box);
@@ -70,7 +79,8 @@ export function numberField(parent, ctx, options) {
     if (options.optional) {
         input.placeholder = t('form.optional');
     }
-    element('span', 'dt-unit', box).textContent = t(unitKey);
+    const unit = element('span', 'dt-unit', box);
+    unit.textContent = t(unitKey);
     const key = 'field:' + labelKey;
 
     // Typing changes the design straight away (if what's typed is a number)
@@ -82,7 +92,7 @@ export function numberField(parent, ctx, options) {
             }
             return;
         }
-        const value = Number(text);
+        const value = isLength ? parseLength(text, units) : Number(text);
         if (Number.isFinite(value)) {
             ctx.change((d) => set(d, value), key);
         }
@@ -112,8 +122,25 @@ export function numberField(parent, ctx, options) {
         slider,
         sync(design) {
             const value = get(design);
+            if (isLength) {
+                units = unitsOf(design);
+                suitBox(input, units);
+                unit.textContent = unitLabel(units);
+                // (The limits in the units shown; a text box ignores them)
+                if (options.min !== undefined) {
+                    input.min = String(toUnits(options.min, units));
+                }
+                if (options.max !== undefined) {
+                    input.max = String(toUnits(options.max, units));
+                }
+            }
             if (document.activeElement !== input) {
-                input.value = ((value === null) || (value === undefined)) ? '' : numberText(value, decimals);
+                if ((value === null) || (value === undefined)) {
+                    input.value = '';
+                }
+                else {
+                    input.value = isLength ? boxText(value, units, decimals) : numberText(value, decimals);
+                }
             }
             if (slider) {
                 slider.min = String(resolve(options.slider.min, design));
@@ -275,6 +302,9 @@ export const FORM_CSS = `
 .dt-root input.dt-number { width: 84px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; text-align: right; background: #fff; color: var(--dt-text); }
 .dt-root input.dt-number:disabled { background: #f2f4f7; color: #8a93a0; }
 .dt-unit { color: #7a8594; font-size: 12px; min-width: 22px; }
+/* (issue 38) A unit chosen beside the box (the chisel's): a small mm / in switch in place of the unit */
+.dt-field-input.dt-has-switch > .dt-unit { display: none; }
+.dt-root .dt-unit-switch button.dt-segment { padding: 1px 6px; font-size: 12px; }
 .dt-root input.dt-slider { flex: 1 0 100%; margin: 0; accent-color: var(--dt-accent); }
 .dt-root input.dt-text { flex: 1; min-width: 120px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }
 .dt-root select.dt-select { padding: 3px 4px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }

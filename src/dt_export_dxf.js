@@ -223,7 +223,7 @@ export function dxf(design) {
         for (const arrow of p.arrows) {
             solid('DIMENSIONS', arrow);
         }
-        text('DIMENSIONS', dimensionText(d.value), p.text.x, p.text.y, sheet.textSize, 'middle');
+        text('DIMENSIONS', dimensionText(d.value, sheet.units), p.text.x, p.text.y, sheet.textSize, 'middle');
     }
     g(0, 'ENDSEC');
     g(0, 'EOF');

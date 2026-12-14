@@ -461,6 +461,65 @@ test('rounding the layout to the rule\'s marks: previewed, then applied (issue 2
     await page.close();
 });
 
+test('lengths in inches: the Units choice, fractions, the chisel\'s units and rounding (issue 38)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const boards = page.locator('.dt-panel[data-tab="boards"]');
+    const units = boards.locator('.dt-field', { hasText: 'Units' });
+    // Last on the Boards tab, in millimetres
+    assert.equal(await boards.locator('.dt-field').last().textContent(), await units.textContent());
+    assert.equal(await units.locator('button', { hasText: 'Millimetres' }).getAttribute('aria-pressed'), 'true');
+    const width = page.locator('#dt-field-boards-width');
+    assert.equal(await width.getAttribute('type'), 'number');
+    // Inches: the defaults become 5" wide, 1/2" thick, a 1/8" chisel
+    await units.locator('button', { hasText: 'Inches' }).click();
+    let d = await design(page);
+    assert.equal(d.boards.units, 'in');
+    assert.equal(d.boards.width, 127);
+    assert.equal(d.boards.tailThickness, 12.7);
+    assert.equal(d.layout.chisel, 3.175);
+    assert.equal(await width.inputValue(), '5');
+    assert.equal(await width.getAttribute('type'), 'text');
+    assert.equal(await boards.locator('.dt-field', { has: width }).locator('.dt-unit').textContent(), 'in');
+    assert.equal(await page.locator('#dt-field-boards-tailThickness').inputValue(), '1/2');
+    // Fractions can be typed
+    await width.fill('4 1/2');
+    await width.press('Tab');
+    assert.equal((await design(page)).boards.width, 114.3);
+    assert.equal(await width.inputValue(), '4 1/2');
+    // The drawing's dimensions are in inches (the thicknesses: 1/2")
+    assert.ok((await page.locator('.dt-dim-text').allTextContents()).includes('1/2'));
+    // The chisel: its own mm / in switch, in inches now
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    const chisel = page.locator('#dt-field-layout-chisel');
+    const chiselRow = page.locator('.dt-field', { has: chisel });
+    assert.equal(await chisel.inputValue(), '1/8');
+    assert.equal(await chiselRow.locator('.dt-unit-switch button', { hasText: 'in' }).getAttribute('aria-pressed'), 'true');
+    await chiselRow.locator('.dt-unit-switch button', { hasText: 'mm' }).click();
+    assert.equal((await design(page)).layout.chiselUnits, 'mm');
+    assert.equal(await chisel.inputValue(), '3.175');
+    await chisel.fill('6');
+    await chisel.press('Tab');
+    assert.equal((await design(page)).layout.chisel, 6);
+    assert.equal((await design(page)).boards.units, 'in');
+    // Rounding: 1/16" and 1/32"
+    const round = page.locator('.dt-round button');
+    assert.deepEqual(await round.allTextContents(), ['1/16"', '1/32"']);
+    await round.first().click();
+    await page.waitForSelector('.dt-toast:not([hidden])');
+    assert.match(await page.locator('.dt-toast').textContent(), /Rounded to 1\/16" marks/);
+    // New goes back to millimetres
+    await page.locator('.dt-toolbar .dt-btn[title^="New design"]').click();
+    d = await design(page);
+    assert.equal(d.boards.units, 'mm');
+    assert.equal(d.layout.chiselUnits, 'mm');
+    assert.equal(await width.inputValue(), '120');
+    assert.equal(await width.getAttribute('type'), 'number');
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    assert.deepEqual(await round.allTextContents(), ['Whole mm', 'Half mm']);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('Reset to defaults puts every setting back, keeping the name (issue 29)', { skip }, async () => {
     const { page, errors } = await openPage(false);
     const defaults = await page.evaluate(() => JSON.stringify(window.dovetailDesigner.design));
@@ -471,6 +530,9 @@ test('Reset to defaults puts every setting back, keeping the name (issue 29)', {
             d.boards.width = 90;
             d.layout.tails = 6;
             d.joint.style = 'lapped';
+            // (issue 38) Back to millimetres too
+            d.boards.units = 'in';
+            d.layout.chiselUnits = 'in';
         });
         app.history.endGroup();
     });

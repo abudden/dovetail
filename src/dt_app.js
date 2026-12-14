@@ -426,7 +426,7 @@ export class App {
         this.previewing = false;
         this.status.innerHTML = '';
         for (const w of layout.warnings) {
-            element('div', 'dt-chip-warning', this.status).textContent = warningText(w);
+            element('div', 'dt-chip-warning', this.status).textContent = warningText(w, this.design);
         }
         this.status.hidden = (layout.warnings.length === 0);
     }

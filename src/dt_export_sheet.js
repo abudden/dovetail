@@ -21,6 +21,7 @@
 //   none    none
 
 import { t, formatNumber } from './dt_i18n.js';
+import { lengthNumber, unitsName } from './dt_units.js';
 import { drawingFor } from './dt_drawing.js';
 import { jointShape } from './dt_joint.js';
 import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
@@ -128,6 +129,8 @@ function wrapText(text, size, width) {
 //                   polygon), centreLines: [[p, q]] }, with its caption in
 //                   texts
 //   double          true for double dovetails (their colours)
+//   units           the units of the text and the dimensions' values
+//                   (design.boards.units): the geometry is always mm
 //
 // page: the page size: design.export.page ('fit', a paper size, or
 // 'letter') unless given (the DXF is always 'fit': CAD programs have
@@ -168,6 +171,9 @@ export function sheetFor(design, page = design.export.page) {
 // design's drawing, face maps and end line (sheetFor)
 function layoutSheet(design, parts, scale, paper) {
     const { drawing, maps, endLine } = parts;
+    // (issue 38) The units the text and dimensions are in (the geometry
+    // is always millimetres)
+    const units = design.boards.units;
     // (A narrower margin on paper, leaving more room for the drawing: a
     // printer's own margin is usually 5 mm or less)
     const margin = (paper === null) ? MARGIN : PAPER_MARGIN;
@@ -213,9 +219,10 @@ function layoutSheet(design, parts, scale, paper) {
     const subtitle = t('sheet.subtitle', {
         style: styleName(design.joint.style),
         angle: angleText(design.joint.angle),
-        width: formatNumber(width, 1),
-        tail: formatNumber(design.boards.tailThickness, 1),
-        pin: formatNumber(design.boards.pinThickness, 1),
+        width: lengthNumber(width, units, 1),
+        tail: lengthNumber(design.boards.tailThickness, units, 1),
+        pin: lengthNumber(design.boards.pinThickness, units, 1),
+        units: unitsName(units),
         scale: (scale === 1) ? t('sheet.fullSize') : t('sheet.scale', { scale: scaleText(scale) }),
     });
     // On a page sized to fit, the page is made wide enough for the title
@@ -374,14 +381,18 @@ function layoutSheet(design, parts, scale, paper) {
         value: d.value,
     }));
     return {
-        width: pageWidth, height: pageHeight, scale, fits, overflow,
+        width: pageWidth, height: pageHeight, scale, fits, overflow, units,
         shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE,
     };
 }
 
-// A dimension's value as text: one decimal place, trailing zeros left off
-// (as Nodus shows it with trimZeros)
-export function dimensionText(value) {
+// A dimension's value (mm) as text: in millimetres, one decimal place,
+// trailing zeros left off (as Nodus shows it with trimZeros); in inches
+// (issue 38), as a fraction (to 1/64") or a decimal
+export function dimensionText(value, units = 'mm') {
+    if (units === 'in') {
+        return lengthNumber(value, units);
+    }
     const rounded = Math.round(value * 10) / 10;
     return formatNumber(rounded, Number.isInteger(rounded) ? 0 : 1);
 }

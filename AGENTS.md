@@ -14,7 +14,9 @@ Dovetail Designer is a tool for laying out dovetails on boxes, cabinets and othe
 
 - **UK English** in the UI, documentation, comments and identifiers where practical (colour, centre, millimetre, licence as a noun). Every user-visible string goes through some form of internationalisation method; never hard-code UI text.
 
-- **Drawing Units:** everything is done in millimetres.
+- **Drawing Units:** everything is done in millimetres.  Lengths may be shown and typed in inches (issue 38), but the design, the layout and the files' geometry stay in millimetres.
+
+- Metric and international standards should always be the default; inches and American standards can be supported but never as the default.
 
 - Tests should be implemented to ensure correct operation.  Run `tools/run_tests.sh` before every pull request: there is no continuous integration.
 
