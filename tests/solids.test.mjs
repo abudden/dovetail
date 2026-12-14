@@ -193,3 +193,43 @@ test('houndstooth: a short pin leaves more of the tail board', () => {
     const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
     close(tail.volume + pin.volume, blocks, 1e-2);
 });
+
+test('double dovetails: the inlay lines the sockets, taken from the tails', () => {
+    const design = defaultDesign();
+    design.double.enabled = true;
+    design.double.inlay = 1.5;
+    const d = normaliseDesign(design);
+    const t = 1.5;
+    const { width, tailThickness: tt, pinThickness: tp } = d.boards;
+    const lengths = boardLengths(d, false);
+    const parts = meshesFor(wasm, d, false);
+    assert.deepEqual(parts.map((p) => p.name), ['tail', 'pin', 'inlay']);
+    const [tail, pin, inlay] = parts;
+    assert.equal(inlay.board, 'inlay');
+    assert.equal(inlay.double, true);
+    // The pins are unchanged, so the pin board is as before
+    const pins = pinVolume(d);
+    const joint = tt * tp * width;
+    close(pin.volume, (lengths.pin * tp * width) - (joint - pins));
+    // The inlay: a strip along each side of each tail (all four tails have
+    // pins on both sides), as thick as the inlay across the joint and as
+    // long as the tail board is thick, less where it meets the strip
+    // across the tails' ends (at the shoulder)
+    const tailsArea = (width * tp) - (pins / tt);
+    const expected = (4 * 2 * t * tp * (tt - t)) + (tailsArea * t);
+    close(inlay.volume, expected, 1e-2);
+    // ... which the tail board has lost
+    close(tail.volume + inlay.volume, (tt * lengths.tail * width) - pins, 1e-2);
+    // A whole box has an inlay at each corner
+    const box = normaliseDesign({ ...d, boards: { ...d.boards, tailLength: 200, pinLength: 300 } });
+    const whole = meshesFor(wasm, box, true);
+    assert.deepEqual(whole.map((p) => p.name), ['tail', 'tail2', 'pin', 'pin2', 'inlay', 'inlay2', 'inlay3', 'inlay4']);
+    for (const p of whole.slice(4)) {
+        close(p.volume, expected, 1e-2);
+    }
+    // ... and so does a lapped joint (the lap hides it from the front)
+    const lapped = normaliseDesign({ ...d, joint: { ...d.joint, style: 'secretLap' } });
+    const lappedParts = meshesFor(wasm, lapped, false);
+    assert.ok(lappedParts[2].volume > 0);
+    assert.ok(lappedParts[2].volume < expected);
+});

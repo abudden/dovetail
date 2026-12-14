@@ -306,23 +306,39 @@ export function layoutFor(design) {
     }
     // Tails: narrowest at the bottom of the joint (an edge tail only tapers on one side)
     // (Each neighbouring pin narrows it by however far its side slopes)
+    // Double dovetails: the inlay takes a little more off each side that
+    // has a pin beside it
+    const inlay = (design.double && design.double.enabled) ? design.double.inlay : 0;
+    let noRoom = false;
+    let noRoomForInlay = false;
     for (let i = 0; i < elements.length; i++) {
         const e = elements[i];
         if (e.kind === 'tail') {
             let base = e.width;
+            let lined = 0;      // how many of its sides are lined with the inlay
             if (i > 0) {
                 const o = pinOutline(elements[i - 1], shape);
                 base -= (o.baseEnd - o.end);
+                lined += 1;
             }
             if (i < (elements.length - 1)) {
                 const o = pinOutline(elements[i + 1], shape);
                 base -= (o.start - o.baseStart);
+                lined += 1;
             }
             if (base <= EPSILON) {
-                warnings.push({ key: 'layout.warning.noRoom', params: {} });
-                break;
+                noRoom = true;
+            }
+            else if ((base - (lined * inlay)) <= EPSILON) {
+                noRoomForInlay = true;
             }
         }
+    }
+    if (noRoom) {
+        warnings.push({ key: 'layout.warning.noRoom', params: {} });
+    }
+    else if (noRoomForInlay) {
+        warnings.push({ key: 'layout.warning.inlay', params: { inlay } });
     }
     // The lid's saw cut, in the middle of its pin
     let cut = null;

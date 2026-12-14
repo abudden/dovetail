@@ -122,7 +122,7 @@ for (const dev of [false, true]) {
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
         assert.equal(await page.locator('.dt-tab').count(), 4);
-        assert.equal(await page.locator('.dt-preset').count(), 10);
+        assert.equal(await page.locator('.dt-preset').count(), 11);
         if (!dev) {
             await page.screenshot({ path: path.join(output, 'start.png') });
         }
@@ -478,6 +478,33 @@ test('houndstooth: pins with their own depth', { skip }, async () => {
     await page.locator('.dt-btn[title^="Show the joint apart"]').click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(output, 'houndstooth-3d.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('the double dovetail preset: an inlay in 2D and in 3D', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-preset', { hasText: 'Double' }).click();
+    const d = await design(page);
+    assert.equal(d.double.enabled, true);
+    // The inlay is drawn, and its thickness can be changed on the Joint tab
+    assert.ok((await page.locator('polygon[data-board="inlay"]').count()) > 0);
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    assert.equal(await page.locator('.dt-check', { hasText: 'Double (inlay)' }).locator('input').isChecked(), true);
+    await page.screenshot({ path: path.join(output, 'double-2d.png') });
+    await page.locator('.dt-btn', { hasText: '3D' }).click();
+    await page.waitForFunction(() => {
+        const v = window.dovetailDesigner.mode3d.view;
+        return v && (v.parts.length === 3);
+    });
+    await page.locator('.dt-btn[title^="Show the joint apart"]').click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(output, 'double-3d.png') });
+    // Turned off, the inlay goes
+    await page.locator('.dt-btn', { hasText: '2D' }).click();
+    await page.locator('.dt-check', { hasText: 'Double (inlay)' }).locator('input').uncheck();
+    assert.equal((await design(page)).double.enabled, false);
+    assert.equal(await page.locator('polygon[data-board="inlay"]').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
 });

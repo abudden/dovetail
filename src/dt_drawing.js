@@ -25,6 +25,12 @@
 //   view      'faces' or 'edge'
 //   element   the index of the layout element it belongs to, or null
 //
+// Double (inlay) dovetails add shapes for the inlay (board 'inlay'): it
+// lines each socket in the pin board, so on the pin board's face it
+// outlines each tail on three sides (the two sloping sides and the
+// shoulder), and on the tail board's face it runs along each pin's
+// sloping sides.  The tails are slimmer by it; the pins are as laid out.
+//
 // Only through dovetails are drawn so far; other styles are added in later
 // milestones.
 
@@ -53,6 +59,8 @@ function rect(x0, y0, x1, y1) {
 //               { y, x0, x1, ticks: [x] } (ticks between the edges)
 //   bounds      { minX, minY, maxX, maxY } of everything drawn
 //   layout      the worked-out layout (dt_layout.js)
+//   double      true for double (inlay) dovetails, which are shown in
+//               their own colours (dt_view2d.js woodColours())
 export function drawingFor(design) {
     const layout = layoutFor(design);
     const { width, tailThickness, pinThickness } = design.boards;
@@ -81,9 +89,21 @@ export function drawingFor(design) {
     // Through dovetails: the tails' end grain shows on it, as wide as the
     // tails on the end line and as deep as the tail board is thick.  (In
     // the other styles the pin board's lap hides them.)
+    // Double dovetails: the inlay, then each tail inside it (inset on the
+    // sides with a pin beside them, and at the shoulder)
+    const inlay = design.double.enabled ? design.double.inlay : 0;
+    const last = layout.elements.length - 1;
     layout.elements.forEach((e, i) => {
         if (visible.tailsOnPinFace && (e.kind === 'tail')) {
-            shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: i, points: rect(e.start, -tailThickness, e.end, 0) });
+            if (inlay > 0) {
+                shapes.push({ board: 'inlay', surface: 'face', view: 'faces', element: null, points: rect(e.start, -tailThickness, e.end, 0) });
+                const start = e.start + ((i > 0) ? inlay : 0);
+                const end = e.end - ((i < last) ? inlay : 0);
+                shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: i, points: rect(start, -tailThickness + inlay, end, 0) });
+            }
+            else {
+                shapes.push({ board: 'tail', surface: 'end', view: 'faces', element: i, points: rect(e.start, -tailThickness, e.end, 0) });
+            }
         }
     });
     // Tail board's outside face, below the fold
@@ -111,6 +131,16 @@ export function drawingFor(design) {
             // (A pin may be shorter than the joint, or have a square side:
             // dt_layout.js pinOutline())
             const o = pinOutline(e, layout);
+            // Double dovetails: the inlay along its sloping sides (not
+            // along the board's edges), beneath the pin
+            if (inlay > 0) {
+                const before = (i > 0) ? inlay : 0;
+                const after = (i < last) ? inlay : 0;
+                shapes.push({
+                    board: 'inlay', surface: 'face', view: 'faces', element: null,
+                    points: [[o.start - before, y0], [o.end + after, y0], [o.baseEnd + after, y0 + o.depth], [o.baseStart - before, y0 + o.depth]],
+                });
+            }
             shapes.push({
                 board: 'pin', surface: 'end', view: 'faces', element: i,
                 points: [[o.start, y0], [o.end, y0], [o.baseEnd, y0 + o.depth], [o.baseStart, y0 + o.depth]],
@@ -136,6 +166,11 @@ export function drawingFor(design) {
         for (const polygon of section[board]) {
             shapes.push({ board, surface: 'face', view: 'edge', element: 0, points: polygon.map(([x, y]) => [ex + x, y]) });
         }
+    }
+    // Double dovetails with a tail at a plain top edge: the inlay at the
+    // tail's end, against the pin board's shoulder
+    if ((inlay > 0) && (top.kind === 'tail') && (design.edges.top.treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
+        shapes.push({ board: 'inlay', surface: 'face', view: 'edge', element: null, points: rect(ex + tailThickness - inlay, shape.endLine, ex + tailThickness, pinThickness) });
     }
 
     // ---- Lines, labels and dimensions ----
@@ -172,7 +207,7 @@ export function drawingFor(design) {
             maxY = Math.max(maxY, y);
         }
     }
-    return { shapes, lines, labels, dimensions, bounds: { minX, minY, maxX, maxY }, layout };
+    return { shapes, lines, labels, dimensions, bounds: { minX, minY, maxX, maxY }, layout, double: design.double.enabled };
 }
 
 // The area of a polygon (positive whichever way round it goes): used by the tests

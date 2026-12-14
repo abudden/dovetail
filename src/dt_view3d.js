@@ -12,7 +12,7 @@
 // boards (along x), the way they would be taken apart.
 
 import * as THREE from './vendor/three.module.js';
-import { WOOD_COLOURS } from './dt_view2d.js';
+import { woodColours } from './dt_view2d.js';
 
 const DEFAULT_FOV = 30;
 const EDGE_COLOUR = 0x3b2a1e;
@@ -193,7 +193,7 @@ export class View3D {
         const p = new Float32Array(count * 3);
         const colours = new Float32Array(count * 3);
         const grain = new THREE.Vector3(...part.grain);
-        const wood = WOOD_COLOURS[part.board];
+        const wood = woodColours(part.double === true)[part.board];
         const faceColour = new THREE.Color(wood.face);
         const endColour = new THREE.Color(wood.end);
         const a = new THREE.Vector3();

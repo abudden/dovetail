@@ -11,7 +11,7 @@
 import { element } from './dt_dom.js';
 import { t } from './dt_i18n.js';
 import { drawingFor } from './dt_drawing.js';
-import { WOOD_COLOURS } from './dt_view2d.js';
+import { woodColours } from './dt_view2d.js';
 import { normaliseDesign, cloneDesign, defaultDesign } from './dt_model.js';
 import { pinWidthForChisel, jointDepth, jointTaper, toCustom } from './dt_layout.js';
 
@@ -194,6 +194,19 @@ export const PRESETS = [
         },
     },
     {
+        // Double (inlay) dovetails: fairly broad tails, so the inlay
+        // around them shows, and pins wide enough to be lined on both sides
+        name: 'double',
+        labelKey: 'preset.double',
+        hintKey: 'preset.double.hint',
+        apply(d) {
+            standard(d);
+            d.layout.tails = tailsFor(d.boards.width, 35);
+            d.double.enabled = true;
+            d.double.inlay = half(Math.max(1, 0.12 * d.boards.tailThickness));
+        },
+    },
+    {
         // Tails growing towards the centre
         name: 'progression',
         labelKey: 'preset.progression',
@@ -216,10 +229,11 @@ export function applyPreset(design, name) {
     const preset = PRESETS.find((p) => (p.name === name));
     const d = cloneDesign(design);
     d.layout.elements = null;
-    // Everything but the boards starts afresh: plain edges, no lid
+    // Everything but the boards starts afresh: plain edges, no lid, no inlay
     const fresh = defaultDesign();
     d.edges = fresh.edges;
     d.lid = fresh.lid;
+    d.double = fresh.double;
     preset.apply(d);
     return normaliseDesign(d);
 }
@@ -257,7 +271,7 @@ export function thumbnailSvg(design, width, height) {
             const yy = Math.min(maxY, Math.max(minY, y));
             return `${(ox + ((x - b.minX) * scale)).toFixed(1)},${(oy + ((yy - minY) * scale)).toFixed(1)}`;
         }).join(' ');
-        parts.push(`<polygon points="${points}" fill="${WOOD_COLOURS[s.board][s.surface]}" stroke="#3b2a1e" stroke-width="0.7" stroke-linejoin="round"/>`);
+        parts.push(`<polygon points="${points}" fill="${woodColours(drawing.double)[s.board][s.surface]}" stroke="#3b2a1e" stroke-width="0.7" stroke-linejoin="round"/>`);
     }
     parts.push('</svg>');
     return parts.join('');

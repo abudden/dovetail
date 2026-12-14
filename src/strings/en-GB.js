@@ -118,6 +118,10 @@ export default {
     'joint.style.secretMitre': 'Secret mitre (full-blind)',
     'joint.lap': 'Lap',
     'joint.lapHint': 'The thickness left on the outside of the pin board (and, for secret joints, the tail board) to hide the joint',
+    'joint.double': 'Double (inlay)',
+    'joint.doubleHint': 'Line each socket in the pin board with a thin inlay of a contrasting wood, so each tail is outlined in it',
+    'joint.inlay': 'Inlay',
+    'joint.inlayHint': 'The inlay\'s thickness: the tails are this much slimmer on each side with a pin beside it, and this much shorter',
     'joint.angle': 'Angle',
     'joint.angle.6': '1:6 (softwood)',
     'joint.angle.7': '1:7',
@@ -163,6 +167,8 @@ export default {
     'preset.lid.hint': 'Make the box in one and saw the lid off: the cut pin is wider to allow for the saw',
     'preset.houndstooth': 'Houndstooth',
     'preset.houndstooth.hint': 'Very fine pins, every other one half as deep (each pin\'s depth can be changed in the layout strip)',
+    'preset.double': 'Double',
+    'preset.double.hint': 'Double (inlay) dovetails: each tail outlined in a thin inlay of a contrasting wood',
     'preset.progression': 'Graduated',
     'preset.progression.hint': 'Tails growing towards the centre',
 
@@ -205,6 +211,7 @@ export default {
     'layout.warning.noCutPin': 'There isn\'t a pin there for the lid\'s saw cut',
     'layout.warning.kerf': 'The pin the lid is sawn through is {width} mm: narrower than the {kerf} mm saw cut',
     'layout.warning.noRoom': 'There isn\'t room for these pins: some tails come to nothing',
+    'layout.warning.inlay': 'There isn\'t room for the {inlay} mm inlay: some tails come to nothing inside it',
 
     // Reading design files
     'file.error.notDesign': 'This isn\'t a Dovetail Designer design file',

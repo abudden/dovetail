@@ -82,6 +82,10 @@ their widest, and together they exactly fill the board's width.
     "pin": 1,
     "height": 30,
     "tails": 1
+  },
+  "double": {
+    "enabled": false,
+    "inlay": 1.5
   }
 }
 ```
@@ -117,3 +121,6 @@ their widest, and together they exactly fill the board's width.
 | `lid.pin` | `whole`: which inner pin the cut goes through, from the top edge (1 = the first after the edge pin) | 1 to 100 |
 | `lid.height` | `parts`: from the top edge to the middle of the cut | 1 to the board's width |
 | `lid.tails` | `parts`: how many of the tails are in the lid (the rest are in the body) | 1 to the number of tails less 1 |
+| `double` | Double (inlay) dovetails (added in version 1; if missing: none) | |
+| `double.enabled` | Whether a contrasting inlay lines each socket in the pin board | `true` / `false` |
+| `double.inlay` | The inlay's thickness: across each sloping side (measured along the end line) and at the shoulder; the tails are slimmer and shorter by it | 0.2 to 5, and at most a quarter of the tail board's thickness |

@@ -132,3 +132,32 @@ test('a lid: the saw cut is drawn through the cut pin', () => {
     assert.equal(saw.length, 2);
     close(saw[1].points[0][0] - saw[0].points[0][0], 2);
 });
+
+test('double dovetails: the inlay outlines the tails and lines the pins\' sides', () => {
+    const plain = drawingFor(design());
+    const d = design({ double: { enabled: true, inlay: 1.5 } });
+    const drawing = drawingFor(d);
+    assert.equal(drawing.double, true);
+    assert.equal(plain.double, false);
+    const tails = plain.layout.elements.filter((e) => (e.kind === 'tail'));
+    const pins = plain.layout.elements.filter((e) => (e.kind === 'pin'));
+    // On the pin board's face: one inlay shape per tail, and per pin on the tail board's
+    const inlays = find(drawing, { board: 'inlay', view: 'faces' });
+    assert.equal(inlays.length, tails.length + pins.length);
+    // Each tail's end grain is inset within its inlay: on both sides (it
+    // has pins on both) and at the shoulder
+    const tailEnds = find(drawing, { board: 'tail', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
+    tails.forEach((e, k) => {
+        close(polygonArea(tailEnds[k].points), (e.width - 3) * (d.boards.tailThickness - 1.5));
+    });
+    // The edge pins are lined on their inner side only (the board's edge
+    // isn't lined): their inlay is wider than the pin by one inlay
+    const pinEnds = find(drawing, { board: 'pin', surface: 'end', view: 'faces' }).filter((s) => (s.element !== null));
+    const pinInlays = inlays.filter((s) => (s.points[0][1] >= 0));
+    close(polygonArea(pinInlays[0].points) - polygonArea(pinEnds[0].points), 1.5 * plain.layout.depth);
+    close(polygonArea(pinInlays[1].points) - polygonArea(pinEnds[1].points), 2 * 1.5 * plain.layout.depth);
+    // A tail at the top edge: the inlay shows in the edge view, at its end
+    const tailsAtEdges = drawingFor(design({ layout: { edges: 'tails' }, double: { enabled: true, inlay: 1.5 } }));
+    assert.equal(find(tailsAtEdges, { board: 'inlay', view: 'edge' }).length, 1);
+    assert.equal(find(drawing, { board: 'inlay', view: 'edge' }).length, 0);
+});

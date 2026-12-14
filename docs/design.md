@@ -269,6 +269,44 @@ the preset sets it up); tails with their own depth (not wanted).
 
 **What follows:** the marking-out list (m8) gives each short pin's depth.
 
+## Double (inlay) dovetails
+
+**Chosen:** (following the agreed mock-up; to be confirmed by the owner)
+a thin inlay of a contrasting wood lines each socket in the pin board:
+both sloping sides and the shoulder.  So on the pin board's outside face
+each tail is outlined on three sides, and on the tail board's outside face
+each pin has a strip along its sloping sides (not along the board's
+edges).  The pins and the layout are unchanged: the tails are slimmer by
+the inlay on each side with a pin beside it, and shorter by it at the
+shoulder.  The inlay's thickness (`double.inlay`) is measured along the
+end line on the sides (so across a sloping side it is a little thinner, by
+the cosine of the angle: under 1% at 1:7) and along the tail board at the
+shoulder, and is at most a quarter of the tail board's thickness.  In the
+solids, the inlay is the part of the tails within that distance of a pin's
+side (the pin prisms widened) or of the shoulder; it is a third part
+(`board: 'inlay'`, one per corner), which comes half way out when the joint
+is shown apart.  It works with every style (in the hidden styles only the
+3D view shows it).  With the inlay on, the pin board is drawn in a paler
+wood close to the tail board's and the inlay in a very dark one, so that
+the inlay is what stands out (`woodColours()` in `src/dt_view2d.js`); the
+layout strip keeps its usual colours, as it has to tell pins from tails.
+A warning says when the inlay leaves nothing of a tail.  The controls (a
+"Double (inlay)" check box and the inlay's thickness) are on the Joint tab
+rather than the Decoration tab of the plan: houndstooth is set in the
+layout strip, which would have left that tab with only these two.  There
+is a Double preset.
+
+**Alternatives:** the inlay on the tails' cheeks only (no shoulder: the
+end of each tail then shows its own end grain right to the pin board's
+inside face); the inlay taken from the pins rather than the tails (the
+pins would be laid out narrower than they look); a "dovetail within a
+dovetail", with a second, smaller tail of the contrasting wood inside each
+tail (harder to cut, and a different look).
+
+**What follows:** the marking-out list (m8) will need to say that the
+widths are of the sockets (the tails are cut slimmer by the inlay), and
+the STEP export (m9) exports the inlay as its own solid.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
