@@ -104,6 +104,7 @@ export class App {
             selection: () => this.selected,
             // The Export tab's downloads, named after the design
             download: (content, extension, type) => this.download(content, fileNameFor(this.design, extension), type),
+            fileName: (extension) => fileNameFor(this.design, extension),
             toast: (message) => this.showToast(message),
         };
         this.strip = new LayoutStrip(this.controls, ctx);

@@ -590,6 +590,17 @@ test('the Export tab: the marking list, SVG and DXF', { skip }, async () => {
     assert.equal(parsed.error, null);
     assert.equal(parsed.root, 'svg');
     assert.equal(parsed.dimensions, 9);
+    // STEP: the corner and the whole box (manifold-3d is loaded for it)
+    const corner = await fetch('Download STEP: this corner', 'Tea caddy.step');
+    assert.match(corner, /^ISO-10303-21;/);
+    assert.equal((corner.match(/MANIFOLD_SOLID_BREP/g) || []).length, 2);
+    const box = await fetch('Download STEP: whole box', 'Tea caddy.step');
+    assert.equal((box.match(/MANIFOLD_SOLID_BREP/g) || []).length, 4);
+    // No whole box with five sides
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    await page.locator('.dt-field', { hasText: 'Corner' }).locator('select').selectOption('5');
+    await page.locator('.dt-tab', { hasText: 'Export' }).click();
+    assert.equal(await page.locator('button', { hasText: 'Download STEP: whole box' }).isDisabled(), true);
     // Copy: the clipboard needs permission (granted here)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.locator('button', { hasText: 'Copy marking list' }).click();
