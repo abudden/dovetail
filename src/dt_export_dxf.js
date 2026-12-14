@@ -6,7 +6,8 @@
 // No browser dependencies.
 //
 //   * The shapes are closed POLYLINEs on layer OUTLINES; the fold and saw
-//     lines are LINEs on FOLD and SAW (dashed); text is TEXT on TEXT.
+//     lines are LINEs on FOLD and SAW (dashed), and the hidden outlines
+//     LINEs on HIDDEN (shorter dashes); text is TEXT on TEXT.
 //   * Dimensions are plain lines, filled triangles (SOLID) and text on
 //     layer DIMENSIONS: R12's own DIMENSION entities need blocks drawn for
 //     them, and programs show them differently.
@@ -20,6 +21,7 @@ const LAYERS = [
     { name: 'OUTLINES', colour: 7, linetype: 'CONTINUOUS' },
     { name: 'FOLD', colour: 5, linetype: 'DASHED' },
     { name: 'SAW', colour: 1, linetype: 'DASHED' },
+    { name: 'HIDDEN', colour: 8, linetype: 'HIDDEN' },
     { name: 'TEXT', colour: 7, linetype: 'CONTINUOUS' },
     { name: 'DIMENSIONS', colour: 8, linetype: 'CONTINUOUS' },
 ];
@@ -85,7 +87,7 @@ export function dxf(design) {
     g(2, 'TABLES');
     g(0, 'TABLE');
     g(2, 'LTYPE');
-    g(70, 2);
+    g(70, 3);
     g(0, 'LTYPE');
     g(2, 'CONTINUOUS');
     g(70, 0);
@@ -102,6 +104,16 @@ export function dxf(design) {
     g(40, '5.0');
     g(49, '3.0');
     g(49, '-2.0');
+    // (Shorter dashes, for the hidden outlines)
+    g(0, 'LTYPE');
+    g(2, 'HIDDEN');
+    g(70, 0);
+    g(3, '_ _ _ _ _ _');
+    g(72, 65);
+    g(73, 2);
+    g(40, '2.5');
+    g(49, '1.5');
+    g(49, '-1.0');
     g(0, 'ENDTAB');
     g(0, 'TABLE');
     g(2, 'LAYER');
@@ -180,7 +192,7 @@ export function dxf(design) {
         polyline('OUTLINES', s.points, true);
     }
     for (const l of sheet.lines) {
-        const layer = (l.style === 'saw') ? 'SAW' : 'FOLD';
+        const layer = { fold: 'FOLD', saw: 'SAW', hidden: 'HIDDEN' }[l.style];
         for (let i = 0; i < (l.points.length - 1); i++) {
             line(layer, l.points[i], l.points[i + 1]);
         }

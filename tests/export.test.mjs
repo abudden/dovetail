@@ -211,7 +211,7 @@ test('the DXF is R12, with the drawing\'s layers and entities', () => {
             layers.push(p[i + 1][1]);
         }
     }
-    assert.deepEqual(layers.sort(), ['DIMENSIONS', 'FOLD', 'OUTLINES', 'SAW', 'TEXT']);
+    assert.deepEqual(layers.sort(), ['DIMENSIONS', 'FOLD', 'HIDDEN', 'OUTLINES', 'SAW', 'TEXT']);
     // One polyline per shape, each closed and ended
     const s = sheetFor(design());
     const polylines = p.filter(([c, v]) => ((c === 0) && (v === 'POLYLINE'))).length;
@@ -221,6 +221,24 @@ test('the DXF is R12, with the drawing\'s layers and entities', () => {
     const texts = p.filter(([c]) => (c === 1)).map(([, v]) => v);
     assert.ok(texts.includes('116'));
     assert.ok(texts.includes('120'));
+});
+
+test('hidden pins and tails are dashed in both exports (issue 20)', () => {
+    const d = design({ joint: { style: 'secretMitre', lap: 3 } });
+    // SVG: 4 tails and 3 pins, outlined in short dashes
+    const svg = nodusSvg(d);
+    assert.equal((svg.match(/stroke-dasharray="1\.5 1"/g) || []).length, 7);
+    // DXF: each outline's sides are lines on the HIDDEN layer
+    const p = pairs(dxf(d));
+    let hiddenLines = 0;
+    for (let i = 0; i < p.length - 1; i++) {
+        if ((p[i][0] === 0) && (p[i][1] === 'LINE') && (p[i + 1][0] === 8) && (p[i + 1][1] === 'HIDDEN')) {
+            hiddenLines += 1;
+        }
+    }
+    assert.equal(hiddenLines, 7 * 4);
+    // ... and through dovetails have none
+    assert.ok(!/stroke-dasharray="1\.5 1"/.test(nodusSvg(design())));
 });
 
 test('the DXF\'s text is ASCII, with other characters escaped', () => {

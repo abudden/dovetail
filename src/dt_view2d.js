@@ -194,7 +194,10 @@ export class View2D {
         }
         for (const line of this.drawing.lines) {
             const points = line.points.map(([x, y]) => this.toScreen(x, y).map((v) => v.toFixed(2)).join(',')).join(' ');
-            if (line.style === 'saw') {
+            if (line.style === 'hidden') {
+                parts.push(`<polyline points="${points}" fill="none" stroke="${OUTLINE}" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.75" stroke-linejoin="round" pointer-events="none" class="dt-hidden"/>`);
+            }
+            else if (line.style === 'saw') {
                 parts.push(`<polyline points="${points}" fill="none" stroke="${SAW}" stroke-width="1.2" stroke-dasharray="2 3" class="dt-saw"/>`);
             }
             else {
