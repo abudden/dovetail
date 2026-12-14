@@ -90,8 +90,13 @@ taper.
 **Chosen:** (issue 21) two buttons on the Layout tab, "Whole mm" and "Half
 mm", move every boundary between the pins and tails to the nearest mark of
 a rule (`roundLayout` in `src/dt_layout.js`).  The marks are measured from
-the edge the marking out starts from (the export window's setting), so the
-marking-out list's positions are all whole (or half) millimetres.  This
+the edge the marking out starts from ("Measure from", on the Layout tab
+beside the buttons and in the export settings), so the marking-out list's
+positions are all whole (or half) millimetres.  Where that edge is offset
+(issue 58), they are measured from the tail board's own edge there, as the
+tails are usually marked out with a rule and the pins from them; the pin
+board's positions then differ by the offset, so they are on the marks too
+only if the offset is.  This
 really changes the design: the layout becomes a custom one with the new
 widths, which is one step to undo.  The ends of the span (the board's
 edges, or the ends of any mitres) stay where they are, as does everything
@@ -441,6 +446,28 @@ offset (`design.edges`):
   projects into free space (as on some tea caddies).  The board width in
   the design is the width of the joint (where both boards are).
 
+**Measuring from an offset edge (issue 58):** positions are worked out
+from the joint's top edge, but each board is marked out from its own edge.
+At an offset edge the wider board's edge is beyond the joint's, so its
+positions are larger by the offset (`measureFrom()` in `src/dt_joint.js`).
+The edge measured from (`export.from`) is chosen on the Layout tab as well
+as in the export settings, and the 2D view's dimensions follow it (before
+issue 58 they were always from the joint's top edge, which is the pin
+board's edge when the tail board is wider there).  If the edge measured
+from is offset, the drawing has two sets of dimensions: the tail board's
+below it, from its own edge, with a mark where the joint (and the other
+board's edge) starts, and the pin board's above it, from its own edge.
+Otherwise one set, below the tail board, does for both.  The exported
+drawing does the same, and the marking-out list gives the positions along
+the end line once for each board; on the wider board, the pin or tail at
+that edge that is part of it runs on to its edge.  Rounding is from the
+tail board's edge (see "Rounding to the rule's marks").  The alternatives
+were one set from the joint's edge with a note of the offset (the issue:
+not helpful for marking out the wider board), or only the wider board's
+set (the other board would need the offset taking off every position).
+With edge dimensions, two sets double the rows of the exported drawing, so
+on a paper size it may need a smaller scale.
+
 A lid (`design.lid`) is sawn off through a pin, made wider by the kerf (and
 any allowance for cleaning up), so that each half of it is like the other
 pins once sawn.  Balanced over the whole box, the layout is worked out for
@@ -615,7 +642,9 @@ same along the tail board's baseline (where the pins are widest); then
 notes (short pins, square sides, mitred and offset edges, the lid's cut,
 the inlay, and for angled boxes the bevels and the tails' slant), any
 warnings, and a reminder to check before cutting.  One list does for both
-boards: the positions along the end line are the same on each.
+boards: the positions along the end line are the same on each, except
+where the edge measured from is offset (issue 58), when they are given for
+each board from its own edge.
 
 *Alternatives:* a table per board (the same numbers twice); a printable
 page (the SVG serves for that).

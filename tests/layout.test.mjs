@@ -366,6 +366,21 @@ test('rounding moves every boundary to the nearest whole or half millimetre', ()
     }
 });
 
+test('rounding at an offset reference edge measures from the tail board\'s own edge (issue 58)', () => {
+    // The tail board 3.3 wider at the top: its marks are 3.3 more than the
+    // joint's positions, so it is those that land on the rule's marks
+    const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 3.3, mitreWidth: 6 };
+    const d = normaliseDesign({ ...design({ layout: { tails: 5 } }), edges: { top: offset, bottom: defaultDesign().edges.bottom } });
+    const result = roundLayout(d, 1);
+    const after = layoutFor(normaliseDesign(result.design));
+    assert.ok(onMarks(after.boundaries.map((b) => (b + 3.3)), 1));
+    assert.ok(!onMarks(after.boundaries, 1));
+    // Measured from the bottom, which isn't offset: as before
+    const bottom = normaliseDesign({ ...d, export: { ...d.export, from: 'bottom' } });
+    const fromBottom = layoutFor(normaliseDesign(roundLayout(bottom, 1).design));
+    assert.ok(onMarks(fromBottom.boundaries.map((b) => (d.boards.width - b)), 1));
+});
+
 test('rounding measures from the edge the marking out starts from', () => {
     const d = design({ boards: { width: 101.3 }, layout: { tails: 5 }, export: { from: 'bottom' } });
     const after = layoutFor(normaliseDesign(roundLayout(d, 1).design));

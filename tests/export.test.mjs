@@ -510,3 +510,45 @@ test('in a chain, the short dimensions have a row of their own', () => {
     assert.ok(wide.dimensions.every((d) => (d.outside === null)));
     assert.equal(new Set(wide.dimensions.map((d) => d.y)).size, 2);
 });
+
+test('offset edges: the marking list and the drawing give each board from its own edge (issue 58)', () => {
+    // The tail board 9.5 wider at the top, with tails at the edges
+    const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5, mitreWidth: 6 };
+    const d = normaliseDesign({ ...design({ layout: { edges: 'tails', tails: 5, pinWidth: 5 } }), edges: { top: offset, bottom: defaultDesign().edges.bottom } });
+    const text = markingList(d);
+    assert.match(text, /on each board from its own edge/);
+    assert.match(text, /Along the end line on the tail board/);
+    assert.match(text, /Along the end line on the pin board/);
+    // On the tail board, its edge tail runs on to its own edge
+    assert.match(text, /Tail 1 \(at the edge\): 0\.0 to 29\.5 \(29\.5 wide\)/);
+    assert.match(text, /Pin 1: 29\.5 to 34\.5/);
+    assert.deepEqual(marks(text, 0), [9.5, 29.5, 34.5, 54.5, 59.5, 79.5, 84.5, 104.5, 109.5]);
+    // On the pin board, from its own edge
+    assert.match(text, /Tail 1 \(at the edge\): 0\.0 to 20\.0 \(20\.0 wide\)/);
+    assert.deepEqual(marks(text, 1), [20, 25, 45, 50, 70, 75, 95, 100]);
+    // Not offset at the edge measured from: one list, as before
+    const bottom = markingList(normaliseDesign({ ...d, export: { ...d.export, from: 'bottom' } }));
+    assert.doesNotMatch(bottom, /on the pin board/);
+    assert.match(bottom, /Along the end line \(the end of both boards/);
+    // The drawing: the pin board's dimensions above it, the tail board's below
+    const chain = sheetFor(normaliseDesign({ ...d, export: { ...d.export, dimensions: 'chain', page: 'fit' } }));
+    const top = Math.min(...chain.shapes.map((sh) => Math.min(...sh.points.map(([, y]) => y))));
+    const above = chain.dimensions.filter((dim) => (dim.y < top));
+    const below = chain.dimensions.filter((dim) => (dim.y > top));
+    // (Each board's overall width last: the pin board's 120, the tail board's 129.5)
+    assert.equal(above[above.length - 1].value, 120);
+    assert.equal(below[below.length - 1].value, 129.5);
+    // ... and the tail board's first link is the offset itself
+    assert.equal(below[0].value, 9.5);
+    // The pin board's label is above its dimensions
+    const pinLabel = chain.texts.find((tx) => (tx.text === 'Pin board (outside face)'));
+    assert.ok(pinLabel.y < Math.min(...above.map((dim) => dim.y)));
+    // Edge dimensions: each board's from its own edge
+    const edge = sheetFor(normaliseDesign({ ...d, export: { ...d.export, dimensions: 'edge', page: 'fit' } }));
+    const edgeTop = Math.min(...edge.shapes.map((sh) => Math.min(...sh.points.map(([, y]) => y))));
+    const edgeAbove = edge.dimensions.filter((dim) => (dim.y < edgeTop)).map((dim) => dim.value);
+    assert.deepEqual(edgeAbove, [20, 25, 45, 50, 70, 75, 95, 100, 120]);
+    const edgeBelow = edge.dimensions.filter((dim) => (dim.y > edgeTop)).map((dim) => dim.value);
+    assert.deepEqual(edgeBelow, [9.5, 29.5, 34.5, 54.5, 59.5, 79.5, 84.5, 104.5, 109.5, 129.5]);
+});
+

@@ -271,6 +271,33 @@ test('a long press on a toolbar button shows its tooltip, and does nothing else 
     await page.close();
 });
 
+test('offset edges: each board\'s dimensions from its own edge, measured from the edge chosen on the Layout tab (issue 58)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    await page.locator('.dt-preset', { hasText: 'Offset edge' }).click();
+    // Measured from the top, where the tail board is wider: two sets, the
+    // pin board's above it
+    const sets = page.locator('.dt-svg .dt-dimension-set');
+    assert.equal(await sets.count(), 2);
+    const tailSet = await page.locator('.dt-dimension-set[data-board="tail"]').boundingBox();
+    const pinSet = await page.locator('.dt-dimension-set[data-board="pin"]').boundingBox();
+    assert.ok(pinSet.y < tailSet.y);
+    const numbers = (board) => page.locator(`.dt-dimension-set[data-board="${board}"] text`).allTextContents();
+    assert.equal((await numbers('tail'))[0], '9.5');
+    assert.equal((await numbers('pin'))[0], '20.0');
+    // The pin board's label is above its dimensions
+    const label = await page.locator('.dt-label', { hasText: 'Pin board' }).boundingBox();
+    assert.ok((label.y + label.height) <= (pinSet.y + 1));
+    // The Layout tab chooses the edge (the same setting as the Export tab's)
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    await page.locator('.dt-panel:visible .dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
+    assert.equal((await design(page)).export.from, 'bottom');
+    assert.equal(await sets.count(), 1);
+    assert.equal((await numbers('tail'))[0], '120.0');
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('fits a phone screen', { skip }, async () => {
     const { page, errors } = await openPage(false, { width: 390, height: 844 });
     const box = await page.locator('#dovetail').boundingBox();

@@ -196,44 +196,59 @@ function layoutSheet(design, parts, scale, paper) {
     };
 
     // ---- The dimensions, in the drawing's coordinates (shrunk) ----
-    // The end line on the tail board's face, mapped as the drawing is
-    const onEndLine = (p) => shrink(mapPoint(maps.tail, [p, endLine]));
-    const marks = [0].concat(drawing.dimensions.ticks, [width]);
+    // The tail board's below the drawing, from points where the end line
+    // crosses each mark on its outside face (mapped as the drawing is);
+    // (issue 58) the pin board's, when the reference edge is offset, above
+    // it, from points along the top of its face.  Each board's are
+    // measured from its own reference edge.
     const below = b.maxY;
+    const above = b.minY;
     const raw = [];
     // Whether a dimension (its length on the page, and its value) is too
     // short for its text between its arrowheads: its text goes outside
     const tooShort = (length, value) => (
         length < (estimatedWidth(dimensionText(value, units), TEXT_SIZE) + (2 * DIMENSION_TEXT_MARGIN) + (2 * DIMENSION_ARROW))
     );
-    if (design.export.dimensions === 'edge') {
-        // Each mark from the chosen edge, the nearest first
-        const edge = (design.export.from === 'top') ? 0 : width;
-        const others = marks.filter((p) => (Math.abs(p - edge) > 1e-9))
-            .sort((p, q) => (Math.abs(p - edge) - Math.abs(q - edge)));
-        others.forEach((p, k) => {
-            raw.push({ from: onEndLine(edge), to: onEndLine(p), y: below + FIRST_ROW + (k * ROW), value: Math.abs(p - edge) });
-        });
-    }
-    else if (design.export.dimensions === 'chain') {
-        // The pins and tails in a row; those too short for their text
-        // between their arrowheads (which have it outside an end) in a
-        // row of their own, nearer the drawing, so that their text is
-        // clear of their neighbours'
-        const links = [];
-        for (let k = 0; k < (marks.length - 1); k++) {
-            const from = onEndLine(marks[k]);
-            const to = onEndLine(marks[k + 1]);
-            const value = marks[k + 1] - marks[k];
-            links.push({ from, to, value, short: tooShort(Math.abs(to[0] - from[0]), value) });
+    // One board's dimensions (set: from the drawing), from the points
+    // given by point(x), in rows from base, going down (way 1) or up (-1)
+    const addDimensions = (set, point, base, way) => {
+        const marks = [set.x0].concat(set.ticks, [set.x1]);
+        const rowY = (row) => (base + (way * (FIRST_ROW + (row * ROW))));
+        if (design.export.dimensions === 'edge') {
+            // Each mark from the board's reference edge, the nearest first
+            const edge = (design.export.from === 'top') ? set.x0 : set.x1;
+            const others = marks.filter((p) => (Math.abs(p - edge) > 1e-9))
+                .sort((p, q) => (Math.abs(p - edge) - Math.abs(q - edge)));
+            others.forEach((p, k) => {
+                raw.push({ from: point(edge), to: point(p), y: rowY(k), value: Math.abs(p - edge) });
+            });
         }
-        const split = links.some((link) => link.short);
-        for (const link of links) {
-            const row = ((!split) || link.short) ? 0 : 1;
-            raw.push({ from: link.from, to: link.to, y: below + FIRST_ROW + (row * ROW), value: link.value });
+        else if (design.export.dimensions === 'chain') {
+            // The pins and tails in a row; those too short for their text
+            // between their arrowheads (which have it outside an end) in a
+            // row of their own, nearer the drawing, so that their text is
+            // clear of their neighbours'
+            const links = [];
+            for (let k = 0; k < (marks.length - 1); k++) {
+                const from = point(marks[k]);
+                const to = point(marks[k + 1]);
+                const value = marks[k + 1] - marks[k];
+                links.push({ from, to, value, short: tooShort(Math.abs(to[0] - from[0]), value) });
+            }
+            const split = links.some((link) => link.short);
+            for (const link of links) {
+                const row = ((!split) || link.short) ? 0 : 1;
+                raw.push({ from: link.from, to: link.to, y: rowY(row), value: link.value });
+            }
+            raw.push({ from: point(set.x0), to: point(set.x1), y: rowY(split ? 2 : 1), value: set.x1 - set.x0 });
         }
-        raw.push({ from: onEndLine(0), to: onEndLine(width), y: below + FIRST_ROW + ((split ? 2 : 1) * ROW), value: width });
+    };
+    addDimensions(drawing.dimensions, (p) => shrink(mapPoint(maps.tail, [p, endLine])), below, 1);
+    if (drawing.pinDimensions) {
+        addDimensions(drawing.pinDimensions, (p) => shrink(mapPoint(maps.pin, [p, drawing.pinDimensions.faceY])), above, -1);
     }
+    // (The highest of the pin board's rows, if any)
+    const highest = raw.reduce((y, d) => Math.min(y, d.y), above);
     const lowest = raw.reduce((y, d) => Math.max(y, d.y), below);
 
     // ---- The title ----
@@ -268,7 +283,12 @@ function layoutSheet(design, parts, scale, paper) {
 
     // ---- The page ----
     // The tail board's label goes below the dimensions
-    const tailLabelY = lowest + LABEL_GAP + TEXT_SIZE + ((raw.length > 0) ? TEXT_SIZE : 0);
+    const tailLabelY = lowest + LABEL_GAP + TEXT_SIZE + ((lowest > below) ? TEXT_SIZE : 0);
+    // ... and the pin board's above its own, if it has them (a dimension's
+    // text is above its line, about 1 mm off it)
+    const pinLabelY = (highest < above) ? (highest - 1 - TEXT_SIZE - LABEL_GAP) : null;
+    // The top of what is above the drawing: the pin board's label
+    const topmost = (pinLabelY !== null) ? (pinLabelY - TEXT_SIZE) : (b.minY - LABEL_GAP - TEXT_SIZE);
     const contentWidth = b.maxX - b.minX;
     // The projection symbol goes at the right, below the dimensions, with
     // its caption below it (on paper, in the bottom right corner if it's
@@ -282,7 +302,7 @@ function layoutSheet(design, parts, scale, paper) {
     // (By whole millimetres, so that the drawing's corners stay on a
     // millimetre grid at full size)
     const dx = Math.ceil(margin - b.minX);
-    const dy = Math.ceil((margin + titleSpace + LABEL_GAP + TEXT_SIZE) - b.minY);
+    const dy = Math.ceil((margin + titleSpace) - topmost);
     const move = ([x, y]) => [x + dx, y + dy];
     // The room the drawing needs (not counting the title, which is fitted
     // to the page instead)
@@ -361,6 +381,9 @@ function layoutSheet(design, parts, scale, paper) {
         let [x, y] = move(shrink([label.x, label.y]));
         if (label.key === 'view.tailBoard') {
             y = tailLabelY + dy;
+        }
+        else if ((label.key === 'view.pinBoard') && (pinLabelY !== null)) {
+            y = pinLabelY + dy;
         }
         else if (label.place === 'above') {
             y -= LABEL_GAP;
