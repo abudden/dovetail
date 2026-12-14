@@ -655,8 +655,29 @@ paper size, to scale: see below), moved onto a sheet with
 margins (on whole millimetres, with the sheet's size rounded up to 5 mm), a
 title and a description of the joint, the labels, and the dimensions.  The
 dimensions measure the end line (where the faces fold): from the chosen
-edge to every mark, stacked nearest first (`edge`), or along a chain with
-the overall width beneath (`chain`).
+edge to every mark in a single row (`edge`), or along a chain with the
+overall width beneath (`chain`).
+
+From the edge, the dimensions are drawn as the 2D view draws them (and
+as ordinate dimensions are drawn): one line along the board, 6 mm from
+the drawing and barred at its ends (the edge measured from and the
+furthest mark), an extension line from each mark to it, and each mark's
+distance from the edge centred on the mark beyond the line.  Values too
+close to the one before go on a second row (taken from left to right,
+each value in the first row where it clears the last value in that row:
+the two sides of a pin usually alternate).  When the reference edge is
+offset (issue 58), the pin board's are the same above it.  Nodus has no
+dimension of this kind (a Nodus dimension has its text on its line,
+between its ends), so in the SVG these are plain lines and text, grouped
+per mark, not Nodus dimensions; a chain's are Nodus dimensions.
+
+*Alternatives:* a linear dimension from the edge to each mark, stacked
+nearest first (as before: a row per mark, nine rows for a 300 mm board
+with nine tails, so that a wide board went to 1:20 on A4 and an offset
+edge's two stacks to 1:50; now 1:2); the same dimensions all on one line
+with each value beside its mark (Nodus dimensions still, but the values
+cross the other marks' extension lines, so most needed a second or
+third row anyway, and they didn't look like the 2D view).
 
 A dimension too short for its text between its arrowheads (the text's
 width estimated, with Nodus's 1 mm margin either side and 2.5 mm arrows)

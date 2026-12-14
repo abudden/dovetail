@@ -1014,7 +1014,9 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     const text = await fetch('Download marking list', 'Tea caddy.txt');
     assert.match(text, /measured from the bottom edge/);
     const svg = await fetch('Download SVG', 'Tea caddy.svg');
-    assert.match(svg, /nodus:dimension=/);
+    // (From the edge: single-row dimensions, plain lines and text)
+    assert.match(svg, /id="layer-dimensions"/);
+    assert.match(svg, /<g id="dimension-1">/);
     const dxfText = await fetch('Download DXF', 'Tea caddy.dxf');
     assert.match(dxfText, /AC1009/);
     // The SVG is well-formed XML, and draws (the browser parses and shows it)
@@ -1029,7 +1031,10 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     }, svg);
     assert.equal(parsed.error, null);
     assert.equal(parsed.root, 'svg');
-    assert.equal(parsed.dimensions, 9);
+    // (From the edge, the dimensions are plain lines and text: no Nodus
+    // dimensions, but a group for each)
+    assert.equal(parsed.dimensions, 0);
+    assert.match(svg, /<g id="dimension-9">/);
     // STEP: the corner and the whole box (manifold-3d is loaded for it)
     const corner = await fetch('Download STEP: this corner', 'Tea caddy.step');
     assert.match(corner, /^ISO-10303-21;/);
@@ -1090,7 +1095,15 @@ test('the SVG\'s page size and orientation, with the scale it will be drawn at (
     await select.selectOption('fit');
     assert.equal(await orientation.isVisible(), false);
     assert.equal(await note.textContent(), 'The SVG drawing is full size (1:1)');
-    // Too small for anything: a warning
+    // Too small for anything: a warning (a wide board, with many tails,
+    // on A6)
+    await page.locator('.dt-tab', { hasText: 'Boards' }).click();
+    await page.locator('#dt-field-boards-width').fill('300');
+    await page.locator('#dt-field-boards-width').blur();
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    await page.locator('#dt-field-layout-tails').fill('9');
+    await page.locator('#dt-field-layout-tails').blur();
+    await page.locator('.dt-tab', { hasText: 'Export' }).click();
     await select.selectOption('A6');
     await orientation.locator('button', { hasText: 'Landscape' }).click();
     assert.match(await note.textContent(), /doesn't fit this page, even at 1:\d+/);

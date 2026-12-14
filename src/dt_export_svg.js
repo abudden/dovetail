@@ -25,7 +25,9 @@
 //     also holds the dimension drawn with ordinary SVG (lines, arrowheads
 //     and text), so that other programs show it.  The document is marked
 //     "generated", so Nodus draws the dimensions again from their
-//     descriptions when it opens the file.
+//     descriptions when it opens the file.  (Not the single-row edge
+//     dimensions, which Nodus has no kind of dimension for: they are
+//     plain lines and text.)
 
 import { t } from './dt_i18n.js';
 import { sheetFor, dimensionParts, dimensionText, dimensionTextAt } from './dt_export_sheet.js';
@@ -104,6 +106,27 @@ function anchorAt(shapes, anchors, point) {
     return null;
 }
 
+// An ordinate (single-row edge) dimension, as the 2D view draws them:
+// Nodus has no dimension of this kind (its dimensions have their text on
+// their line, not beyond it), so it is a group of plain lines and a text
+// (which Nodus reads as a text shape), not a Nodus dimension
+function ordinateGroup(d, sheet) {
+    const p = dimensionParts(d);
+    const children = [];
+    let k = 0;
+    for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
+        k += 1;
+        children.push(`<path id="${d.id}-${k}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+    }
+    k += 1;
+    const x = n(p.text.x);
+    const y = n(p.text.y);
+    children.push(`<text id="${d.id}-${k}" nodus:shape="text" nodus:x="${x}" nodus:y="${y}" nodus:align="centre"`
+        + ` font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">`
+        + `<tspan x="${x}" y="${y}">${escapeText(dimensionText(d.value, sheet.units))}</tspan></text>`);
+    return `      <g id="${d.id}">\n        ${children.join('\n        ')}\n      </g>`;
+}
+
 // The design's drawing as a Nodus SVG file (text)
 export function nodusSvg(design) {
     const sheet = sheetFor(design);
@@ -113,6 +136,10 @@ export function nodusSvg(design) {
     // ---- The dimensions (first, so that the shapes get their anchors) ----
     const dimensionGroups = [];
     for (const d of sheet.dimensions) {
+        if (d.ordinate) {
+            dimensionGroups.push(ordinateGroup(d, sheet));
+            continue;
+        }
         const ends = [d.from, d.to].map((point) => {
             const end = { x: Number(n(point[0])), y: Number(n(point[1])) };
             const anchor = anchorAt(sheet.shapes, anchors, point);

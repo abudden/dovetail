@@ -214,10 +214,12 @@ test('the drawings\' text is in the design\'s units; their geometry stays in mil
     // The geometry: the same as the metric drawing of the same boards
     const metric = normaliseDesign({ ...result, boards: { ...result.boards, units: 'mm' } });
     assert.deepEqual(s.shapes.map((x) => x.points), sheetFor(metric, 'fit').shapes.map((x) => x.points));
-    // The SVG: Nodus is given each dimension's text in inches
-    const svg = nodusSvg(result);
+    // The SVG: Nodus is given each dimension's text in inches (a chain's
+    // Nodus dimensions; from the edge, plain text)
+    const svg = nodusSvg(normaliseDesign({ ...result, export: { ...result.export, dimensions: 'chain' } }));
     assert.match(svg, /"text":"5"/);
     assert.match(svg, />5<\/text>/);
+    assert.match(nodusSvg(result), />5<\/tspan>/);
     assert.ok(!/"text":/.test(nodusSvg(defaultDesign())));
     // The DXF: still millimetres, its dimensions' text in inches
     const text = dxf(result);

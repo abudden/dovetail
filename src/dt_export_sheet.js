@@ -14,8 +14,13 @@
 // The dimensions measure positions along the end line, from points on the
 // tail board's outside face where the end line crosses each mark (so they
 // can be attached to the shapes there in Nodus):
-//   edge    each mark from the chosen edge (design.export.from), stacked
-//           with the shortest nearest the drawing
+//   edge    each mark from the chosen edge (design.export.from), as the
+//           2D view shows them: one line along the board, barred at its
+//           ends, an extension line from each mark to it, and each
+//           mark's distance from the edge centred on the mark beyond the
+//           line (a value too close to its neighbour on a second row).
+//           Nodus has no dimension of this kind (its dimensions have
+//           their text on their line), so these are plain lines and text
 //   chain   the width of each pin and tail, in a row, and the overall width
 //           below it
 //   none    none
@@ -50,6 +55,12 @@ const SYMBOL_OVER = 2;
 // text (as Nodus's), which decide whether its text fits between its ends
 const DIMENSION_ARROW = 2.5;
 const DIMENSION_TEXT_MARGIN = 1;          // how far the centre lines run past the outlines
+// Ordinate (single-row edge) dimensions: their line's distance from the
+// drawing, the gap between it and their values, and between rows of
+// values
+const ORDINATE_LINE = 6;
+const ORDINATE_TEXT_GAP = 2;
+const ORDINATE_ROW = 1.25 * TEXT_SIZE;
 
 // The paper sizes (mm, portrait: width, height), as Nodus Draw has them:
 // the ISO A sizes, then US Letter
@@ -215,12 +226,33 @@ function layoutSheet(design, parts, scale, paper) {
         const marks = [set.x0].concat(set.ticks, [set.x1]);
         const rowY = (row) => (base + (way * (FIRST_ROW + (row * ROW))));
         if (design.export.dimensions === 'edge') {
-            // Each mark from the board's reference edge, the nearest first
+            // Each mark from the board's reference edge, in a single row
+            // (ordinate dimensions: see ordinateRows and dimensionParts)
             const edge = (design.export.from === 'top') ? set.x0 : set.x1;
-            const others = marks.filter((p) => (Math.abs(p - edge) > 1e-9))
-                .sort((p, q) => (Math.abs(p - edge) - Math.abs(q - edge)));
+            const others = marks.filter((p) => (Math.abs(p - edge) > 1e-9));
+            const datum = point(edge);
+            const ends = others.map((p) => point(p));
+            const values = others.map((p) => Math.abs(p - edge));
+            // The line, nearer the drawing than the first row of other
+            // dimensions (the values are beyond it)
+            const lineY = base + (way * ORDINATE_LINE);
+            // (The line runs from the datum to the furthest mark)
+            const furthest = ends.reduce((f, e) => ((Math.abs(e[0] - datum[0]) > Math.abs(f[0] - datum[0])) ? e : f), datum);
+            const rows = ordinateRows(ends.map((e) => e[0]), values.map((v) => estimatedWidth(dimensionText(v, units), TEXT_SIZE)));
             others.forEach((p, k) => {
-                raw.push({ from: point(edge), to: point(p), y: rowY(k), value: Math.abs(p - edge) });
+                // The value's baseline, and how far its text reaches (its
+                // bottom below the drawing, its top above it)
+                const textY = (way > 0)
+                    ? (lineY + ORDINATE_TEXT_GAP + (0.72 * TEXT_SIZE) + (rows[k] * ORDINATE_ROW))
+                    : (lineY - ORDINATE_TEXT_GAP - (rows[k] * ORDINATE_ROW));
+                const reach = (way > 0) ? (textY + (0.25 * TEXT_SIZE)) : (textY - (0.72 * TEXT_SIZE));
+                raw.push({
+                    from: datum, to: ends[k], y: lineY, value: values[k],
+                    ordinate: true, way, textY, reach,
+                    // (The first of a board's carries the line, the datum's
+                    // extension line and the bars at the line's ends)
+                    first: (k === 0), lineTo: furthest[0],
+                });
             });
         }
         else if (design.export.dimensions === 'chain') {
@@ -248,8 +280,13 @@ function layoutSheet(design, parts, scale, paper) {
         addDimensions(drawing.pinDimensions, (p) => shrink(mapPoint(maps.pin, [p, drawing.pinDimensions.faceY])), above, -1);
     }
     // (The highest of the pin board's rows, if any)
-    const highest = raw.reduce((y, d) => Math.min(y, d.y), above);
-    const lowest = raw.reduce((y, d) => Math.max(y, d.y), below);
+    // (An ordinate dimension's values are beyond its line: these are
+    // given as where an ordinary dimension's line would be with its text
+    // there, so that the labels and the symbol go clear of them, below:
+    // its text's height above the bottom of them; above: its text and a
+    // millimetre below the top of them)
+    const highest = raw.reduce((y, d) => Math.min(y, d.ordinate ? (d.reach + 1 + TEXT_SIZE) : d.y), above);
+    const lowest = raw.reduce((y, d) => Math.max(y, d.ordinate ? (d.reach - TEXT_SIZE) : d.y), below);
 
     // ---- The title ----
     // The design's name and what it is, with the scale at the end of the
@@ -430,7 +467,7 @@ function layoutSheet(design, parts, scale, paper) {
         const textWidth = estimatedWidth(dimensionText(d.value, units), TEXT_SIZE);
         const left = Math.min(d.from[0], d.to[0]);
         let outside = null;
-        if (tooShort(Math.abs(d.to[0] - d.from[0]), d.value)) {
+        if ((!d.ordinate) && tooShort(Math.abs(d.to[0] - d.from[0]), d.value)) {
             outside = (Math.abs(left - leftmost) < 1e-6) ? 'before' : 'after';
         }
         return {
@@ -441,6 +478,12 @@ function layoutSheet(design, parts, scale, paper) {
             value: d.value,
             outside,
             textWidth,
+            // Ordinate (single-row edge) dimensions: their value's
+            // baseline, and the line's ends (see dimensionParts)
+            ordinate: (d.ordinate === true),
+            textY: (d.ordinate === true) ? (d.textY + dy) : undefined,
+            first: (d.first === true),
+            lineTo: (d.ordinate === true) ? (d.lineTo + dx) : undefined,
         };
     });
     return {
@@ -489,6 +532,22 @@ export function dimensionParts(d) {
     const head = (x, way) => [[x, y], [x - (way * arrow), y - half], [x - (way * arrow), y + half]];
     const bars = [[[left, y - bar], [left, y + bar]], [[right, y - bar], [right, y + bar]]];
     const extensions = [extension(x0, y0), extension(x1, y1)];
+    if (d.ordinate) {
+        // An ordinate dimension (edge dimensions in a single row, as the
+        // 2D view draws them): an extension line from its mark to the
+        // line, and its value centred on the mark beyond the line (in its
+        // row: d.textY).  The first of a board's also has the line (from
+        // the edge measured from, d.from, to the furthest mark), barred at
+        // its ends, and the edge's extension line.
+        const datumX = x0;
+        return {
+            extensions: d.first ? extensions : [extension(x1, y1)],
+            lines: d.first ? [[[Math.min(datumX, d.lineTo), y], [Math.max(datumX, d.lineTo), y]]] : [],
+            arrows: [],
+            bars: d.first ? [[[datumX, y - bar], [datumX, y + bar]], [[d.lineTo, y - bar], [d.lineTo, y + bar]]] : [],
+            text: { x: x1, y: d.textY },
+        };
+    }
     if (!d.outside) {
         return {
             extensions,
@@ -535,6 +594,27 @@ export function dimensionTextAt(d) {
     const halfText = ((d.textWidth || 0) / 2) + DIMENSION_TEXT_MARGIN;
     const at = (length / 2) + DIMENSION_ARROW + halfText;
     return (d.outside === 'after') ? at : -at;
+}
+
+// The rows of ordinate (single-row edge) dimensions' values, as the 2D
+// view staggers them: xs, the marks' x on the page; widths, their
+// values' estimated widths.  Each value is centred on its mark; taken
+// from left to right, each goes in the first row (0 nearest the line)
+// where it clears the last value in that row.  Returns each one's row.
+export function ordinateRows(xs, widths) {
+    const order = xs.map((x, k) => k).sort((j, k) => (xs[j] - xs[k]));
+    const rows = new Array(xs.length).fill(0);
+    const rightmost = [];          // row -> the right of its last value
+    for (const k of order) {
+        const left = xs[k] - (widths[k] / 2);
+        let row = 0;
+        while ((row < rightmost.length) && (left < (rightmost[row] + DIMENSION_TEXT_MARGIN))) {
+            row += 1;
+        }
+        rows[k] = row;
+        rightmost[row] = xs[k] + (widths[k] / 2);
+    }
+    return rows;
 }
 
 // The estimated width of a dimension's text (numbers: about 0.55 of the
