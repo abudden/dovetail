@@ -243,6 +243,22 @@ the first visit only (like the welcome card; but the button is easily
 forgotten) or the bottom-of-view toast used for messages (it couldn't point
 at the button).
 
+**Long-press tips (issue 52):** a touch screen can't hover, so the
+buttons' tooltips are never seen there.  Holding a finger on a toolbar
+button for half a second shows its tooltip in the same tip as the start-up
+one, for four seconds, and the press does nothing else
+(`src/dt_longpress.js`).  Fingers and pens only (a mouse has the tooltips);
+a finger that moves more than 10 px is a scroll, not a press.  The browser's
+own long-press menu is suppressed on the buttons, and the click some
+browsers send when the finger is lifted is swallowed before anything sees
+it.  The module is the same in the STEP Viewer (its issue 42), each tool
+passing in its own way of showing a tip: the two are separate repositories,
+each bundling its own sources, so the module is copied rather than shared
+(sharing it would mean a package or a submodule for one small file).  The alternatives were a
+visible label under each button on narrow screens (more room than the
+toolbar has) or a help overlay naming every button (one more thing to
+open).
+
 **Alternatives:** the window alone (tried first: the tab was missed); a menu dropping down from the button, with one
 item per file (no room for the settings or the list); the browser's own
 `<dialog>` element (simpler focus handling, but harder to keep within the
