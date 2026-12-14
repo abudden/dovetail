@@ -28,7 +28,7 @@
 // Only through dovetails are drawn so far; other styles are added in later
 // milestones.
 
-import { layoutFor } from './dt_layout.js';
+import { layoutFor, pinOutline } from './dt_layout.js';
 import { jointShape, visibleEndGrain, edgeSection, boardOverhangs } from './dt_joint.js';
 
 // How much of each board is shown beyond the joint: enough to see the
@@ -108,11 +108,12 @@ export function drawingFor(design) {
     const y0 = shape.endLine;
     layout.elements.forEach((e, i) => {
         if (visible.pinsOnTailFace && (e.kind === 'pin')) {
-            const left = (e.edge === 'top') ? e.start : (e.start - taper);
-            const right = (e.edge === 'bottom') ? e.end : (e.end + taper);
+            // (A pin may be shorter than the joint, or have a square side:
+            // dt_layout.js pinOutline())
+            const o = pinOutline(e, layout);
             shapes.push({
                 board: 'pin', surface: 'end', view: 'faces', element: i,
-                points: [[e.start, y0], [e.end, y0], [right, y0 + depth], [left, y0 + depth]],
+                points: [[o.start, y0], [o.end, y0], [o.baseEnd, y0 + o.depth], [o.baseStart, y0 + o.depth]],
             });
         }
     });

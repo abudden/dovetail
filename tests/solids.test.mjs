@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { loadManifold } from '../src/dt_manifold.js';
 import { meshesFor, boardLengths } from '../src/dt_solids.js';
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
-import { layoutFor } from '../src/dt_layout.js';
+import { layoutFor, toCustom, setPinShape } from '../src/dt_layout.js';
 
 let wasm;
 before(async () => {
@@ -175,4 +175,21 @@ test('a lid: the kerf is taken out of both boards', () => {
     const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
     // Less a 2 mm slice of the two boards (which overlap the joint block)
     close(tail.volume + pin.volume, blocks - (2 * ((12 * lengths.tail) + (lengths.pin * 12) - (12 * 12))), 1e-2);
+});
+
+test('houndstooth: a short pin leaves more of the tail board', () => {
+    const base = normaliseDesign(defaultDesign());
+    const lengths = boardLengths(base, false);
+    const [fullTail] = meshesFor(wasm, base, false);
+    const d = toCustom(base);
+    // The middle pin (element 4): 6 mm deep instead of 12
+    d.layout.elements = setPinShape(d.layout.elements, 4, 6, null, false);
+    const shaped = normaliseDesign(d);
+    const [tail, pin] = meshesFor(wasm, shaped, false);
+    // The part of the pin no longer there: from 6 to 12 mm deep, 4 mm wide
+    // at the end line and widening 1/7 each side per mm
+    const missing = 12 * (((4 + (2 * (6 / 7))) + (4 + (2 * (12 / 7)))) / 2) * 6;
+    close(tail.volume, fullTail.volume + missing, 1e-2);
+    const blocks = (12 * lengths.tail * 120) + (lengths.pin * 12 * 120) - (12 * 12 * 120);
+    close(tail.volume + pin.volume, blocks, 1e-2);
 });

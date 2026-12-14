@@ -6,6 +6,7 @@ import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import {
     layoutFor, generateElements, fitElements, jointDepth, jointTaper, pinWidthForChisel,
     toCustom, moveBoundary, setElementWidth, setElementLocked, mirrorIndex,
+    pinOutline, setPinShape,
 } from '../src/dt_layout.js';
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
@@ -230,4 +231,30 @@ test('a lid and body laid out on their own', () => {
     assert.ok(Math.abs(widths[1] - (39 - 12)) < 1e-9);
     // The cut is at the lid's height
     assert.ok(Math.abs(layout.cut.centre - 40) < 1e-9);
+});
+
+// ---- Houndstooth: pins with their own depth and square sides ----
+
+test('pin outlines: depth and square sides', () => {
+    const d = toCustom(normaliseDesign(defaultDesign()));
+    // The second inner pin (element 4) half as deep, square at the top
+    d.layout.elements = setPinShape(d.layout.elements, 4, 6, 'top', true);
+    const layout = layoutFor(normaliseDesign(d));
+    const o = pinOutline(layout.elements[4], layout);
+    assert.equal(o.depth, 6);
+    assert.equal(o.baseStart, o.start);
+    assert.ok(Math.abs((o.baseEnd - o.end) - (6 / 7)) < 1e-9);
+    // Symmetrical: its mirror image (element 4 of 9 is the centre, so try 2)
+    const e = setPinShape(d.layout.elements, 2, 5, 'top', true);
+    assert.equal(e[2].depth, 5);
+    assert.equal(e[6].depth, 5);
+    assert.equal(e[2].square, 'top');
+    assert.equal(e[6].square, 'bottom');
+    // Back to a full pin
+    const full = setPinShape(e, 2, null, null, true);
+    assert.equal(full[2].depth, undefined);
+    assert.equal(full[6].square, undefined);
+    // Kept through a file
+    const read = normaliseDesign(JSON.parse(JSON.stringify({ ...d, layout: { ...d.layout, elements: e } })));
+    assert.equal(read.layout.elements[6].square, 'bottom');
 });

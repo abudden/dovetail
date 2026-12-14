@@ -14,7 +14,7 @@
 
 import { element } from './dt_dom.js';
 import { t, formatNumber } from './dt_i18n.js';
-import { toCustom, moveBoundary, setElementWidth, setElementLocked } from './dt_layout.js';
+import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
 import { angleDegrees, STANDARD_RATIOS } from './dt_angles.js';
 
@@ -102,6 +102,35 @@ export class LayoutStrip {
         this.lockBox.type = 'checkbox';
         lockLabel.appendChild(document.createTextNode(' ' + t('strip.lock')));
         lockLabel.title = t('strip.lockHint');
+        // Pins only: their own depth (houndstooth) and a square side
+        this.pinControls = element('span', 'dt-strip-pin', this.editor);
+        const depthLabel = element('label', 'dt-strip-depth', this.pinControls);
+        depthLabel.appendChild(document.createTextNode(t('strip.depth') + ' '));
+        depthLabel.title = t('strip.depthHint');
+        const depthBox = element('span', 'dt-field-input', depthLabel);
+        this.depthInput = element('input', 'dt-number', depthBox);
+        this.depthInput.type = 'number';
+        this.depthInput.step = 'any';
+        this.depthInput.min = '0.5';
+        this.depthInput.placeholder = t('strip.depthFull');
+        element('span', 'dt-unit', depthBox).textContent = t('unit.mm');
+        this.squareSelect = element('select', 'dt-select', this.pinControls);
+        this.squareSelect.title = t('strip.squareHint');
+        this.squareSelect.setAttribute('aria-label', t('strip.squareHint'));
+        for (const [value, key] of [['', 'strip.square.none'], ['top', 'strip.square.top'], ['bottom', 'strip.square.bottom']]) {
+            const o = element('option', '', this.squareSelect);
+            o.value = value;
+            o.textContent = t(key);
+        }
+        this.depthInput.addEventListener('input', () => this.shapePin('strip-depth'));
+        this.depthInput.addEventListener('change', () => {
+            this.ctx.endGroup();
+            this.sync(this.design, this.layout);
+        });
+        this.squareSelect.addEventListener('change', () => {
+            this.shapePin(null);
+            this.ctx.endGroup();
+        });
         this.deselect = element('button', 'dt-text-btn', this.editor);
         this.deselect.type = 'button';
         this.deselect.textContent = t('strip.deselect');
@@ -159,6 +188,25 @@ export class LayoutStrip {
         }, 'strip-width');
     }
 
+    // Sets the selected pin's depth and square side from the editor
+    shapePin(key) {
+        const index = this.ctx.selection();
+        if (index === null) {
+            return;
+        }
+        const text = this.depthInput.value.trim();
+        const depth = (text === '') ? null : Number(text);
+        if ((depth !== null) && ((!Number.isFinite(depth)) || (depth <= 0))) {
+            return;
+        }
+        const square = this.squareSelect.value || null;
+        this.ctx.change((d) => {
+            const elements = setPinShape(this.customElements(d), index, depth, square, d.layout.symmetric);
+            d.layout.mode = 'custom';
+            d.layout.elements = elements;
+        }, key);
+    }
+
     setLocked(locked) {
         const index = this.ctx.selection();
         if (index === null) {
@@ -198,6 +246,17 @@ export class LayoutStrip {
                 this.widthInput.value = String(Number(e.width.toFixed(2)));
             }
             this.lockBox.checked = Boolean(e.locked);
+            // Pins: their depth (blank: as deep as the joint) and square side
+            const isPin = (e.kind === 'pin');
+            this.pinControls.hidden = !isPin;
+            if (isPin) {
+                if (document.activeElement !== this.depthInput) {
+                    this.depthInput.value = ((e.depth !== undefined) && (e.depth !== null)) ? String(Number(e.depth.toFixed(2))) : '';
+                }
+                this.squareSelect.value = e.square || '';
+                // An edge pin's outer side is square already
+                this.squareSelect.disabled = (e.edge !== null);
+            }
         }
         this.render();
     }
@@ -227,6 +286,13 @@ export class LayoutStrip {
             parts.push(`<rect x="${x.toFixed(1)}" y="${BAR_TOP}" width="${Math.max(0, w).toFixed(1)}" height="${BAR_HEIGHT}"`
                 + ` fill="${colours.face}" stroke="${isSelected ? '#2f6fbf' : '#3b2a1e'}" stroke-width="${isSelected ? 2.5 : 1}"`
                 + ` data-element="${i}" class="dt-strip-element"/>`);
+            // A pin shorter than the joint (houndstooth): the tail board
+            // below it, in proportion
+            if ((e.kind === 'pin') && (e.depth !== undefined) && (e.depth !== null) && (e.depth < this.layout.depth)) {
+                const h = BAR_HEIGHT * (1 - (e.depth / this.layout.depth));
+                parts.push(`<rect x="${x.toFixed(1)}" y="${(BAR_TOP + BAR_HEIGHT - h).toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${h.toFixed(1)}"`
+                    + ` fill="${WOOD_COLOURS.tail.face}" stroke="#3b2a1e" stroke-width="1" pointer-events="none" class="dt-strip-short"/>`);
+            }
             if (w > 30) {
                 const colour = (e.kind === 'pin') ? '#fff' : '#3b2a1e';
                 parts.push(`<text x="${(x + (w / 2)).toFixed(1)}" y="${BAR_TOP + 17}" text-anchor="middle" fill="${colour}" pointer-events="none" class="dt-strip-text">${formatNumber(e.width, 1)}</text>`);
@@ -324,4 +390,6 @@ export const STRIP_CSS = `
 .dt-strip-editor[hidden] { display: none; }
 .dt-strip-name { font-weight: 600; }
 .dt-strip-lock { cursor: pointer; }
+.dt-strip-pin { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dt-strip-pin[hidden] { display: none; }
 `;

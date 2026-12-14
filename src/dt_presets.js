@@ -13,7 +13,7 @@ import { t } from './dt_i18n.js';
 import { drawingFor } from './dt_drawing.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
 import { normaliseDesign, cloneDesign, defaultDesign } from './dt_model.js';
-import { pinWidthForChisel } from './dt_layout.js';
+import { pinWidthForChisel, jointDepth, jointTaper, toCustom } from './dt_layout.js';
 
 // Rounds to the nearest half millimetre
 function half(value) {
@@ -158,6 +158,39 @@ export const PRESETS = [
             d.lid.balance = 'whole';
             d.lid.pin = 1;
             d.lid.kerf = 2;
+        },
+    },
+    {
+        // Houndstooth: very fine pins, every other one half as deep, so
+        // pairs of tails join below the short pins.  Symmetrical: a pin is
+        // short if it is an odd number of pins in from the nearer edge.
+        name: 'houndstooth',
+        labelKey: 'preset.houndstooth',
+        hintKey: 'preset.houndstooth.hint',
+        apply(d) {
+            standard(d);
+            // Proper half pins at the edges, whatever the inner pins
+            d.layout.mode = 'ends';
+            d.layout.edgeWidth = half(Math.max(3, 0.5 * d.boards.pinThickness));
+            d.layout.tails = Math.max(3, tailsFor(d.boards.width, 22));
+            const short = 0.5;
+            // The short pins (the narrowest at their widest) just as wide as the chisel
+            const plain = normaliseDesign(d);
+            d.layout.pinWidth = Math.max(0, Math.ceil((d.layout.chisel - (2 * jointTaper(plain) * short)) * 10) / 10);
+            const elements = toCustom(normaliseDesign(d)).layout.elements;
+            const inner = [];
+            for (let i = 1; i < (elements.length - 1); i++) {
+                if (elements[i].kind === 'pin') {
+                    inner.push(i);
+                }
+            }
+            inner.forEach((index, k) => {
+                if ((Math.min(k, (inner.length - 1) - k) % 2) === 1) {
+                    elements[index].depth = jointDepth(plain) * short;
+                }
+            });
+            d.layout.mode = 'custom';
+            d.layout.elements = elements;
         },
     },
     {
