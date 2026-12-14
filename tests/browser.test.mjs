@@ -287,6 +287,17 @@ test('the layout strip edits the layout', { skip }, async () => {
     assert.ok(Math.abs(typed[7].width - 20) < 1e-6);
     // A mode chip goes back to a generated layout
     await page.locator('.dt-chip', { hasText: 'Equal' }).click();
+    // Progression shows a change straight away (issue 48), even for a
+    // design saved with no progression: it starts from 50%
+    await page.evaluate(() => window.dovetailDesigner.change((d) => { d.layout.progression = 0; }));
+    await page.locator('.dt-chip', { hasText: 'Progression' }).click();
+    assert.equal((await design(page)).layout.progression, 50);
+    // ... but a progression that has been set is kept
+    await page.locator('.dt-chip', { hasText: 'Equal' }).click();
+    await page.evaluate(() => window.dovetailDesigner.change((d) => { d.layout.progression = -20; }));
+    await page.locator('.dt-chip', { hasText: 'Progression' }).click();
+    assert.equal((await design(page)).layout.progression, -20);
+    await page.locator('.dt-chip', { hasText: 'Equal' }).click();
     assert.equal((await design(page)).layout.mode, 'equal');
     await page.screenshot({ path: path.join(output, 'strip-selected.png') });
     assert.deepEqual(errors, []);

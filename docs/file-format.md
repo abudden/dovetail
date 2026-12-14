@@ -58,7 +58,7 @@ their widest, and together they exactly fill the board's width.
   "joint": {
     "style": "through",
     "lap": 3,
-    "angle": { "kind": "ratio", "ratio": 7 }
+    "angle": { "kind": "ratio", "ratio": 8 }
   },
   "layout": {
     "mode": "equal",
@@ -66,7 +66,7 @@ their widest, and together they exactly fill the board's width.
     "tails": 4,
     "pinWidth": 4,
     "edgeWidth": 6,
-    "progression": 0,
+    "progression": 50,
     "chisel": 2,
     "symmetric": true,
     "elements": null

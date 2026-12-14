@@ -57,6 +57,16 @@ wider or narrower than the one outside it, symmetrically) and **custom**
 locks, and kept symmetrical if wanted).  Switching to custom starts from
 the current widths, so any generated layout can be fine-tuned.
 
+**Defaults (issue 48):** a new design is cut at 1:8 (`DEFAULT_RATIO` in
+`src/dt_model.js`), as are the presets.  The progression defaults to 50%
+(`DEFAULT_PROGRESSION`): it is only used in progression mode, and at 0%
+choosing Progression looked as if it had done nothing.  For the same
+reason the Progression chip starts a progression of 0% (e.g. from a design
+saved before this change) at 50%; a progression that has been set, even a
+negative one, is kept.  The alternative was to keep the 0% default and have
+only the chip change it; changing the default as well means that a new
+design's progression field already says what Progression will do.
+
 **Fitting the pins to a chisel:** the waste between the tails is chopped
 out at the bottom of the joint, where each pin is widest (`pinWidth` + 2 ×
 taper).  "Fit pins to chisel" sets the inner pins so that this is the

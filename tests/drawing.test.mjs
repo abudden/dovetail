@@ -32,7 +32,7 @@ test('the faces show the other board\'s end grain in the joint', () => {
 
 test('the pins widen by the taper into the joint', () => {
     const d = drawingFor(design());
-    const taper = 12 / 7;
+    const taper = 12 / 8;
     const pins = find(d, { board: 'pin', surface: 'end', view: 'faces' });
     // An inner pin: 4 mm on the end line, 4 + 2 × taper at the bottom of the joint
     const inner = pins[1];

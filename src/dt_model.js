@@ -55,6 +55,17 @@ export function doubleAllowed(style) {
     return ((style !== 'secretLap') && (style !== 'secretMitre'));
 }
 export const LAYOUT_MODES = ['equal', 'ends', 'progression', 'custom'];
+
+// The default dovetail angle, as a ratio (1:8, issue 48), used by new
+// designs and by the presets
+export const DEFAULT_RATIO = 8;
+
+// The default progression (per cent): only used in 'progression' mode, so
+// it is set to something that shows (issue 48: at 0% choosing Progression
+// seemed to do nothing).  The presets that aren't progressions set it too,
+// so that choosing Progression after one of them shows a change.
+export const DEFAULT_PROGRESSION = 50;
+
 export const EDGE_KINDS = ['pins', 'tails'];
 export const ELEMENT_KINDS = ['pin', 'tail'];
 // What is done at each edge of the joint (top and bottom)
@@ -125,7 +136,7 @@ export function defaultDesign() {
             // Thickness of the lap left on the pin board (lapped and secret
             // joints) and on the tail board (secret joints)
             lap: 3,
-            angle: { kind: 'ratio', ratio: 7 },
+            angle: { kind: 'ratio', ratio: DEFAULT_RATIO },
         },
         layout: {
             // How the widths are worked out: see dt_layout.js
@@ -140,7 +151,7 @@ export function defaultDesign() {
             edgeWidth: 6,
             // How much each tail grows (positive) or shrinks (negative)
             // towards the centre, per cent ('progression' mode)
-            progression: 0,
+            progression: DEFAULT_PROGRESSION,
             // The narrowest chisel available
             chisel: 2,
             // (issue 38) The units the chisel is given in ('mm' or 'in'),

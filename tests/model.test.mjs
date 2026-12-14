@@ -11,6 +11,13 @@ test('the default design is already normal', () => {
     assert.deepEqual(normaliseDesign(defaultDesign()), defaultDesign());
 });
 
+test('the defaults: 1:8, and a progression that shows (issue 48)', () => {
+    const d = defaultDesign();
+    assert.deepEqual(d.joint.angle, { kind: 'ratio', ratio: 8 });
+    assert.equal(d.layout.mode, 'equal');
+    assert.equal(d.layout.progression, 50);
+});
+
 test('missing and invalid values are replaced', () => {
     const d = normaliseDesign({
         boards: { width: 'wide', tailThickness: -3, pinThickness: 1e6, tailLength: 300 },

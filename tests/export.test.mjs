@@ -37,7 +37,7 @@ const marks = (text, which = 0) => {
 
 test('the marking list gives each element\'s position along the end line', () => {
     const text = markingList(design());
-    assert.match(text, /Through dovetails, 1:7/);
+    assert.match(text, /Through dovetails, 1:8/);
     assert.match(text, /measured from the top edge/);
     assert.match(text, /Tail board: baseline 12\.0 from its end/);
     assert.match(text, /Pin 1 \(at the edge\): 0\.0 to 4\.0 \(4\.0 wide\)/);
@@ -70,9 +70,9 @@ test('measured from the bottom, the order and positions are reversed', () => {
 test('the tail baseline positions are optional, and wider than at the end line', () => {
     const text = markingList(design({ export: { baseline: true } }));
     assert.match(text, /Along the tail board's baseline \(12\.0 from its end\)/);
-    // The pins widen by 12/7 each side: the inner pins are 4 + 24/7 wide
-    assert.match(text, /Pin 2: 27\.3 to 34\.7 \(7\.4 wide\)/);
-    assert.deepEqual(marks(text, 1), [5.7, 27.3, 34.7, 56.3, 63.7, 85.3, 92.7, 114.3]);
+    // The pins widen by 12/8 each side: the inner pins are 4 + 24/8 wide
+    assert.match(text, /Pin 2: 27\.5 to 34\.5 \(7\.0 wide\)/);
+    assert.deepEqual(marks(text, 1), [5.5, 27.5, 34.5, 56.5, 63.5, 85.5, 92.5, 114.5]);
 });
 
 test('the marking list notes lapped joints, lids and angled boxes', () => {
