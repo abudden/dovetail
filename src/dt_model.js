@@ -103,13 +103,15 @@ function defaultEdge() {
         // plain, mitre (the corner mitred over mitreWidth from the edge),
         // or offset (one board wider than the other by offset)
         treatment: 'plain',
-        mitreWidth: 6,
+        // (8 mm: wide enough for a usual groove for a bottom; the Mitred
+        // edges preset uses the same, or 6 mm on a narrow board)
+        mitreWidth: 8,
         offsetBoard: 'tail',
-        offset: 6,
+        offset: 8,
     };
 }
 
-// A new design: a small box corner with four tails, through dovetails at 1:7
+// A new design: a small box corner with four tails, through dovetails at 1:8
 export function defaultDesign() {
     return {
         format: FORMAT,

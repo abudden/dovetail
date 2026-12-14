@@ -481,7 +481,11 @@ with "Keep symmetrical" its mirror image gets the same depth and the
 opposite side square.  The strip draws a short pin's missing depth in the
 tail board's colour.  The Houndstooth preset makes very fine pins (the
 short ones just as wide as the chisel at their widest) with every other
-pin half as deep, symmetrically.  The solids now make the tails as the
+pin half as deep, symmetrically.  It always lays out an even number of
+tails, at least four (issue 57), so that there is an odd number of inner
+pins, alternating full and short with a full one at each end: with three
+tails (e.g. on a 60 mm board) neither inner pin was short, and with an odd
+number above that the two middle pins were both short.  The solids now make the tails as the
 joint block less the pins (rather than as prisms of their own), which
 handles short and square pins without special cases.
 
