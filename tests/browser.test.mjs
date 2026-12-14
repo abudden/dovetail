@@ -717,6 +717,15 @@ for (const dev of [false, true]) {
         }
         await page.locator('.dt-btn[title^="Show the whole box"]').click();
         await page.waitForFunction(() => window.dovetailDesigner.mode3d.view.parts.length === 2);
+        // Perspective to start with; the button switches to orthographic
+        // and back (issue 53), its tooltip saying what a click does
+        const projection = () => page.evaluate(() => window.dovetailDesigner.mode3d.view.projection);
+        assert.equal(await projection(), 'perspective');
+        await page.locator('.dt-btn[title^="Perspective view"]').click();
+        assert.equal(await projection(), 'orthographic');
+        assert.equal(await page.locator('.dt-btn[title^="Perspective view"]').count(), 0);
+        await page.locator('.dt-btn[title^="Orthographic view"]').click();
+        assert.equal(await projection(), 'perspective');
         // Apart: the tail board moves out along x
         await page.locator('.dt-btn[title^="Show the joint apart"]').click();
         const x = await page.evaluate(() => window.dovetailDesigner.mode3d.view.parts[0].group.position.x);
@@ -738,6 +747,8 @@ for (const dev of [false, true]) {
         await page.locator('.dt-btn', { hasText: '2D' }).click();
         assert.ok(await page.locator('.dt-svg').isVisible());
         assert.ok(await page.locator('.dt-canvas').isHidden());
+        // (The projection button is for the 3D view only)
+        assert.ok(await page.locator('.dt-btn[title^="Perspective view"]').isHidden());
         assert.deepEqual(errors, []);
         await page.close();
     });

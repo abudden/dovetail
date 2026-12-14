@@ -307,6 +307,15 @@ edges outlined.  Its camera model, fitting, animation and controls
 (`src/dt_controls3d.js`) and the SpaceMouse support come from the STEP
 Viewer, so the two tools behave alike.
 
+**Projection (issue 53):** a toolbar button, shown in 3D only, switches
+between perspective and orthographic projection, with the STEP Viewer's
+icons: the button shows the current projection and its tooltip says what
+a click does.  Every visit starts in perspective, as the issue asked: the
+choice isn't saved (the STEP Viewer saves it, and switches to orthographic
+by itself for views of a face; neither is wanted here, where the view
+starts from outside the corner).  The alternative of a pressed/unpressed
+"orthographic" button was rejected so that the two tools match.
+
 ### The 3D mouse in the 2D view
 
 **Chosen:** (issue 18) the 3D mouse works in both views.  3DconnexionJS

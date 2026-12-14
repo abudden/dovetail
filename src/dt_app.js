@@ -273,6 +273,13 @@ export class App {
         this.addButton('apart', 'toolbar.apart', () => this.mode3d.setApart(!this.mode3d.apart));
         this.addButton('seeThrough', 'toolbar.seeThrough', () => this.mode3d.setSeeThrough(!this.mode3d.seeThrough));
         this.addButton('resetView', 'toolbar.resetView', () => this.mode3d.ensureView().resetView());
+        // Perspective or orthographic (issue 53): the icon shows the current
+        // projection, as in the STEP viewer
+        const projection = this.addButton('projection', 'toolbar.perspective', () => {
+            this.mode3d.setProjection((this.mode3d.projection === 'perspective') ? 'orthographic' : 'perspective');
+        });
+        // (Its icon is one of two, set in updateButtons(): this is the first)
+        projection.innerHTML = ICONS.perspective;
         element('span', 'dt-sep', this.toolbar);
         this.addButton('open', 'toolbar.open', () => this.fileInput.click());
         this.addButton('save', 'toolbar.save', () => this.save());
@@ -293,7 +300,7 @@ export class App {
         this.setPressed(this.buttons.view3d, in3d);
         this.buttons.dimensions.hidden = in3d;
         this.setPressed(this.buttons.dimensions, this.view2d.showDimensions);
-        for (const name of ['wholeBox', 'apart', 'seeThrough', 'resetView']) {
+        for (const name of ['wholeBox', 'apart', 'seeThrough', 'resetView', 'projection']) {
             this.buttons[name].hidden = !in3d;
         }
         // A whole box can't be shown for every shape of box (dt_corner.js)
@@ -303,6 +310,9 @@ export class App {
         this.setPressed(this.buttons.wholeBox, this.mode3d.whole);
         this.setPressed(this.buttons.apart, this.mode3d.apart);
         this.setPressed(this.buttons.seeThrough, this.mode3d.seeThrough);
+        const ortho = (this.mode3d.projection === 'orthographic');
+        this.buttons.projection.innerHTML = ortho ? ICONS.orthographic : ICONS.perspective;
+        this.setButtonTitle(this.buttons.projection, ortho ? 'toolbar.orthographic' : 'toolbar.perspective');
         this.setPressed(this.buttons.help, this.help.isOpen);
         this.setPressed(this.buttons.export, this.exportWindow.isOpen);
         const full = this.root.classList.contains('dt-fullwindow');

@@ -235,7 +235,7 @@ export default {
     'help.joints.p5': 'Every setting has a note: hold the pointer over it to read it.',
     'help.view3d': '3D view',
     'help.view3d.p1': 'Turn the boards round by dragging (the middle mouse button, or any button without one); pan with Ctrl and drag, or two fingers; zoom with the scroll wheel or a pinch.  F, or the toolbar\'s button, fits the boards to the view.',
-    'help.view3d.p2': 'The toolbar can show the whole box (when the boards\' lengths make one), pull the joint apart, make the boards see-through, and go back to the view into the corner.',
+    'help.view3d.p2': 'The toolbar can show the whole box (when the boards\' lengths make one), pull the joint apart, make the boards see-through, go back to the view into the corner, and switch between perspective and orthographic views.',
     'help.view3d.p3': 'A 3Dconnexion SpaceMouse can be used too, in the 2D view as well (to pan and zoom): see the notes below the application.',
     'help.exports': 'Exports',
     'help.exports.p1': 'The marking-out list gives the depth of each board\'s baseline, then every pin and tail along the end line, measured from the top or bottom edge, with the marks to make.  It can also give the pins along the tail board\'s baseline.  Copy it, or download it as a text file.',
@@ -464,6 +464,9 @@ export default {
     'toolbar.apart': 'Show the joint apart',
     'toolbar.seeThrough': 'See through the boards (to see hidden dovetails)',
     'toolbar.resetView': 'Standard view (from outside the corner)',
+    // The projection button shows the current projection (issue 53)
+    'toolbar.perspective': 'Perspective view (click for orthographic)',
+    'toolbar.orthographic': 'Orthographic view (click for perspective)',
     'toolbar.fit': 'Zoom to fit (F, or double-click the middle mouse button)',
     'toolbar.dimensions': 'Show the positions of the pins and tails, from the top edge',
     'toolbar.fullWindow': 'Fill the browser window (Esc to restore)',
