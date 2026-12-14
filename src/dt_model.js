@@ -1,0 +1,263 @@
+// dt_model.js
+//
+// The design: everything the user chooses, as a plain JSON-compatible
+// object.  It is what a design file holds (docs/file-format.md), what is
+// autosaved, and what undo/redo keep copies of.  Everything shown (the 2D
+// and 3D views, the exports) is worked out from it.
+//
+// All lengths are in millimetres.
+//
+// Directions: the joint runs across the width of the boards ("across the
+// joint"), from one edge of the boards (the "top" edge, position 0: e.g. the
+// lid edge of a box) to the other (the "bottom" edge, position = width).
+// In the 2D view, the top edge is on the left.
+//
+// A design read from a file (or anywhere else) is always passed through
+// normaliseDesign(), which fills in anything missing with the defaults and
+// replaces anything invalid, so the rest of the application can rely on
+// every field being present and sensible.
+//
+// No browser dependencies.
+
+import { isValidAngle } from './dt_angles.js';
+
+// Written in every design file, to recognise one
+export const FORMAT = 'dovetail-designer';
+
+// The version of the file format written.  Increase it (and add a
+// migration to migrate()) when a change would make older versions of the
+// application misread a new file; adding a new field with a default does
+// not need a new version.
+export const VERSION = 1;
+
+// Limits on the values (mm unless stated)
+export const LIMITS = {
+    width: [5, 2000],
+    thickness: [1, 200],
+    length: [10, 5000],
+    tails: [1, 100],
+    progression: [-90, 400],     // per cent
+    chisel: [0.5, 100],
+};
+
+// Choices
+export const STYLES = ['through', 'lapped', 'secretLap', 'secretMitre'];
+export const LAYOUT_MODES = ['equal', 'ends', 'progression', 'custom'];
+export const EDGE_KINDS = ['pins', 'tails'];
+export const ELEMENT_KINDS = ['pin', 'tail'];
+
+// A new design: a small box corner with four tails, through dovetails at 1:7
+export function defaultDesign() {
+    return {
+        format: FORMAT,
+        version: VERSION,
+        name: '',
+        boards: {
+            // Width of the boards across the joint
+            width: 120,
+            // Thicknesses of the tail board and the pin board
+            tailThickness: 12,
+            pinThickness: 12,
+            // Lengths of the boards, for a whole box (optional: null if not given)
+            tailLength: null,
+            pinLength: null,
+        },
+        joint: {
+            style: 'through',
+            // Thickness of the lap left on the pin board (lapped and secret
+            // joints) and on the tail board (secret joints)
+            lap: 3,
+            angle: { kind: 'ratio', ratio: 7 },
+        },
+        layout: {
+            // How the widths are worked out: see dt_layout.js
+            mode: 'equal',
+            // What is at the edges: half pins, or (half) tails
+            edges: 'pins',
+            // Number of tails (with tails at the edges, including the two edge tails)
+            tails: 4,
+            // Width of the inner pins at their narrow end (on the end line)
+            pinWidth: 4,
+            // Width of the edge pins (or edge tails) on the end line ('ends' and 'progression' modes)
+            edgeWidth: 6,
+            // How much each tail grows (positive) or shrinks (negative)
+            // towards the centre, per cent ('progression' mode)
+            progression: 0,
+            // The narrowest chisel available
+            chisel: 2,
+            // Keep the layout symmetrical when it is edited by hand
+            symmetric: true,
+            // The pins and tails, in order from the top edge ('custom' mode
+            // only; null otherwise): [{ kind: 'pin'|'tail', width, locked }]
+            elements: null,
+        },
+    };
+}
+
+// A deep copy of a design (designs are plain data)
+export function cloneDesign(design) {
+    return JSON.parse(JSON.stringify(design));
+}
+
+// ---------------------------------------------------------------------------
+// Validation helpers: each returns the value if it is valid, else the default
+// ---------------------------------------------------------------------------
+
+function isNumber(value) {
+    return (typeof value === 'number') && Number.isFinite(value);
+}
+
+// A number within [min, max] (values outside are clamped to the limits)
+function number(value, fallback, min, max) {
+    if (!isNumber(value)) {
+        return fallback;
+    }
+    return Math.min(max, Math.max(min, value));
+}
+
+// A number within [min, max], or null
+function optionalNumber(value, min, max) {
+    if ((value === null) || (value === undefined) || (!isNumber(value))) {
+        return null;
+    }
+    return Math.min(max, Math.max(min, value));
+}
+
+function choice(value, fallback, options) {
+    return options.includes(value) ? value : fallback;
+}
+
+function object(value) {
+    return ((value !== null) && (typeof value === 'object') && (!Array.isArray(value))) ? value : {};
+}
+
+// A list of layout elements if valid (alternating pins and tails, an odd
+// number of them, starting and ending with the same kind, no negative
+// widths), else null.  Widths are not required to add up to the board's
+// width here: dt_layout.js fits them to it.
+export function validElements(value) {
+    if ((!Array.isArray(value)) || (value.length < 1) || ((value.length % 2) !== 1)) {
+        return null;
+    }
+    const elements = [];
+    for (let i = 0; i < value.length; i++) {
+        const e = object(value[i]);
+        if ((!ELEMENT_KINDS.includes(e.kind)) || (!isNumber(e.width)) || (e.width < 0)) {
+            return null;
+        }
+        // Alternating: every other element is the same kind as the first
+        if ((i > 0) && (e.kind === elements[i - 1].kind)) {
+            return null;
+        }
+        elements.push({ kind: e.kind, width: e.width, locked: (e.locked === true) });
+    }
+    // A layout needs at least one tail
+    if (!elements.some((e) => (e.kind === 'tail'))) {
+        return null;
+    }
+    return elements;
+}
+
+// ---------------------------------------------------------------------------
+// Normalising
+// ---------------------------------------------------------------------------
+
+// A complete, valid design made from any object: missing or invalid values
+// are replaced by the defaults (or the nearest valid value).
+export function normaliseDesign(input) {
+    const d = defaultDesign();
+    const src = object(input);
+
+    d.name = (typeof src.name === 'string') ? src.name.slice(0, 200) : '';
+
+    const b = object(src.boards);
+    d.boards.width = number(b.width, d.boards.width, LIMITS.width[0], LIMITS.width[1]);
+    d.boards.tailThickness = number(b.tailThickness, d.boards.tailThickness, LIMITS.thickness[0], LIMITS.thickness[1]);
+    d.boards.pinThickness = number(b.pinThickness, d.boards.pinThickness, LIMITS.thickness[0], LIMITS.thickness[1]);
+    d.boards.tailLength = optionalNumber(b.tailLength, LIMITS.length[0], LIMITS.length[1]);
+    d.boards.pinLength = optionalNumber(b.pinLength, LIMITS.length[0], LIMITS.length[1]);
+
+    const j = object(src.joint);
+    d.joint.style = choice(j.style, d.joint.style, STYLES);
+    // The lap must leave something of the board for the tails or pins: at
+    // most the thinner board's thickness less 0.5 mm
+    const maxLap = Math.max(0.1, (Math.min(d.boards.pinThickness, d.boards.tailThickness) - 0.5));
+    d.joint.lap = number(j.lap, Math.min(d.joint.lap, maxLap), 0.1, maxLap);
+    if (isValidAngle(j.angle)) {
+        d.joint.angle = (j.angle.kind === 'ratio')
+            ? { kind: 'ratio', ratio: j.angle.ratio }
+            : { kind: 'degrees', degrees: j.angle.degrees };
+    }
+
+    const l = object(src.layout);
+    const width = d.boards.width;
+    d.layout.mode = choice(l.mode, d.layout.mode, LAYOUT_MODES);
+    d.layout.edges = choice(l.edges, d.layout.edges, EDGE_KINDS);
+    d.layout.tails = Math.round(number(l.tails, d.layout.tails, LIMITS.tails[0], LIMITS.tails[1]));
+    // With tails at the edges there are at least two (the edge tails)
+    if ((d.layout.edges === 'tails') && (d.layout.tails < 2)) {
+        d.layout.tails = 2;
+    }
+    d.layout.pinWidth = number(l.pinWidth, d.layout.pinWidth, 0, width);
+    d.layout.edgeWidth = number(l.edgeWidth, d.layout.edgeWidth, 0, width);
+    d.layout.progression = number(l.progression, d.layout.progression, LIMITS.progression[0], LIMITS.progression[1]);
+    d.layout.chisel = number(l.chisel, d.layout.chisel, LIMITS.chisel[0], LIMITS.chisel[1]);
+    d.layout.symmetric = (typeof l.symmetric === 'boolean') ? l.symmetric : d.layout.symmetric;
+    d.layout.elements = validElements(l.elements);
+    // A custom layout needs its elements; without them, start again from equal spacing
+    if ((d.layout.mode === 'custom') && (d.layout.elements === null)) {
+        d.layout.mode = 'equal';
+    }
+    if (d.layout.mode !== 'custom') {
+        d.layout.elements = null;
+    }
+    return d;
+}
+
+// ---------------------------------------------------------------------------
+// Design files
+// ---------------------------------------------------------------------------
+
+// A problem reading a design file.  key is the key of the message (in the
+// string tables) to show the user.
+export class DesignFileError extends Error {
+    constructor(key) {
+        super(key);
+        this.name = 'DesignFileError';
+        this.key = key;
+    }
+}
+
+// The text of a design file
+export function serialiseDesign(design) {
+    const d = normaliseDesign(design);
+    return JSON.stringify(d, null, 2) + '\n';
+}
+
+// Brings an older version's design up to date.  (Version 1 is the first:
+// nothing to do yet.  Each new version adds a step here.)
+function migrate(data) {
+    return data;
+}
+
+// Reads a design file's text.  Returns the design; throws a
+// DesignFileError if it isn't a design this version can read.
+export function parseDesign(text) {
+    let data;
+    try {
+        data = JSON.parse(text);
+    }
+    catch (e) {
+        throw new DesignFileError('file.error.notDesign');
+    }
+    if ((data === null) || (typeof data !== 'object') || (data.format !== FORMAT)) {
+        throw new DesignFileError('file.error.notDesign');
+    }
+    if ((!isNumber(data.version)) || (data.version < 1)) {
+        throw new DesignFileError('file.error.notDesign');
+    }
+    if (data.version > VERSION) {
+        throw new DesignFileError('file.error.newer');
+    }
+    return normaliseDesign(migrate(data));
+}

@@ -10,6 +10,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 
 * The application shell: toolbar, drawing area, full window and full screen.
 * All text the application shows comes from a table of strings (`src/strings/en-GB.js`), so it can be translated.
+* The design model and design files (`docs/file-format.md`), and the layout engine: equal spacing, different ends, progressions and custom layouts edited by hand, with pins fitted to the narrowest chisel.
 
 ## How it works
 
@@ -26,6 +27,9 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dovetail.js` | Entry point: checks the browser can run the application and starts it |
 | `dt_main.js` | Creates the application and switches on its features |
 | `dt_app.js` | The application shell: toolbar, drawing area, full window/screen, keyboard |
+| `dt_model.js` | The design: defaults, checking, design files (no browser dependencies) |
+| `dt_layout.js` | The layout engine: the widths of the pins and tails, and editing them (no browser dependencies) |
+| `dt_angles.js` | Dovetail angles: ratios, degrees and slopes (no browser dependencies) |
 | `dt_i18n.js` | Translation: `t(key, params)` and number formatting (no browser dependencies) |
 | `strings/en-GB.js` | Every piece of text the application shows, in UK English |
 | `dt_styles.js`, `dt_icons.js`, `dt_dom.js` | Helpers: CSS, toolbar icons, building elements |

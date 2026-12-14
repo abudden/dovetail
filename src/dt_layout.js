@@ -1,0 +1,366 @@
+// dt_layout.js
+//
+// The layout engine: works out the widths of the pins and tails across the
+// joint from the design's layout settings, and edits a layout by hand.
+//
+// The end line
+// ------------
+// Every width here is measured along the "end line": where the end of the
+// tail board meets the pin board (for through dovetails, the outside face of
+// the pin board).  Along that line the pins are at their narrowest and the
+// tails at their widest, and the pins and tails exactly fill the width of
+// the board, so a layout is simply a list of widths, in order from the top
+// edge (position 0) to the bottom edge (position = board width):
+//
+//     pins at the edges:   pin, tail, pin, tail, ..., tail, pin
+//     tails at the edges:  tail, pin, tail, ..., pin, tail
+//
+// Going into the joint from the end line (to a depth of "depth", the length
+// of the tails), each sloping side moves sideways by depth × slope (the
+// "taper"): the tails get narrower and the pins wider.  The outer side of an
+// edge pin or edge tail is the edge of the board, so is square.
+//
+// Layout modes (design.layout.mode)
+// ---------------------------------
+//     equal        all tails the same width, all pins (including the edge
+//                  pins) pinWidth wide
+//     ends         as equal, but the edge pins (or edge tails) are edgeWidth
+//     progression  as ends, but each tail is (100 + progression)% of the
+//                  width of the one outside it, so they grow (or shrink)
+//                  towards the centre
+//     custom       the widths in design.layout.elements, edited by hand
+//                  (moveBoundary, setElementWidth); fitted to the board's
+//                  width if that changes
+//
+// No browser dependencies.
+
+import { angleSlope } from './dt_angles.js';
+
+// Widths are rounded to this (mm) when edited by hand, to keep the numbers tidy
+const EDIT_STEP = 0.1;
+
+// Tolerance for comparing lengths (mm)
+const EPSILON = 1e-6;
+
+function roundTo(value, step) {
+    return Math.round(value / step) * step;
+}
+
+// ---------------------------------------------------------------------------
+// The joint's depth and slope
+// ---------------------------------------------------------------------------
+
+// The length of the tails (and depth of the sockets in the pin board): the
+// pin board's thickness, less the lap for lapped and secret joints
+export function jointDepth(design) {
+    const { pinThickness } = design.boards;
+    if (design.joint.style === 'through') {
+        return pinThickness;
+    }
+    return pinThickness - design.joint.lap;
+}
+
+// How far (mm) each sloping side moves sideways between the end line and
+// the bottom of the joint
+export function jointTaper(design) {
+    return jointDepth(design) * angleSlope(design.joint.angle);
+}
+
+// ---------------------------------------------------------------------------
+// Generating the widths
+// ---------------------------------------------------------------------------
+
+// Relative widths of a row of tails for a progression: each tail is
+// (100 + progression)% of the one outside it, symmetrically from both edges
+function progressionWeights(count, progression) {
+    const factor = 1 + (progression / 100);
+    const weights = [];
+    for (let i = 0; i < count; i++) {
+        // How many tails this one is in from the nearer edge
+        const steps = Math.min(i, (count - 1) - i);
+        weights.push(Math.pow(factor, steps));
+    }
+    return weights;
+}
+
+// Shares a total width between tails in proportion to their weights
+function shareWidth(total, weights) {
+    const sum = weights.reduce((a, b) => (a + b), 0);
+    return weights.map((w) => ((total * w) / sum));
+}
+
+// The widths generated from the settings (any mode but custom), as a list
+// of elements { kind, width, locked }
+export function generateElements(design) {
+    const { width } = design.boards;
+    const { mode, edges, tails: count, pinWidth, progression } = design.layout;
+    // The edge pins/tails' width: in 'equal' mode the same as the others
+    const edgeWidth = (mode === 'equal') ? null : design.layout.edgeWidth;
+    const usesProgression = (mode === 'progression');
+    const elements = [];
+
+    if (edges === 'pins') {
+        // pin, tail, pin, ..., tail, pin: count tails, count + 1 pins
+        const edgePin = (edgeWidth === null) ? pinWidth : edgeWidth;
+        const pinsTotal = (2 * edgePin) + ((count - 1) * pinWidth);
+        const weights = usesProgression ? progressionWeights(count, progression) : new Array(count).fill(1);
+        const tailWidths = shareWidth(width - pinsTotal, weights);
+        elements.push({ kind: 'pin', width: edgePin, locked: false });
+        for (let i = 0; i < count; i++) {
+            elements.push({ kind: 'tail', width: tailWidths[i], locked: false });
+            elements.push({ kind: 'pin', width: ((i === (count - 1)) ? edgePin : pinWidth), locked: false });
+        }
+    }
+    else {
+        // tail, pin, tail, ..., pin, tail: count tails (including the two
+        // edge tails), count - 1 pins
+        const pinsTotal = (count - 1) * pinWidth;
+        let tailWidths;
+        if ((edgeWidth === null) || (count === 2)) {
+            // All the tails equal (with only the two edge tails, they share
+            // the width whatever the mode)
+            tailWidths = shareWidth(width - pinsTotal, new Array(count).fill(1));
+        }
+        else {
+            // Edge tails edgeWidth wide; the inner tails share the rest
+            const inner = count - 2;
+            const weights = usesProgression ? progressionWeights(inner, progression) : new Array(inner).fill(1);
+            tailWidths = [edgeWidth].concat(shareWidth(width - pinsTotal - (2 * edgeWidth), weights)).concat([edgeWidth]);
+        }
+        for (let i = 0; i < count; i++) {
+            if (i > 0) {
+                elements.push({ kind: 'pin', width: pinWidth, locked: false });
+            }
+            elements.push({ kind: 'tail', width: tailWidths[i], locked: false });
+        }
+    }
+    return elements;
+}
+
+// The elements fitted to a board width: any difference is shared between
+// the unlocked tails, in proportion to their widths (or equally if they
+// have none).  If every tail is locked, all the tails share it.
+export function fitElements(elements, width) {
+    const result = elements.map((e) => ({ ...e }));
+    const sum = result.reduce((a, e) => (a + e.width), 0);
+    const difference = width - sum;
+    if (Math.abs(difference) < EPSILON) {
+        return result;
+    }
+    let tails = result.filter((e) => ((e.kind === 'tail') && (!e.locked)));
+    if (tails.length === 0) {
+        tails = result.filter((e) => (e.kind === 'tail'));
+    }
+    const tailSum = tails.reduce((a, e) => (a + e.width), 0);
+    for (const e of tails) {
+        const share = (tailSum > EPSILON) ? (e.width / tailSum) : (1 / tails.length);
+        // A tail can't be less than nothing: if it would be, the layout
+        // doesn't fit, which layoutFor() reports
+        e.width = Math.max(0, e.width + (difference * share));
+    }
+    return result;
+}
+
+// The elements of a design's layout, whatever the mode
+export function layoutElements(design) {
+    if ((design.layout.mode === 'custom') && (design.layout.elements !== null)) {
+        return fitElements(design.layout.elements, design.boards.width);
+    }
+    return generateElements(design);
+}
+
+// ---------------------------------------------------------------------------
+// The worked-out layout
+// ---------------------------------------------------------------------------
+
+// Everything the views and exports need about a layout:
+//   elements   [{ kind, width, locked, start, end, edge }]: start and end
+//              are positions along the end line (mm from the top edge);
+//              edge is 'top' or 'bottom' for the edge elements, else null
+//   boundaries the positions between elements (not including 0 and width)
+//   depth      the length of the tails
+//   slope      sideways movement of a sloping side per mm of depth
+//   taper      depth × slope
+//   narrowestPin   the narrowest inner pin's width at the end line and at
+//              the bottom of the joint (null if there are no inner pins)
+//   warnings   [{ key, params }]: problems to tell the user about (keys of
+//              the string tables)
+export function layoutFor(design) {
+    const raw = layoutElements(design);
+    const depth = jointDepth(design);
+    const slope = angleSlope(design.joint.angle);
+    const taper = depth * slope;
+    const elements = [];
+    const boundaries = [];
+    let position = 0;
+    raw.forEach((e, i) => {
+        let edge = null;
+        if (i === 0) {
+            edge = 'top';
+        }
+        else if (i === (raw.length - 1)) {
+            edge = 'bottom';
+        }
+        elements.push({ ...e, start: position, end: position + e.width, edge });
+        position += e.width;
+        if (i < (raw.length - 1)) {
+            boundaries.push(position);
+        }
+    });
+
+    const warnings = [];
+    // Pins: the inner pins are widest (2 × taper wider) at the bottom of the
+    // joint, where the waste between the tails is chopped out
+    let narrowestPin = null;
+    for (const e of elements) {
+        if ((e.kind === 'pin') && (e.edge === null)) {
+            if ((narrowestPin === null) || (e.width < narrowestPin.atEnd)) {
+                narrowestPin = { atEnd: e.width, atBase: e.width + (2 * taper) };
+            }
+        }
+    }
+    if ((narrowestPin !== null) && (narrowestPin.atBase < (design.layout.chisel - EPSILON))) {
+        warnings.push({
+            key: 'layout.warning.chisel',
+            params: { width: narrowestPin.atBase, chisel: design.layout.chisel },
+        });
+    }
+    // Tails: narrowest at the bottom of the joint (an edge tail only tapers on one side)
+    for (const e of elements) {
+        if (e.kind === 'tail') {
+            const sides = (e.edge === null) ? 2 : 1;
+            if ((e.width - (sides * taper)) <= EPSILON) {
+                warnings.push({ key: 'layout.warning.noRoom', params: {} });
+                break;
+            }
+        }
+    }
+    return { elements, boundaries, depth, slope, taper, narrowestPin, warnings };
+}
+
+// The inner pins' width on the end line that makes their widest part (at
+// the bottom of the joint) the chisel's width, rounded up to 0.1 mm.  (Never
+// less than nothing: with a wide chisel or shallow joint the pins can come
+// to a point.)
+export function pinWidthForChisel(design) {
+    const width = design.layout.chisel - (2 * jointTaper(design));
+    return Math.max(0, Math.ceil((width - EPSILON) / EDIT_STEP) * EDIT_STEP);
+}
+
+// ---------------------------------------------------------------------------
+// Editing by hand (custom layouts)
+// ---------------------------------------------------------------------------
+
+// The design switched to a custom layout, starting from its current widths
+export function toCustom(design) {
+    const elements = layoutElements(design).map((e) => ({ kind: e.kind, width: e.width, locked: e.locked }));
+    return { ...design, layout: { ...design.layout, mode: 'custom', elements } };
+}
+
+// The index of the element that mirrors element i about the centre
+export function mirrorIndex(count, i) {
+    return (count - 1) - i;
+}
+
+// Applies a change of delta (multiplied by each element's coefficient) to
+// the widths, limiting delta so that no width goes below zero.  changes is
+// a Map from element index to coefficient.  Returns the new widths.
+function applyLimited(widths, changes, delta) {
+    let lo = -Infinity;
+    let hi = Infinity;
+    for (const [i, c] of changes) {
+        if (Math.abs(c) < EPSILON) {
+            continue;
+        }
+        // widths[i] + c × delta >= 0
+        const limit = -widths[i] / c;
+        if (c > 0) {
+            lo = Math.max(lo, limit);
+        }
+        else {
+            hi = Math.min(hi, limit);
+        }
+    }
+    const d = Math.min(hi, Math.max(lo, delta));
+    const result = widths.slice();
+    for (const [i, c] of changes) {
+        result[i] = Math.max(0, result[i] + (c * d));
+    }
+    return result;
+}
+
+function addChange(changes, i, c) {
+    changes.set(i, (changes.get(i) || 0) + c);
+}
+
+// Moves the boundary between elements index and index + 1 to a new
+// position (mm from the top edge), resizing those two elements (and, if
+// symmetric, the mirror image of the boundary the other way).  Locked
+// elements don't change: if one would, nothing moves.  Returns the new
+// elements.
+export function moveBoundary(elements, index, position, symmetric) {
+    const n = elements.length;
+    const widths = elements.map((e) => e.width);
+    const current = widths.slice(0, index + 1).reduce((a, b) => (a + b), 0);
+    const delta = roundTo(position, EDIT_STEP) - current;
+    const changes = new Map();
+    addChange(changes, index, 1);
+    addChange(changes, index + 1, -1);
+    if (symmetric) {
+        // The mirror boundary is between the mirrors of the two elements; it
+        // moves the opposite way, so each mirror element changes as its original
+        addChange(changes, mirrorIndex(n, index), 1);
+        addChange(changes, mirrorIndex(n, index + 1), -1);
+    }
+    for (const [i, c] of changes) {
+        if ((Math.abs(c) > EPSILON) && elements[i].locked) {
+            return elements.map((e) => ({ ...e }));
+        }
+    }
+    const result = applyLimited(widths, changes, delta);
+    return elements.map((e, i) => ({ ...e, width: result[i] }));
+}
+
+// Sets an element's width (and, if symmetric, its mirror's), taking the
+// difference from (or giving it to) the other unlocked tails equally, or,
+// if there are none, the other unlocked pins.  If there's no room for the
+// whole change, it goes as far as it can.  Returns the new elements.
+export function setElementWidth(elements, index, width, symmetric) {
+    const n = elements.length;
+    const widths = elements.map((e) => e.width);
+    const targets = new Set([index]);
+    if (symmetric) {
+        targets.add(mirrorIndex(n, index));
+    }
+    const pick = (kind) => elements
+        .map((e, i) => i)
+        .filter((i) => ((elements[i].kind === kind) && (!elements[i].locked) && (!targets.has(i))));
+    let others = pick('tail');
+    if (others.length === 0) {
+        others = pick('pin');
+    }
+    if (others.length === 0) {
+        return elements.map((e) => ({ ...e }));
+    }
+    const delta = roundTo(Math.max(0, width), EDIT_STEP) - widths[index];
+    const changes = new Map();
+    for (const t of targets) {
+        addChange(changes, t, 1);
+    }
+    for (const o of others) {
+        addChange(changes, o, -targets.size / others.length);
+    }
+    const result = applyLimited(widths, changes, delta);
+    return elements.map((e, i) => ({ ...e, width: result[i] }));
+}
+
+// Locks or unlocks an element (and its mirror, if symmetric)
+export function setElementLocked(elements, index, locked, symmetric) {
+    const n = elements.length;
+    return elements.map((e, i) => {
+        if ((i === index) || (symmetric && (i === mirrorIndex(n, index)))) {
+            return { ...e, locked };
+        }
+        return { ...e };
+    });
+}

@@ -33,6 +33,48 @@ The site is hosted statically, so everything runs in the browser: designs
 are never uploaded, and saving is by downloading a file (and, later,
 autosave in the browser's local storage).
 
+## The design and the layout
+
+**Chosen:** the design is one plain JSON object (`src/dt_model.js`; format
+in [file-format.md](file-format.md)): what is saved, autosaved and kept
+for undo.  Everything else (views, exports) is worked out from it, never
+stored.  Every design passes through `normaliseDesign()`, which fills in
+defaults and replaces invalid values, so the rest of the code can trust
+it.
+
+A layout is a list of the widths of the pins and tails along the **end
+line** (where the end of the tail board meets the pin board), from the top
+edge to the bottom edge.  Along that line the pins and tails exactly fill
+the board's width, so a layout is just a list of numbers, and every
+sloping side's position elsewhere follows from the joint's depth and slope
+("taper" = depth × slope).
+
+The layout modes (`src/dt_layout.js`) are generators of that list:
+**equal** (equal tails, all pins `pinWidth`), **ends** (the edge pins or
+edge tails `edgeWidth`), **progression** (each tail `progression` per cent
+wider or narrower than the one outside it, symmetrically) and **custom**
+(the list itself, edited by dragging a boundary or typing a width, with
+locks, and kept symmetrical if wanted).  Switching to custom starts from
+the current widths, so any generated layout can be fine-tuned.
+
+**Fitting the pins to a chisel:** the waste between the tails is chopped
+out at the bottom of the joint, where each pin is widest (`pinWidth` + 2 ×
+taper).  "Fit pins to chisel" sets the inner pins so that this is the
+chisel's width (the pins may then come to a point on the end line), and a
+warning is shown when any inner pin's widest part is narrower than the
+chisel.
+
+**Alternatives:** storing positions of boundaries (equivalent, but widths
+are what woodworkers think in and what the strip shows); measuring at the
+tail baseline (where the pins are widest; but there the pins and tails
+don't fill the width exactly, as the edge elements only taper on one
+side).
+
+**What follows:** later features (houndstooth depths, square sides, locks)
+are properties of the elements; marking-out positions on the other lines
+(tail baseline, inside face) are the end-line positions moved by the
+taper.
+
 ## Internationalisation
 
 **Chosen:** every piece of text the application shows is a key in a table
