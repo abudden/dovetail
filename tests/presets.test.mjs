@@ -56,7 +56,8 @@ test('mitred and offset edges are 8 mm, or 6 mm on a narrow board', () => {
         assert.equal(mitred.edges.bottom.mitreWidth, expected, `mitre at ${width} mm`);
         assert.equal(applyPreset(boards(width), 'offsetEdges').edges.top.offset, expected, `offset at ${width} mm`);
     }
-    // ... and a new design's mitre is 8 mm
+    // ... and a new design's mitre and offset are 8 mm
     assert.equal(defaultDesign().edges.top.mitreWidth, 8);
+    assert.equal(defaultDesign().edges.top.offset, 8);
 });
 

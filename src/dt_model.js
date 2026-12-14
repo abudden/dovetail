@@ -107,7 +107,7 @@ function defaultEdge() {
         // edges preset uses the same, or 6 mm on a narrow board)
         mitreWidth: 8,
         offsetBoard: 'tail',
-        offset: 6,
+        offset: 8,
     };
 }
 
