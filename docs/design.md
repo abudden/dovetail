@@ -899,6 +899,44 @@ every rule (harder to follow, and still beaten by a site's more specific
 element that a site might style (e.g. `textarea`, `fieldset`) join the
 reset in `dt_styles.js`.
 
+## Opening designs in Nodus Draw
+
+**What was chosen:** Nodus Draw opens design files (`.dovetail.json`, and
+any `.json` whose `format` is `"dovetail-designer"`) by running this
+application's own code: it depends on this repository as an npm package,
+pinned to a commit, and calls only `src/dt_nodus.js` (the package's one
+entry point, `dovetail-designer/nodus`):
+
+* `isDesignFile(text)`: whether the text is a design file (only `format`
+  is looked at, so that a newer version's file is recognised, then
+  refused);
+* `designToNodusSvg(text)`: `parseDesign()` then `nodusSvg()`, so a design
+  opens in Nodus exactly as its Nodus SVG export would (the same checks,
+  defaults and migrations as File > Open here, and the same drawing);
+* `DesignFileError` (its `key`: `file.error.notDesign` or
+  `file.error.newer`), `DESIGN_FORMAT` and `DESIGN_VERSION`.
+
+The rest of `src/` can change freely as long as these keep their shape: a
+new file version, or a better drawing, reaches Nodus when it updates the
+commit it is pinned to.  `tests/nodus.test.mjs` checks that a design file
+is drawn exactly as the export draws the design.
+
+The licence is unchanged (GPL-3.0-only, `package.json`'s `license`): the
+owner wrote both applications and uses this code in Nodus as its author.
+
+**Alternatives:** Nodus reading the JSON itself (a second implementation of
+the layout and the drawing, which would drift from this one); a copy of
+these modules in Nodus updated by a script (every update a copy and a
+commit there, and no version seen by its build); Nodus importing the
+modules by their paths in `src/` (any reorganisation here would break it).
+
+**What follows:** the top-level `package.json` is only for Nodus: the
+build and the tests use `tools/package.json`.  Its `"type": "module"`
+says what the `src/` modules already are.  `dt_nodus.js` keeps no browser
+dependencies, nor do the modules it imports (they run in Nodus's command
+line and tests under Node.js); changing what it exports is a change for
+Nodus too.
+
 ## Testing
 
 Unit tests (`node --test`) for everything without browser dependencies,
