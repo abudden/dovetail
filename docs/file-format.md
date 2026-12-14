@@ -129,10 +129,10 @@ their widest, and together they exactly fill the board's width.
 | `lid` | A lid to be sawn off the box (added in version 1; if missing: none) | |
 | `lid.enabled` | Whether there is one | `true` / `false` |
 | `lid.kerf` | Width of the saw cut, with any allowance for cleaning up: the cut pin is this much wider | 0 to 20 |
-| `lid.balance` | `whole`: laid out over the whole width (the box shut), with the cut pin wider; `parts`: the lid and the body each laid out on its own, with half pins at the cut (and at the edges) | |
-| `lid.pin` | `whole`: which inner pin the cut goes through, from the top edge (1 = the first after the edge pin) | 1 to 100 |
+| `lid.balance` | `whole`: laid out over the whole width (the box shut), with the cut pin (or tail) wider; `parts`: the lid and the body each laid out on its own, ending at the cut as at the edges (half pins, or tails) | |
+| `lid.pin` | `whole`: which inner pin the cut goes through, from the top edge (1 = the first after the edge pin); with tails at the edges (`layout.edges` `tails`), which inner tail | 1 to 100 |
 | `lid.height` | `parts`: from the top edge to the middle of the cut | 1 to the board's width |
-| `lid.tails` | `parts`: how many of the tails are in the lid (the rest are in the body) | 1 to the number of tails less 1 |
+| `lid.tails` | `parts`: how many of the tails are in the lid (the rest are in the body); with tails at the edges, not counting the tail the cut goes through, which is shared | 1 to the number of tails less 1 (less 2 with tails at the edges, and there are then at least 3 tails) |
 | `box` | The shape of the box (added in version 1; if missing: a square box with upright boards) | |
 | `box.corner` | How the corner's angle in plan is given: `sides` (a regular box with that many sides) or `angle` | |
 | `box.sides` | `sides`: the number of sides (4: a square corner; 6: 120°) | 3 to 12 |

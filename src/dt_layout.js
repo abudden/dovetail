@@ -101,31 +101,41 @@ export function layoutSpan(design) {
     return { start, end, width: end - start };
 }
 
-// The index of the pin the lid's saw cut goes through, among elements
-// (null if there's no lid, or no such pin).  Laid out as a whole, it's
-// the lid.pin'th inner pin from the top; with the lid and body laid out on
-// their own, it's the pin between them.
-export function cutPinIndex(design, elements) {
+// What a lid's saw cut goes through: the kind of element at the edges (a
+// pin, with half pins at the edges; a tail, with tails at the edges), so
+// that the lid and the body each end as the box does at its edges
+export function cutKind(design) {
+    return (design.layout.edges === 'tails') ? 'tail' : 'pin';
+}
+
+// The index of the element the lid's saw cut goes through, among elements
+// (null if there's no lid, or no such element).  Laid out as a whole, it's
+// the lid.pin'th inner element of its kind (cutKind()) from the top; with
+// the lid and body laid out on their own, it's the one between them (the
+// lid has lid.tails tails besides any cut tail, so either way it is
+// 2 × lid.tails from the top).
+export function cutIndex(design, elements) {
     const lid = design.lid;
     if (!lid.enabled) {
         return null;
     }
+    const kind = cutKind(design);
     const n = elements.length;
     let index;
     if (lid.balance === 'parts') {
         index = 2 * lid.tails;
     }
     else {
-        // The inner pins (not at the edges), from the top
+        // The inner elements of the kind (not at the edges), from the top
         const inner = [];
         for (let i = 1; i < (n - 1); i++) {
-            if (elements[i].kind === 'pin') {
+            if (elements[i].kind === kind) {
                 inner.push(i);
             }
         }
         index = (lid.pin <= inner.length) ? inner[lid.pin - 1] : null;
     }
-    if ((index === null) || (index <= 0) || (index >= (n - 1)) || (elements[index].kind !== 'pin')) {
+    if ((index === null) || (index <= 0) || (index >= (n - 1)) || (elements[index].kind !== kind)) {
         return null;
     }
     return index;
@@ -141,22 +151,34 @@ export function generateElements(design) {
     }
     if (lid.balance === 'parts') {
         // The lid (from the top of the span to the cut) and the body (from
-        // the cut to the bottom), each laid out on its own with half pins
-        // at both ends; the pins either side of the cut, with the kerf
-        // between them, make the cut pin
+        // the cut to the bottom), each laid out on its own with the edges'
+        // kind of element at both ends; the two either side of the cut,
+        // with the kerf between them, make the cut pin (or tail).  With
+        // tails at the edges, the cut tail is one of the tails, shared
+        // between the lid's row and the body's.
         const lidWidth = (lid.height - span.start) - (lid.kerf / 2);
         const bodyWidth = (span.end - lid.height) - (lid.kerf / 2);
-        const top = generateRow(design, lidWidth, lid.tails);
-        const bottom = generateRow(design, bodyWidth, design.layout.tails - lid.tails);
-        const cut = { kind: 'pin', width: top[top.length - 1].width + lid.kerf + bottom[0].width, locked: false };
+        const tailsAtEdges = (cutKind(design) === 'tail');
+        const lidCount = tailsAtEdges ? (lid.tails + 1) : lid.tails;
+        const bodyCount = design.layout.tails - lid.tails;
+        // (Each row needs a tail; with tails at the edges, the body's needs
+        // two, the cut tail and the one at the bottom edge)
+        if ((lidCount < 1) || (bodyCount < (tailsAtEdges ? 2 : 1))) {
+            // No room for the cut: laid out as if there were no lid
+            // (layoutFor warns)
+            return generateRow(design, span.width, design.layout.tails);
+        }
+        const top = generateRow(design, lidWidth, lidCount);
+        const bottom = generateRow(design, bodyWidth, bodyCount);
+        const cut = { kind: cutKind(design), width: top[top.length - 1].width + lid.kerf + bottom[0].width, locked: false };
         return top.slice(0, -1).concat([cut]).concat(bottom.slice(1));
     }
     // The whole width laid out less the kerf, which is then added to the
     // cut pin (so that, once sawn, its halves are like the others)
     const elements = generateRow(design, span.width - lid.kerf, design.layout.tails);
-    const index = cutPinIndex(design, elements);
+    const index = cutIndex(design, elements);
     if (index === null) {
-        // No such pin: laid out as if there were no lid (layoutFor warns)
+        // No such pin (or tail): laid out as if there were no lid (layoutFor warns)
         return generateRow(design, span.width, design.layout.tails);
     }
     elements[index].width += lid.kerf;
@@ -340,18 +362,29 @@ export function layoutFor(design) {
     else if (noRoomForInlay) {
         warnings.push({ key: 'layout.warning.inlay', params: { inlay } });
     }
-    // The lid's saw cut, in the middle of its pin
+    // The lid's saw cut, in the middle of its pin (or tail)
     let cut = null;
     if (design.lid.enabled) {
-        const index = cutPinIndex(design, elements);
+        const index = cutIndex(design, elements);
+        const tail = (cutKind(design) === 'tail');
         if (index === null) {
-            warnings.push({ key: 'layout.warning.noCutPin', params: {} });
+            warnings.push({ key: (tail ? 'layout.warning.noCutTail' : 'layout.warning.noCutPin'), params: {} });
         }
         else {
             const e = elements[index];
-            cut = { index, centre: (e.start + e.end) / 2, kerf: design.lid.kerf };
+            const kerf = design.lid.kerf;
+            // In the middle of it; with the lid and body laid out on their
+            // own, at the lid's height (the halves either side of the cut
+            // may differ: with tails at the edges, a lid with only one tail
+            // besides the cut tail shares its width between the two), kept
+            // within the element
+            let centre = (e.start + e.end) / 2;
+            if (design.lid.balance === 'parts') {
+                centre = Math.min(Math.max(design.lid.height, e.start + (kerf / 2)), e.end - (kerf / 2));
+            }
+            cut = { index, centre, kerf };
             if (e.width < design.lid.kerf) {
-                warnings.push({ key: 'layout.warning.kerf', params: { width: e.width, kerf: design.lid.kerf } });
+                warnings.push({ key: (tail ? 'layout.warning.kerfTail' : 'layout.warning.kerf'), params: { width: e.width, kerf: design.lid.kerf } });
             }
         }
     }

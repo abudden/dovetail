@@ -85,7 +85,7 @@ export default {
     // A lid to be sawn off
     'lid.title': 'Lid',
     'lid.enabled': 'Saw off a lid',
-    'lid.enabledHint': 'Make the box in one and saw the lid off: the saw cut goes through a pin, made wider to allow for it',
+    'lid.enabledHint': 'Make the box in one and saw the lid off: the saw cut goes through a pin (or a tail, with tails at the edges), made wider to allow for it',
     'lid.kerf': 'Saw kerf',
     'lid.kerfHint': 'The width of the saw cut, with anything allowed for cleaning up',
     'lid.balance': 'Spacing',
@@ -94,9 +94,12 @@ export default {
     'lid.balance.parts': 'Lid and body',
     'lid.pin': 'Cut through pin',
     'lid.pinHint': 'Which pin the saw cut goes through, counting from the top edge (not the half pin at the edge)',
+    'lid.tail': 'Cut through tail',
+    'lid.tailHint': 'Which tail the saw cut goes through, counting from the top edge (not the tail at the edge)',
     'lid.height': 'Lid height',
     'lid.heightHint': 'From the top edge to the middle of the saw cut',
     'lid.tails': 'Tails in the lid',
+    'lid.tailsHint': 'How many of the tails are in the lid (with tails at the edges, not counting the tail the saw cut goes through)',
 
     // The Boards tab
     'boards.name': 'Name',
@@ -377,6 +380,8 @@ export default {
     // Problems with a layout
     'layout.warning.chisel': 'The narrowest pin is {width} mm at its widest: narrower than your {chisel} mm chisel',
     'layout.warning.noCutPin': 'There isn\'t a pin there for the lid\'s saw cut',
+    'layout.warning.noCutTail': 'There isn\'t a tail there for the lid\'s saw cut',
+    'layout.warning.kerfTail': 'The tail the lid is sawn through is {width} mm: narrower than the {kerf} mm saw cut',
     'layout.warning.kerf': 'The pin the lid is sawn through is {width} mm: narrower than the {kerf} mm saw cut',
     'layout.warning.noRoom': 'There isn\'t room for these pins: some tails come to nothing',
     'layout.warning.inlay': 'There isn\'t room for the {inlay} mm inlay: some tails come to nothing inside it',

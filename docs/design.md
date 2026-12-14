@@ -240,6 +240,18 @@ pins at their edges), and the half pins either side of the cut, with the
 kerf, make the cut pin.  The saw cut is drawn in the 2D view and the strip,
 and taken out of the solids, so the 3D view shows the lid sawn off.
 
+With tails at the edges (issue 19), the cut goes through a tail instead,
+so that the lid and the body each end as the box does at its edges
+(`cutKind()` in `dt_layout.js`).  Balanced over the whole box, `lid.pin`
+then counts the inner tails; balanced in parts, the lid and the body are
+each laid out with tails at their edges, the cut tail being made of the
+lid's last tail, the kerf and the body's first (so the box has
+`lid.tails` tails in the lid, the cut tail, and the rest in the body).
+The two halves of the cut tail can differ (a lid with one tail besides the
+cut one shares its width between the two), so in parts the cut is placed
+at the lid's height rather than in the middle of its element.  Before
+this, balancing in parts forced half pins at the edges.
+
 **Alternatives:** an edge both mitred and offset (rare; would complicate
 the corner); a lid in a custom layout chosen by tapping a pin (the pin
 number does the same job, and works in every mode).
