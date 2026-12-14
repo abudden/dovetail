@@ -294,18 +294,28 @@ export class PresetBar {
             b.addEventListener('click', () => choose(p.name));
             return b;
         });
-        this.key = null;
     }
 
-    // Draws the thumbnails for the current boards (only when they change)
+    // Draws the thumbnails for the current design.  Each is drawn from the
+    // design its preset would make, and redrawn only when that changes
+    // (drawing is the slow part; making the designs is quick).  The key
+    // used to be the boards alone, but the presets keep more than the
+    // boards (the chisel, the box's shape), so the thumbnails could be left
+    // showing a box that had since changed (issue 46).
     sync(design) {
-        const key = JSON.stringify(design.boards);
-        if (key === this.key) {
-            return;
-        }
-        this.key = key;
+        // The pictures show the layout, so always for a square, upright
+        // corner: a splayed or angled corner's faces are drawn in their true
+        // shapes, which the thumbnails' fixed frame would cut off
+        const square = cloneDesign(design);
+        square.box = defaultDesign().box;
         for (const b of this.buttons) {
-            b.querySelector('.dt-preset-picture').innerHTML = thumbnailSvg(applyPreset(design, b.dataset.preset), 96, 52);
+            const preset = applyPreset(square, b.dataset.preset);
+            const key = JSON.stringify(preset);
+            if (b.dataset.key === key) {
+                continue;
+            }
+            b.dataset.key = key;
+            b.querySelector('.dt-preset-picture').innerHTML = thumbnailSvg(preset, 96, 52);
         }
     }
 }

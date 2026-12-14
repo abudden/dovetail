@@ -597,6 +597,16 @@ test('presets change the layout but keep the boards', { skip }, async () => {
     assert.equal(fine.layout.mode, 'ends');
     // The fine pins are as narrow as the chisel allows, so no warning
     assert.ok(await page.locator('.dt-status').isHidden());
+    // The thumbnails are always of a square, upright corner, and follow
+    // every change that alters them, not only the boards' (issue 46: a box
+    // splayed and then upright again left them splayed)
+    const pictures = () => page.locator('.dt-preset-picture').evaluateAll((all) => all.map((p) => p.innerHTML));
+    const before = await pictures();
+    await page.evaluate(() => window.dovetailDesigner.change((d) => { d.box.splay = 'both'; }));
+    assert.deepEqual(await pictures(), before);
+    await page.evaluate(() => window.dovetailDesigner.change((d) => { d.layout.chisel = 12; }));
+    assert.notDeepEqual(await pictures(), before);
+    await page.evaluate(() => window.dovetailDesigner.change((d) => { d.layout.chisel = 6; d.box.splay = 'none'; }));
     assert.deepEqual(errors, []);
     await page.close();
 });

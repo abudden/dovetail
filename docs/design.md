@@ -256,7 +256,11 @@ The current design is also saved in the browser's local storage
 page is opened; if it can't be read (e.g. it was saved by a newer version)
 a new design is started.  New can be undone, so it doesn't ask.  Presets
 change the joint and the layout but keep the boards; their thumbnails are
-drawn from the same geometry as the 2D view, for the current boards.
+drawn from the same geometry as the 2D view, for the current boards.  Each
+thumbnail is the design its preset would make, always with a square,
+upright corner (an angled or splayed corner's faces, in their true shapes,
+don't fit the thumbnail's frame), and is redrawn whenever that design
+changes, not only the boards (issue 46).
 
 **Alternatives:** the File System Access API (not in all browsers); keeping
 several designs in the browser (possible later: the plan's priority was
