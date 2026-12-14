@@ -178,6 +178,14 @@ what is at the edges) while the layout is custom goes back to the last
 generated mode, as otherwise the change would seem to do nothing.  Dragging
 a boundary or typing an element's width makes the layout custom.
 
+Each setting's label runs to its box with a dotted leader (issue 36,
+option D of four mocked up: the others put the box just after its label,
+lined the boxes up close to the labels, or put the label above the box),
+so the gap a wide column leaves between them doesn't hide which box is
+whose.  Tick boxes and rows of buttons have none.  The Boards tab is shown
+when the page loads and after New, as its sizes come first; Reset to
+defaults stays on the tab it's used from.
+
 Selection (a pin or tail, by index) belongs to the application, not the
 design: it is shared by the view (tap a shape) and the strip, and cleared
 if the element no longer exists.

@@ -467,10 +467,13 @@ export class App {
     }
 
     // A new design (it can be undone, so nothing is lost)
+    // (A new design starts on the Boards tab, as the page does: its sizes
+    // come first.  Reset to defaults, below, stays on the tab it's used from.)
     newDesign() {
         this.selected = null;
         this.setDesign(defaultDesign());
         this.refitViews();
+        this.panels.select('boards');
     }
 
     // Every setting back to its default (issue 29), keeping the design's
