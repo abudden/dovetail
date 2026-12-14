@@ -286,6 +286,26 @@ test('tapping a pin in the view selects it', { skip }, async () => {
     await page.close();
 });
 
+test('clicking a board\'s thickness on the drawing shows it on the Boards tab (issue 16)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    // Both thicknesses on both edge views
+    assert.equal(await page.locator('.dt-svg .dt-thickness').count(), 4);
+    await page.locator('.dt-svg .dt-thickness[data-field="boards.pinThickness"][data-edge="bottom"] text').click();
+    // The Boards tab, with the field focused and ready to type over
+    assert.equal(await page.locator('.dt-tab[data-tab="boards"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'dt-field-boards-pinThickness');
+    await page.keyboard.type('15');
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.design.boards.pinThickness), 15);
+    // ... and the drawing shows the new thickness; nothing was selected
+    assert.match(await page.locator('.dt-svg .dt-thickness[data-field="boards.pinThickness"]').first().textContent(), /15\.0/);
+    assert.equal(await page.evaluate(() => window.dovetailDesigner.selected), null);
+    // Hidden with the other dimensions
+    await page.evaluate(() => window.dovetailDesigner.buttons.dimensions.click());
+    assert.equal(await page.locator('.dt-svg .dt-thickness').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('presets change the layout but keep the boards', { skip }, async () => {
     const { page, errors } = await openPage(false);
     await page.locator('.dt-preset', { hasText: 'Tails at edges' }).click();

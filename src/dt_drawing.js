@@ -58,13 +58,16 @@ function rect(x0, y0, x1, y1) {
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 }
 
-// The drawing of a design: { shapes, lines, labels, dimensions, bounds, layout }
+// The drawing of a design: { shapes, lines, labels, dimensions, thicknesses, bounds, layout }
 //   lines       [{ points, style }]: 'fold' is the joint line
 //   labels      [{ key, x, y, anchor }]: text (keys of the string tables)
 //               at a point, anchored 'start' (text to the right of it),
 //               'middle' or 'end'
 //   dimensions  positions along the end line, for marking out:
 //               { y, x0, x1, ticks: [x] } (ticks between the edges)
+//   thicknesses the boards' thicknesses, dimensioned in each edge view:
+//               [{ key, value, from, to, out, edge }] (see below); the view
+//               lets the user click one to change it on the Boards tab
 //   bounds      { minX, minY, maxX, maxY } of everything drawn
 //   layout      the worked-out layout (dt_layout.js)
 //   double      true for double (inlay) dovetails, which are shown in
@@ -174,6 +177,8 @@ export function drawingFor(design) {
     const edgeShown = 3 * Math.max(tailThickness, pinThickness);
     const facesLeft = Math.min(...shapes.map((s) => Math.min(...s.points.map(([x]) => x))));
     const edgeViews = {};
+    // The boards' thickness dimensions, in both edge views
+    const thicknesses = [];
     for (const side of ['top', 'bottom']) {
         const index = (side === 'top') ? 0 : last;
         const view = [];
@@ -197,18 +202,50 @@ export function drawingFor(design) {
         if ((inlay > 0) && (element.kind === 'tail') && (design.edges[side].treatment === 'plain') && (design.joint.style !== 'secretMitre')) {
             view.push({ board: 'inlay', surface: 'face', view: 'edge', edge: side, element: null, points: rect(tailThickness - inlay, shape.endLine, tailThickness, pinThickness) });
         }
+        // The boards' thicknesses (issue 16), measured at the outer corner
+        // (0, 0): the tail board's across its end, above the view; the pin
+        // board's across its end, on the outer side of the view.  Each is
+        // { key (the Boards tab's field, which is also its name), value,
+        // from, to (the points measured between), out (the unit direction,
+        // away from the view, in which the dimension line stands off) }.
+        // In an angled box the boards meet at an angle, so the ends seen
+        // here are cut at that angle; the value is still the board's
+        // thickness.
+        const measures = [
+            { key: 'boards.tailThickness', value: tailThickness, from: [0, 0], to: [tailThickness, 0], out: [0, -1] },
+            { key: 'boards.pinThickness', value: pinThickness, from: [0, 0], to: [0, pinThickness], out: [-1, 0] },
+        ];
         // The edge's true shape, seen from above; the bottom mirrored
+        const mirror = (side === 'bottom') ? -1 : 1;
+        const toEdge = (point) => {
+            const [x, y] = mapPoint(maps.edge, point);
+            return [(mirror * x), y];
+        };
         for (const v of view) {
-            v.points = v.points.map((point) => mapPoint(maps.edge, point));
+            v.points = v.points.map(toEdge);
             if (side === 'bottom') {
-                v.points = v.points.map(([x, y]) => [-x, y]).reverse();
+                // (Mirroring turns a polygon round: keep them all the same way round)
+                v.points.reverse();
             }
+        }
+        for (const m of measures) {
+            m.from = toEdge(m.from);
+            m.to = toEdge(m.to);
+            // (A direction is mapped like a point: the map is linear)
+            const [dx, dy] = toEdge(m.out);
+            const size = Math.hypot(dx, dy);
+            m.out = [(dx / size), (dy / size)];
         }
         // Beside the faces
         const xs = view.flatMap((v) => v.points.map(([x]) => x));
         const shift = (side === 'top') ? ((facesLeft - gap) - Math.max(...xs)) : ((facesRight + gap) - Math.min(...xs));
         for (const v of view) {
             v.points = v.points.map(([x, y]) => [x + shift, y]);
+        }
+        for (const m of measures) {
+            m.from = [(m.from[0] + shift), m.from[1]];
+            m.to = [(m.to[0] + shift), m.to[1]];
+            thicknesses.push({ ...m, edge: side });
         }
         shapes.push(...view);
         const moved = view.flatMap((v) => v.points);
@@ -258,7 +295,7 @@ export function drawingFor(design) {
             maxY = Math.max(maxY, y);
         }
     }
-    return { shapes, lines, labels, dimensions, bounds: { minX, minY, maxX, maxY }, layout, double: design.double.enabled };
+    return { shapes, lines, labels, dimensions, thicknesses, bounds: { minX, minY, maxX, maxY }, layout, double: design.double.enabled };
 }
 
 // The area of a polygon (positive whichever way round it goes): used by the tests

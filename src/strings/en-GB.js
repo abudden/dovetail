@@ -183,7 +183,7 @@ export default {
     'help.title': 'Help',
     'help.close': 'Close the help (Esc)',
     'help.start': 'Getting started',
-    'help.start.p1': 'The drawing shows one corner of the box opened out flat: the pin board\'s outside face above, the tail board\'s below, folded along the end line (dashed), where the two boards meet at the outside of the corner.  Beside it is the top edge of the corner, as seen from above.',
+    'help.start.p1': 'The drawing shows one corner of the box opened out flat: the pin board\'s outside face above, the tail board\'s below, folded along the end line (dashed), where the two boards meet at the outside of the corner.  Either side of it are the top and bottom edges of the corner, as seen from above and below, with the boards\' thicknesses: click a thickness to change it.',
     'help.start.h1': '1. The boards',
     'help.start.p2': 'In the Boards tab, give the width of the boards (across the joint) and the thickness of each.  The tail board has the tails, and the pin board the pins: in a drawer, the sides usually have the tails and the front the pins.  The lengths of the boards are only needed for the whole box in 3D.',
     'help.start.h2': '2. The joint',
@@ -344,11 +344,12 @@ export default {
     'preset.progression.hint': 'Tails growing towards the centre',
 
     // The 2D view
-    'view.description': 'The joint: the outside faces of the pin board and the tail board, opened out along the joint line, and the top edge of the corner',
+    'view.description': 'The joint: the outside faces of the pin board and the tail board, opened out along the joint line, with the top and bottom edges of the corner beside them',
     'view.pinBoard': 'Pin board (outside face)',
     'view.tailBoard': 'Tail board (outside face)',
     'view.topEdge': 'Top edge',
     'view.bottomEdge': 'Bottom edge',
+    'view.changeThickness': '{name}: click to change it',
 
     // The 3D view
     'view3d.description': 'The boards in 3D',
