@@ -81,6 +81,8 @@ export class View2D {
         // Called with a Boards tab field's key (e.g. 'boards.tailThickness')
         // when the user taps a thickness dimension
         this.onEditField = null;
+        // The mouse pointer's last position over the view (pixels), or null
+        this.pointer = null;
         // Where the current tap started, to tell a tap from a pan
         this.tap = null;
         this.listen();
@@ -318,6 +320,26 @@ export class View2D {
         this.render();
     }
 
+    // Moves the view so that the drawing point (cx, cy) is at its centre
+    // (the 3D mouse, dt_spacemouse.js)
+    panTo(cx, cy) {
+        if ((!Number.isFinite(cx)) || (!Number.isFinite(cy))) {
+            return;
+        }
+        this.cx = cx;
+        this.cy = cy;
+        this.fitted = false;
+        this.render();
+    }
+
+    // Zooms to a scale (pixels per mm), about the centre of the view
+    // (the 3D mouse)
+    zoomTo(scale) {
+        if (Number.isFinite(scale) && (scale > 0)) {
+            this.zoomBy(scale / this.scale);
+        }
+    }
+
     // Zooms by a factor, keeping the drawing point under (sx, sy) where it is
     // (by default, the centre of the view)
     zoomBy(factor, sx = null, sy = null) {
@@ -414,6 +436,8 @@ export class View2D {
     }
 
     onPointerMove(e) {
+        // Where the pointer is (for the 3D mouse's zooming towards it)
+        this.pointer = this.localPosition(e);
         if ((!this.drag) || (!this.pointers.has(e.pointerId))) {
             return;
         }

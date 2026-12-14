@@ -19,7 +19,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 * Angled boxes: corners of any angle in plan (or a box of 3 to 12 sides), and boards that lean outwards as in a hopper.
 * Help: a ? button (or the ? key) opens a help panel over the drawing, with topics on getting started, layouts, joints and boxes, the 3D view, exports and keys; on the first visit a welcome card gives the four steps of making a design.
 * Exports (the Export tab): a marking-out list (positions along the board ends, from the top or bottom edge, optionally along the baseline) to copy or download; the full-size drawing with dimensions as a Nodus SVG or a DXF; and the boards as solids in a STEP file (the corner or the whole box), named and coloured, for CAD programs.
-* The 3D view: the boards as solids (one corner, or the whole box), which can be shown apart; rotate, pan and zoom as in the STEP Viewer (SolidWorks-style), and a 3Dconnexion SpaceMouse can be used.
+* The 3D view: the boards as solids (one corner, or the whole box), which can be shown apart; rotate, pan and zoom as in the STEP Viewer (SolidWorks-style), and a 3Dconnexion SpaceMouse can be used (in the 2D view too, to pan and zoom).
 * The controls: the layout strip (drag the boundaries between pins and tails, select one to type its width or lock it), the Boards, Joint and Layout tabs, and presets; undo and redo; saving and opening design files, and the design is remembered by the browser between visits.  When the application fills a wide window, the controls go beside the drawing.
 
 ## How it works
@@ -42,7 +42,7 @@ Being built: see [docs/plan.md](docs/plan.md) for what is planned and the milest
 | `dt_manifold.js` | Loads manifold-3d when the 3D view is first shown |
 | `dt_mode3d.js` | The 3D view in the application: created and updated as needed |
 | `dt_view3d.js`, `dt_controls3d.js` | The 3D view (three.js) and its mouse, touch and keyboard controls (from the STEP Viewer) |
-| `dt_spacemouse.js` | 3Dconnexion SpaceMouse support (from the STEP Viewer) |
+| `dt_spacemouse.js` | 3Dconnexion SpaceMouse support for both views (the 3D view's from the STEP Viewer) |
 | `vendor/` | Third-party code: three.js and manifold-3d (see `src/vendor/README.md`) |
 | `dt_strip.js` | The layout strip: the pins and tails as a bar, dragged, selected and edited |
 | `dt_names.js` | Names of the pins and tails, angles, joint styles and warnings, as shown (no browser dependencies) |

@@ -1,12 +1,21 @@
 // dt_spacemouse.js
 //
-// 3Dconnexion SpaceMouse (3D mouse) support for the 3D view, from the STEP
-// Viewer's sv_spacemouse.js (same author).  It uses 3Dconnexion's
+// 3Dconnexion SpaceMouse (3D mouse) support for the 2D and 3D views; the
+// 3D view's from the STEP Viewer's sv_spacemouse.js (same author).  It
+// uses 3Dconnexion's
 // 3DconnexionJS library (loaded from the jsDelivr CDN, not part of this
 // site), which talks to 3Dconnexion's driver (3DxWare 10, Windows and macOS
 // only).  The driver's "navigation library" does the navigation: it asks
 // for the camera, the model's extents etc. through the get...() methods
 // below, and moves the camera through the set...() methods.
+//
+// The library is given one navigation model (NavigationModel), which
+// passes each of these calls on to the view that is shown: Navigation3D
+// for the 3D view's camera, Navigation2D for the 2D view (issue 18), which
+// it presents as a camera looking straight at the drawing that can pan and
+// zoom but not turn.  The library watches the focus of one element to know
+// whether the application is in use: that is the application's root
+// element, which holds both views and takes the focus when either is used.
 //
 // Connecting to the driver means the page connecting to a server on the
 // user's own computer, which browsers may ask permission for, so it is
@@ -60,24 +69,49 @@ function loadLibrary() {
     return libraryPromise;
 }
 
-// The navigation model: the object whose methods the navigation library calls
+// The navigation library's calls about the view (the camera, the model,
+// the pivot and hit testing): NavigationModel passes them on to one of
+// the two classes below, Navigation3D or Navigation2D
+const VIEW_METHODS = [
+    'getCoordinateSystem', 'getFrontView', 'getConstructionPlane', 'getFloorPlane', 'getUnitsToMeters',
+    'getViewMatrix', 'setViewMatrix', 'getPerspective', 'getViewRotatable', 'getFov', 'setFov',
+    'getViewFrustum', 'getViewExtents', 'setViewExtents',
+    'getModelExtents', 'getSelectionEmpty', 'getSelectionExtents',
+    'getPivotPosition', 'setPivotPosition', 'setPivotVisible',
+    'setLookFrom', 'setLookDirection', 'setLookAperture', 'setSelectionOnly', 'getLookAt', 'getPointerPosition',
+    'setTransaction', 'onStartMotion', 'onStopMotion', 'setSettingsChanged',
+];
+
+// The navigation model: the object whose methods the navigation library
+// calls.  It handles the connection and the commands itself, and passes
+// the rest on to the view that is shown.
 class NavigationModel {
     // TDx: 3DconnexionJS's _3Dconnexion class
+    // app: { element (the application's root element), mode() ('2d' or
+    //        '3d'), view2d (View2D), viewer (View3D, created when first
+    //        asked for), controls (Controls3D), command(name) }
     constructor(TDx, app, onStatus) {
         this.TDx = TDx;
-        // app: { viewer (View3D), controls (Controls3D), command(name) }
         this.app = app;
-        this.viewer = app.viewer;
         this.onStatus = onStatus;
         this.connected = false;
-        this.pivot = null;
-        this.look = { from: new THREE.Vector3(), direction: new THREE.Vector3(0, 0, -1), aperture: 1, selectionOnly: false };
-        this.pointer = null;
-        const canvas = this.viewer.renderer.domElement;
-        canvas.addEventListener('pointermove', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            this.pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-        });
+        // (The 3D view is only made when it is first needed)
+        this.three = null;
+        this.two = new Navigation2D(app.view2d);
+        for (const name of VIEW_METHODS) {
+            this[name] = (...args) => this.current()[name](...args);
+        }
+    }
+
+    // The navigation for the view that is shown
+    current() {
+        if (this.app.mode() === '2d') {
+            return this.two;
+        }
+        if (!this.three) {
+            this.three = new Navigation3D(this.app);
+        }
+        return this.three;
     }
 
     connect() {
@@ -93,17 +127,45 @@ class NavigationModel {
     // ---- Connection events ----
 
     onConnect() {
-        const canvas = this.viewer.renderer.domElement;
-        if (canvas.tabIndex < 0) {
-            canvas.tabIndex = 0;
-        }
-        this.spaceMouse.create3dmouse(canvas, APP_NAME);
+        // The application's root element: it has the focus whenever either
+        // view is being used (and loses it to a text box, say, when the
+        // 3D mouse then does nothing)
+        this.spaceMouse.create3dmouse(this.app.element, APP_NAME);
     }
 
     on3dmouseCreated() {
         this.connected = true;
         this.onStatus(t('spacemouse.connected'));
         this.exportCommands();
+        this.followFocus();
+    }
+
+    // The library tells the driver the application is in use while its
+    // element (the root) has the focus, and not when that moves on to a
+    // button or a box inside it, say.  The application is in use whenever
+    // the focus is anywhere inside it, so tell the driver that too.
+    // ('focusin' and 'focusout', unlike 'focus' and 'blur', come up from
+    // the elements inside, after the library's own handlers.)
+    followFocus() {
+        if (this.followingFocus) {
+            return;
+        }
+        this.followingFocus = true;
+        const element = this.app.element;
+        const tell = (focus) => {
+            try {
+                this.spaceMouse.update3dcontroller({ focus });
+            }
+            catch (e) {
+                // Not connected any more
+            }
+        };
+        element.addEventListener('focusin', () => tell(true));
+        element.addEventListener('focusout', (e) => {
+            if (!(e.relatedTarget && element.contains(e.relatedTarget))) {
+                tell(false);
+            }
+        });
     }
 
     onDisconnect(reason) {
@@ -133,6 +195,23 @@ class NavigationModel {
         if (id) {
             this.app.command(id);
         }
+    }
+}
+
+// The 3D view's camera
+class Navigation3D {
+    // app: as for NavigationModel
+    constructor(app) {
+        this.app = app;
+        this.viewer = app.viewer;
+        this.pivot = null;
+        this.look = { from: new THREE.Vector3(), direction: new THREE.Vector3(0, 0, -1), aperture: 1, selectionOnly: false };
+        this.pointer = null;
+        const canvas = this.viewer.renderer.domElement;
+        canvas.addEventListener('pointermove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            this.pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        });
     }
 
     // ---- Coordinate system and views ----
@@ -306,6 +385,191 @@ class NavigationModel {
             this.viewer.requestRender();
         }
     }
+
+    onStartMotion() {}
+
+    onStopMotion() {}
+
+    setSettingsChanged() {}
+}
+
+// The 2D view, presented to the navigation library as a camera looking
+// straight at the drawing.  The drawing's point (x, y) (millimetres, y
+// downwards) is the world's (x, -y, 0) (y upwards, as the library
+// expects); the camera is DISTANCE in front of it, looking along -z, and
+// never turns.  Moving the camera pans the view; the library zooms an
+// orthographic camera by changing its extents (the world's width and
+// height that fill the view), which sets the view's scale.
+const DISTANCE = 1000;       // mm from the camera to the drawing
+const FAR = 10000;           // mm to the camera's far plane
+
+class Navigation2D {
+    constructor(view2d) {
+        this.view = view2d;
+        this.look = { from: [0, 0, DISTANCE], direction: [0, 0, -1] };
+    }
+
+    // The view's size, in millimetres of the drawing
+    halfSize() {
+        const { width, height } = this.view.size();
+        return [((width / 2) / this.view.scale), ((height / 2) / this.view.scale)];
+    }
+
+    // ---- Coordinate system and views (as the 3D view's) ----
+
+    getCoordinateSystem() {
+        return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    }
+
+    getFrontView() {
+        return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    }
+
+    getConstructionPlane() {
+        return null;
+    }
+
+    getFloorPlane() {
+        return null;
+    }
+
+    getUnitsToMeters() {
+        return 0.001;
+    }
+
+    // ---- Camera ----
+
+    // The camera's position and orientation (column by column): looking
+    // along -z at the centre of the view
+    getViewMatrix() {
+        return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.view.cx, -this.view.cy, DISTANCE, 1];
+    }
+
+    // Only the camera's position across the drawing is used: it pans the
+    // view (the camera can't turn, and moving it nearer changes nothing in
+    // an orthographic view)
+    setViewMatrix(m) {
+        this.view.panTo(m[12], -m[13]);
+    }
+
+    getPerspective() {
+        return false;
+    }
+
+    getViewRotatable() {
+        return false;
+    }
+
+    getFov() {
+        // (Not used for an orthographic camera, but asked for): the angle
+        // the view would cover from the camera
+        const [, hh] = this.halfSize();
+        return 2 * Math.atan(hh / DISTANCE);
+    }
+
+    setFov() {
+        // The view has no field of view to change
+    }
+
+    getViewFrustum() {
+        const [hw, hh] = this.halfSize();
+        return [(-hw / DISTANCE), (hw / DISTANCE), (-hh / DISTANCE), (hh / DISTANCE), 1, FAR];
+    }
+
+    // [left, bottom, near, right, top, far], from the camera
+    getViewExtents() {
+        const [hw, hh] = this.halfSize();
+        return [-hw, -hh, -FAR, hw, hh, FAR];
+    }
+
+    // Zooms so that the given height (mm) fills the view
+    setViewExtents(extents) {
+        const height = extents[4] - extents[1];
+        if (height > 0) {
+            this.view.zoomTo(this.view.size().height / height);
+        }
+    }
+
+    // ---- Model and selection ----
+
+    // The whole drawing
+    getModelExtents() {
+        const b = this.view.drawing ? this.view.drawing.bounds : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+        return [b.minX, -b.maxY, 0, b.maxX, -b.minY, 0];
+    }
+
+    getSelectionEmpty() {
+        return true;
+    }
+
+    getSelectionExtents() {
+        return this.getModelExtents();
+    }
+
+    // ---- Pivot (the view can't turn, so it's only for completeness) ----
+
+    getPivotPosition() {
+        return [this.view.cx, -this.view.cy, 0];
+    }
+
+    setPivotPosition() {
+        // The view doesn't turn about a pivot
+    }
+
+    setPivotVisible() {
+        // The pivot isn't drawn
+    }
+
+    // ---- Hit testing: everything is on the drawing's plane ----
+
+    setLookFrom(origin) {
+        this.look.from = Array.from(origin);
+    }
+
+    setLookDirection(direction) {
+        this.look.direction = Array.from(direction);
+    }
+
+    setLookAperture() {
+        // A ray hits the plane at a point, whatever its width
+    }
+
+    setSelectionOnly() {
+        // Nothing can be selected for the 3D mouse
+    }
+
+    // Where the ray meets the drawing's plane (null if it doesn't, or
+    // misses the drawing)
+    getLookAt() {
+        const [fx, fy, fz] = this.look.from;
+        const [dx, dy, dz] = this.look.direction;
+        if (Math.abs(dz) < 1e-12) {
+            return null;
+        }
+        const along = -fz / dz;
+        if (along < 0) {
+            return null;
+        }
+        const x = fx + (along * dx);
+        const y = fy + (along * dy);
+        const [minX, minY, , maxX, maxY] = this.getModelExtents();
+        if ((x < minX) || (x > maxX) || (y < minY) || (y > maxY)) {
+            return null;
+        }
+        return [x, y, 0];
+    }
+
+    // The point under the mouse pointer (on the camera's near plane, as
+    // for the 3D view), or the centre of the view
+    getPointerPosition() {
+        const p = this.view.pointer;
+        const [x, y] = p ? this.view.toDrawing(p[0], p[1]) : [this.view.cx, this.view.cy];
+        return [x, -y, (DISTANCE - 1)];
+    }
+
+    // ---- Frames: the view redraws itself after each change ----
+
+    setTransaction() {}
 
     onStartMotion() {}
 
