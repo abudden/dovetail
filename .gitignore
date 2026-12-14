@@ -1,0 +1,9 @@
+# Built from src/ by tools/build.py (when the site is built)
+scripts/
+
+# Development tools
+tools/node_modules/
+tools/package-lock.json
+build/
+
+__pycache__/

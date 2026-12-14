@@ -16,7 +16,9 @@ Dovetail Designer is a tool for laying out dovetails on boxes, cabinets and othe
 
 - **Drawing Units:** everything is done in millimetres.
 
-- Tests should be implemented to ensure correct operation.
+- Tests should be implemented to ensure correct operation.  Run `tools/run_tests.sh` before every pull request: there is no continuous integration.
+
+- **Don't add GitHub Actions workflows** (or anything else that uses GitHub Actions): the owner's Actions allowance is limited.
 
 - If the cloud environment restricts access to a website that would be useful for development, ask for access (and it will usually be granted).
 

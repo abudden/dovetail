@@ -136,8 +136,9 @@ Undo/redo covers every change.
 * Browser tests (Playwright, as the STEP Viewer): page loads, controls
   change the drawing, screenshots of each style, touch gestures, export
   downloads.
-* A GitHub Actions workflow running `tools/run_tests.sh` on every pull
-  request (suggested; not in the STEP Viewer yet).
+* No continuous integration: GitHub Actions is not used (the owner's
+  Actions allowance is limited), so `tools/run_tests.sh` is run by hand
+  before every pull request.
 
 ## 3. User interface
 
@@ -250,7 +251,7 @@ and on the page.
 
 | # | Branch | Contents |
 |---|--------|----------|
-| 0 | `m0-scaffold` | Build tooling (esbuild, `build.py`, `serve.py`, `run_tests.sh`), entry point, i18n, page text and licence notice, `page.nt` processing, `design.md`, README development section, CI workflow |
+| 0 | `m0-scaffold` | Build tooling (esbuild, `build.py`, `serve.py`, `run_tests.sh`), entry point, i18n, page text and licence notice, `page.nt` processing, `design.md`, README development section |
 | 1 | `m1-model-layout` | Document model and layout engine (equal, different ends, progression, custom, fit to chisel) for through dovetails, square corner; unit tests |
 | 2 | `m2-view-2d` | The unfolded-corner 2D view; pan/zoom by mouse and touch; dimension line |
 | 3 | `m3-ui` | Toolbar, tabs, layout strip, presets, undo/redo, autosave, link sharing, full window/screen |

@@ -1,0 +1,11 @@
+{
+  "name": "dovetail-designer-tools",
+  "private": true,
+  "description": "Tools for building and testing Dovetail Designer. esbuild is needed to build scripts/ (tools/build.py installs it); playwright-core is only needed for the browser tests.",
+  "dependencies": {
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}
