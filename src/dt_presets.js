@@ -26,6 +26,13 @@ function tailsFor(width, spacing) {
     return Math.max(1, Math.round(width / spacing));
 }
 
+// The width of a mitred or offset edge for a preset (issue 58 follow-up):
+// 8 mm, or 6 mm on a narrow board (under 80 mm), where 8 mm would take
+// too much of the joint
+function edgeWidth(d) {
+    return (d.boards.width < 80) ? 6 : 8;
+}
+
 // The standard layout, which some presets start from: through dovetails,
 // evenly spaced tails with fairly stout pins
 function standard(d) {
@@ -121,7 +128,8 @@ export const PRESETS = [
     {
         // A mitre at both edges (issue 57), e.g. to hide the grooves for a
         // bottom and a top panel (each mitre covers its groove's distance
-        // from the edge and its width: here a 6 mm groove 4 mm from the edge)
+        // from the edge and its width: here up to a 4 mm groove 4 mm from the
+        // edge, or a narrower one on a narrow board)
         name: 'mitredEdges',
         labelKey: 'preset.mitredEdges',
         hintKey: 'preset.mitredEdges.hint',
@@ -129,7 +137,7 @@ export const PRESETS = [
             standard(d);
             for (const side of ['top', 'bottom']) {
                 d.edges[side].treatment = 'mitre';
-                d.edges[side].mitreWidth = Math.min(10, half(d.boards.width / 4));
+                d.edges[side].mitreWidth = edgeWidth(d);
             }
         },
     },
@@ -145,7 +153,7 @@ export const PRESETS = [
             d.layout.tails = Math.max(2, tailsFor(d.boards.width, 30) + 1);
             d.edges.top.treatment = 'offset';
             d.edges.top.offsetBoard = 'tail';
-            d.edges.top.offset = half(Math.max(3, 0.08 * d.boards.width));
+            d.edges.top.offset = edgeWidth(d);
         },
     },
     {

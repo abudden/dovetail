@@ -48,3 +48,15 @@ test('the houndstooth preset alternates full and short pins, at any width (issue
         });
     }
 });
+
+test('mitred and offset edges are 8 mm, or 6 mm on a narrow board', () => {
+    for (const [width, expected] of [[60, 6], [79, 6], [80, 8], [120, 8], [300, 8]]) {
+        const mitred = applyPreset(boards(width), 'mitredEdges');
+        assert.equal(mitred.edges.top.mitreWidth, expected, `mitre at ${width} mm`);
+        assert.equal(mitred.edges.bottom.mitreWidth, expected, `mitre at ${width} mm`);
+        assert.equal(applyPreset(boards(width), 'offsetEdges').edges.top.offset, expected, `offset at ${width} mm`);
+    }
+    // ... and a new design's mitre is 8 mm
+    assert.equal(defaultDesign().edges.top.mitreWidth, 8);
+});
+

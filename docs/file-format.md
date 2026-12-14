@@ -72,8 +72,8 @@ their widest, and together they exactly fill the board's width.
     "elements": null
   },
   "edges": {
-    "top": { "treatment": "plain", "mitreWidth": 6, "offsetBoard": "tail", "offset": 6 },
-    "bottom": { "treatment": "plain", "mitreWidth": 6, "offsetBoard": "tail", "offset": 6 }
+    "top": { "treatment": "plain", "mitreWidth": 8, "offsetBoard": "tail", "offset": 6 },
+    "bottom": { "treatment": "plain", "mitreWidth": 8, "offsetBoard": "tail", "offset": 6 }
   },
   "lid": {
     "enabled": false,
