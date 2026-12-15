@@ -81,6 +81,19 @@ export function lengthText(mm, units, decimals = 1) {
     return t('length.mm', { value: lengthNumber(mm, units, decimals) });
 }
 
+// (Issue 66) A length the user typed (mm), with its unit, as its box shows
+// it: in millimetres, to as many places as it has, up to the box's
+// decimals, but at least one ("6.35 mm" for a 1/4" chisel, "6.0 mm" for
+// a 6 mm one); in inches, as lengthText
+export function enteredLengthText(mm, units, decimals) {
+    if (units === 'in') {
+        return lengthText(mm, units);
+    }
+    const shown = String(Number(mm.toFixed(decimals)));
+    const places = shown.includes('.') ? (shown.length - shown.indexOf('.') - 1) : 0;
+    return t('length.mm', { value: formatNumber(mm, Math.max(1, places)) });
+}
+
 // The unit's short name, as shown beside a box
 export function unitLabel(units) {
     return (units === 'in') ? t('unit.in') : t('unit.mm');

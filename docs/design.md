@@ -911,6 +911,14 @@ metric and international standards are always the default).
   and the layout strip's editor), the 2D view's dimensions and the strip's
   widths, warnings, the rounding notes, the marking-out list, and the
   exported drawings' description and dimensions.
+- **Decimal places in millimetres:** lengths worked out (a pin's width, a
+  dimension) are shown to one place, so that 6.1 isn't shown as 6.10.  A
+  length the user typed (the narrowest chisel, the inlay, the lid's saw
+  kerf) is shown in a warning as its box shows it, with as many places as
+  it has, up to the box's (three for the chisel, two for the others), and
+  at least one: so a 1/4" chisel typed in a millimetre box is 6.35 mm, not
+  6.4 mm (issue 66).  *Alternative:* always two or three places (6.10 mm
+  for a pin worked out to 6.1, which reads as more precise than it is).
 - **The exported drawings' geometry stays in millimetres**: the SVG because
   Nodus Draw works in millimetres (an inch design's dimensions are given
   Nodus's own `text`, the size in inches, which Nodus shows in place of

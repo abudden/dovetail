@@ -196,10 +196,28 @@ test('warnings give lengths in the design\'s units, the chisel\'s in its own', (
     const chisel = { key: 'layout.warning.chisel', params: { width: 2.38125, chisel: 3.175 } };
     assert.equal(warningText(chisel, d), 'The narrowest pin is 3/32" at its widest: narrower than your 1/8" chisel');
     d.layout.chiselUnits = 'mm';
-    assert.equal(warningText(chisel, d), 'The narrowest pin is 2.4 mm at its widest: narrower than your 3.2 mm chisel');
+    // (Issue 66) The chisel, which the user typed, as its box shows it (to
+    // three places); the pin's width, worked out, to one
+    assert.equal(warningText(chisel, d), 'The narrowest pin is 2.4 mm at its widest: narrower than your 3.175 mm chisel');
     const inlay = { key: 'layout.warning.inlay', params: { inlay: 1.5875 } };
     assert.equal(warningText(inlay, d), 'There isn\'t room for the 1/16" inlay: some tails come to nothing inside it');
-    assert.equal(warningText(inlay, defaultDesign()), 'There isn\'t room for the 1.6 mm inlay: some tails come to nothing inside it');
+    // (The inlay's box shows two places)
+    assert.equal(warningText(inlay, defaultDesign()), 'There isn\'t room for the 1.59 mm inlay: some tails come to nothing inside it');
+});
+
+test('a length the user typed is shown in a warning with its own decimal places, at least one (issue 66)', () => {
+    const d = defaultDesign();
+    const chisel = (value) => warningText({ key: 'layout.warning.chisel', params: { width: 5.04, chisel: value } }, d);
+    // The issue's example: a 1/4" chisel typed in a millimetre box
+    assert.equal(chisel(6.35), 'The narrowest pin is 5.0 mm at its widest: narrower than your 6.35 mm chisel');
+    assert.equal(chisel(6), 'The narrowest pin is 5.0 mm at its widest: narrower than your 6.0 mm chisel');
+    assert.equal(chisel(6.1), 'The narrowest pin is 5.0 mm at its widest: narrower than your 6.1 mm chisel');
+    // (No more places than the box shows)
+    assert.equal(chisel(6.35001), 'The narrowest pin is 5.0 mm at its widest: narrower than your 6.35 mm chisel');
+    // The lid's saw kerf, typed; the pin's width, worked out
+    const kerf = warningText({ key: 'layout.warning.kerf', params: { width: 1.875, kerf: 2.25 } }, d);
+    assert.match(kerf, /1\.9 mm/);
+    assert.match(kerf, /2\.25 mm/);
 });
 
 test('the drawings\' text is in the design\'s units; their geometry stays in millimetres', () => {
