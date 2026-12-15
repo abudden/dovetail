@@ -84,8 +84,10 @@ export class Panels {
         this.tabs = [];
         this.buildBoards(this.addTab('boards', 'tab.boards'));
         this.buildJoint(this.addTab('joint', 'tab.joint'));
-        this.buildLayout(this.addTab('layout', 'tab.layout'));
+        // (Issue 65) The edges before the layout: an edge's treatment
+        // (a mitre, an offset) changes what the layout has to fit
         this.buildEdges(this.addTab('edges', 'tab.edges'));
+        this.buildLayout(this.addTab('layout', 'tab.layout'));
         // The export settings are on the Export tab, and in the export window
         // (dt_export_window.js), which the application builds with
         // buildExport() too: some people look for one, some for the other
