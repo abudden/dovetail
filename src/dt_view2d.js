@@ -225,6 +225,11 @@ export class View2D {
             else if (this.showDimensions && (label.key === 'view.pinBoard') && this.drawing.pinDimensions) {
                 extra = -46;
             }
+            // ... and the edge views' below the tail board's thickness,
+            // which is across the tail board's end, below the view (issue 62)
+            else if (this.showDimensions && ((label.key === 'view.topEdge') || (label.key === 'view.bottomEdge'))) {
+                extra = THICKNESS_OFFSET + 20;
+            }
             parts.push(`<text x="${x.toFixed(1)}" y="${(y + dy + extra).toFixed(1)}" text-anchor="${label.anchor}" class="dt-label">${escapeXml(t(label.key))}</text>`);
         }
         if (this.showDimensions) {

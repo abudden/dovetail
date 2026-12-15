@@ -152,21 +152,27 @@ so they can be coloured, labelled and selected.
 
 ### The boards' thicknesses on the drawing
 
-**Chosen:** (issue 16) each edge view dimensions both boards' thicknesses:
-the tail board's across its end at the outer corner, above the view; the
-pin board's across its far end, on the side away from the faces (the left
-of the top edge, the right of the bottom edge; issue 42 moved it from the
-outer corner, which is now next to the faces, where it crowded the gap),
-clear of the labels, the faces and the gap between.
+**Chosen:** (issue 16) each edge view dimensions both boards' thicknesses,
+each across the board's far end: the tail board's below the view (issue
+62 moved it from the outer corner, above the view, so that both are at
+the boards' square-cut ends), with the view's label below it; the pin
+board's on the side away from the faces (the left of the top edge, the
+right of the bottom edge; issue 42 moved it from the outer corner, which
+is now next to the faces, where it crowded the gap), clear of the
+labels, the faces and the gap between.
 The drawing gives each as two points, an outward direction and the value
 (`thicknesses`); the view stands it off by a fixed number of pixels and
 draws arrowheads (outside the extension lines when the dimension is too
 short for them inside).  Clicking one (its number has a hover highlight and
 a tooltip) opens the Boards tab with that thickness focused and selected,
 ready to type over, which shows that the thickness can be changed.  They
-are shown and hidden with the other dimensions.  In an angled box the
-boards' ends in the edge view are cut at the corner's angle; the
-dimension runs along that end but still gives the board's thickness.
+are shown and hidden with the other dimensions.  (Issue 62) Each board's
+far end in the edge view is cut square to its faces, so the dimension is
+square to them and measures the board's true thickness, in an angled
+box as in a square one (see "Angled boxes": the edge views are a section
+square to the corner).  Each board is drawn as one outline: the lines
+across a board where the pieces of the view met (its length and its
+part of the corner), which looked like edges but weren't, are gone.
 
 **Alternatives:** dimensioning the end grain on the faces (through
 dovetails only, and crowded by the pins and tails); a label such as
@@ -175,10 +181,13 @@ dimension's number editable in place (a text box on the drawing, which
 would need its own handling of typing, units and undo, all of which the
 Boards tab already has).
 
-**What follows:** the exported drawings (SVG and DXF) don't show the
-thicknesses: they are for marking out the positions along the end line,
-and a thickness is gauged from the board itself.  The edge views keep a
-margin round them for the dimensions when the view is fitted.
+**What follows:** (issue 62) the exported drawings (SVG and DXF) show
+the thicknesses too, as the 2D view does (in the SVG, as aligned Nodus
+dimensions attached to the edge views' outlines); they used to be left
+out, as the drawings are for marking out the positions along the end
+line, but the edge views are the only record of the corner's shape.  The
+edge views keep a margin round them for the dimensions when the view is
+fitted.
 
 ## The controls and changes to the design
 
@@ -591,8 +600,20 @@ faces) and so that the width is measured along the corner (the end
 line), as it would be marked out: the layout and its strip are
 unchanged.  The 2D view shows each face in its true shape, unfolded
 about the corner (so the faces are stretched or sheared, and the corner
-stays straight across the drawing), and the edge views show the top and
-bottom edges in plan.
+stays straight across the drawing), and the edge views show a section of
+the corner square to the corner line (issue 62).  Both boards' faces
+contain the corner line, so in that section both are seen edge on: each
+board at its true thickness and the angle between them the corner's true
+angle, which is what is needed to set out and check the corner.  For
+upright boards the section is the plan (the top edge seen from above).
+
+*Alternatives:* (as before issue 62) the top and bottom edges in plan,
+seen from above.  For splayed boards the plan shows the top edges'
+bevels, which are wider than the boards are thick (12 / cos 30° = 13.9 mm
+for a 12 mm board leaning 30°), so a board looked thicker than set, and
+its thickness dimension, labelled 12, spanned 13.9 mm; the plan's angle
+between the boards isn't the corner's true angle either.  A section
+square to one board shows that board's thickness but not the other's.
 
 So the tails slide along the pin board, as at a square corner: the pins
 are cut as usual on the bevelled end of the pin board, and the tails'

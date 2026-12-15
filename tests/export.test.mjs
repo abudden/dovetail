@@ -151,7 +151,10 @@ test('the SVG\'s dimensions are Nodus dimensions anchored to the outlines', () =
     // (A chain's: the dimensions from the edge, in a single row, are
     // plain lines and text: see below)
     const svg = nodusSvg(design({ export: { dimensions: 'chain' } }));
-    const dimensions = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)));
+    // (Not the boards' thicknesses, aligned dimensions on the edge views:
+    // see below)
+    const dimensions = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)))
+        .filter((d) => (d.orientation !== 'aligned'));
     assert.equal(dimensions.length, 10);
     // The anchors each shape offers: "name fx fy; ..."
     const anchors = new Map();
@@ -218,7 +221,8 @@ test('dimensions from the edge are in a single row, as the 2D view has them', ()
     // a position at each mark (each attached to a shape's corner), its row
     // where the sheet's line is; drawn with plain lines and text too
     const svg = nodusSvg(design());
-    const sets = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)));
+    const sets = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)))
+        .filter((d) => (d.measure === 'ordinate'));
     assert.equal(sets.length, 1);
     const set = sets[0];
     assert.equal(set.measure, 'ordinate');

@@ -66,16 +66,24 @@ test('the bottom edge has its own view, to the right of the faces (issue 17)', (
     // edge's view, beside the bottom end of the faces
     const d = drawingFor(design({ edges: { bottom: { treatment: 'mitre', mitreWidth: 6, offsetBoard: 'tail', offset: 5 } } }));
     const edge = (side) => d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side)));
-    const triangles = (side) => edge(side).filter((s) => (s.points.length === 3));
-    assert.equal(triangles('bottom').length, 2);
-    assert.equal(triangles('top').length, 0);
+    // (Each board one outline, issue 62: with the mitre, each runs to a
+    // point at the outer corner, its end cut at 45°; at the plain top
+    // edge, the corner is the pin board's, and each board is a rectangle)
+    const rectangle = (points) => points.every((p, i) => {
+        const a = points[(i + points.length - 1) % points.length];
+        const b = points[(i + 1) % points.length];
+        return Math.abs(((a[0] - p[0]) * (b[0] - p[0])) + ((a[1] - p[1]) * (b[1] - p[1]))) < 1e-6;
+    });
+    assert.deepEqual(edge('bottom').map((s) => s.points.length), [4, 4]);
+    assert.ok(edge('bottom').every((s) => !rectangle(s.points)));
+    assert.ok(edge('top').every((s) => rectangle(s.points)));
     const xs = (side) => edge(side).flatMap((s) => s.points.map(([x]) => x));
     assert.ok(Math.min(...xs('bottom')) > 120);
     assert.ok(Math.max(...xs('top')) < 0);
     // (Issue 42) In each, the tail board is next to the faces and the pin
     // board runs away from them: to the right of the bottom edge's view,
     // to the left of the top edge's (a mirror image of it)
-    const board = (side, kind) => edge(side).find((s) => ((s.board === kind) && (s.element === null)));
+    const board = (side, kind) => edge(side).find((s) => (s.board === kind));
     const xsOf = (shape) => shape.points.map(([x]) => x);
     assert.ok(Math.max(...xsOf(board('bottom', 'pin'))) > Math.max(...xsOf(board('bottom', 'tail'))));
     assert.ok(Math.min(...xsOf(board('bottom', 'tail'))) <= (Math.min(...xs('bottom')) + 1e-6));
@@ -97,11 +105,11 @@ test('each edge view dimensions both boards\' thicknesses (issue 16)', () => {
         const pin = of('boards.pinThickness');
         assert.equal(tail.value, 12);
         assert.equal(pin.value, 19);
-        // Square corner: the tail board's measured across, from its outer
-        // corner, standing off above the view
+        // Square corner: the tail board's measured across its far end
+        // (issue 62), from its outside face, standing off below the view
         close(Math.abs(tail.to[0] - tail.from[0]), 12);
         close(tail.to[1], tail.from[1]);
-        assert.deepEqual(tail.out.map((v) => (Math.round(v) + 0)), [0, -1]);
+        assert.deepEqual(tail.out.map((v) => (Math.round(v) + 0)), [0, 1]);
         // ... the pin board's down, across its far end, standing off on
         // the side away from the faces (the left for the top edge, the
         // right for the bottom: issue 42)
@@ -111,10 +119,11 @@ test('each edge view dimensions both boards\' thicknesses (issue 16)', () => {
         const corners = d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side))).flatMap((s) => s.points);
         const xs = corners.map(([x]) => x);
         close(pin.from[0], (side === 'top') ? Math.min(...xs) : Math.max(...xs));
-        // The tail board's from the outer corner, which is a corner of the
-        // view, next to the faces
+        // The tail board's from its outside face's far corner, which is a
+        // corner of the view, next to the faces, at its bottom
         assert.ok(corners.some(([x, y]) => ((Math.abs(x - tail.from[0]) < 1e-6) && (Math.abs(y - tail.from[1]) < 1e-6))));
         close(tail.from[0], (side === 'top') ? Math.max(...xs) : Math.min(...xs));
+        close(tail.from[1], Math.max(...corners.map(([, y]) => y)));
     }
     // An angled box: the dimensions still name the boards' thicknesses
     const hex = drawingFor(design({ box: { corner: 'sides', sides: 6 } }));
@@ -194,9 +203,15 @@ test('joint styles: the edge view shares the corner between the boards', () => {
     for (const style of ['through', 'lapped', 'secretLap', 'secretMitre']) {
         const d = defaultDesign();
         d.joint.style = style;
-        const corner = drawingFor(d).shapes.filter((s) => ((s.view === 'edge') && (s.element === 0)));
-        const area = corner.reduce((sum, s) => (sum + polygonArea(s.points)), 0);
-        assert.ok(Math.abs(area - (12 * 12)) < 1e-9, style);
+        // (Each board is one outline, issue 62: together they cover the
+        // corner and the two boards' lengths beyond it, 36 mm shown)
+        const view = drawingFor(d).shapes.filter((s) => ((s.view === 'edge') && (s.edge === 'top')));
+        assert.equal(view.length, 2, style);
+        const area = view.reduce((sum, s) => (sum + Math.abs(polygonArea(s.points))), 0);
+        assert.ok(Math.abs(area - ((12 * 12) + (2 * 12 * 24))) < 1e-9, style);
+        // ... the board with the corner (or part of it) selects the pin or
+        // tail at the edge
+        assert.ok(view.some((s) => (s.element === 0)), style);
     }
 });
 
@@ -290,14 +305,18 @@ test('angled boxes: each face in its true shape, the positions along the end lin
     // view is a mirror image of the bottom's): its sides at 30° to the
     // horizontal, rising to the left (as a line, either way along it)
     const edge = find(hex, { view: 'edge', board: 'pin', edge: 'top' })[0].points;
-    const [x0, y0] = edge[0];
-    const [x1, y1] = edge[1];
-    const angle = Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI);
-    close((((angle % 180) + 180) % 180), 30);
+    const sideAngles = edge.map(([x0, y0], i) => {
+        const [x1, y1] = edge[(i + 1) % edge.length];
+        const angle = Math.atan2(y1 - y0, x1 - x0) * (180 / Math.PI);
+        return (((angle % 180) + 180) % 180);
+    });
+    assert.ok(sideAngles.some((a) => (Math.abs(a - 30) < 1e-6)));
+    // (The far end, cut square to the board, issue 62: its highest corner
+    // within the board's thickness of its leftmost)
     const pinXs = edge.map(([x]) => x);
     const pinYs = edge.map(([, y]) => y);
     const highest = edge[pinYs.indexOf(Math.min(...pinYs))];
-    close(highest[0], Math.min(...pinXs));
+    assert.ok(highest[0] < (Math.min(...pinXs) + 12));
     // ... to the left of the faces (and the bottom edge to the right)
     const facesX = hex.shapes.filter((s) => (s.view === 'faces')).flatMap((s) => s.points.map(([x]) => x));
     const edgeX = (side) => hex.shapes.filter((s) => (s.edge === side)).flatMap((s) => s.points.map(([x]) => x));
@@ -352,3 +371,43 @@ test('offset edges: each board\'s dimensions from its own edge (issue 58)', () =
     assert.deepEqual(pinWider.dimensions.values, plain.dimensions.ticks.map((x) => (120 - x)));
 });
 
+
+test('edge views of an angled box: a section square to the corner, each board its true thickness (issue 62)', () => {
+    // A hexagonal box with both boards splayed 30° (the issue's example),
+    // mitred at both edges
+    const mitre = { treatment: 'mitre', mitreWidth: 6, offsetBoard: 'tail', offset: 6 };
+    for (const box of [{ sides: 6 }, { sides: 6, splay: 'both', splayAngle: 30 }, { sides: 8, splay: 'tail', splayAngle: 10 }]) {
+        const d = drawingFor(design({ box, edges: { top: mitre, bottom: mitre }, boards: { tailThickness: 12, pinThickness: 15, sameThickness: false } }));
+        for (const side of ['top', 'bottom']) {
+            const view = d.shapes.filter((s) => ((s.view === 'edge') && (s.edge === side)));
+            // One outline for each board: no lines across a board where
+            // its pieces meet (only the mitre between the two)
+            assert.deepEqual(view.map((s) => s.board).sort(), ['pin', 'tail']);
+            for (const key of ['boards.tailThickness', 'boards.pinThickness']) {
+                const m = d.thicknesses.find((t) => ((t.edge === side) && (t.key === key)));
+                const board = view.find((s) => (s.board === ((key === 'boards.tailThickness') ? 'tail' : 'pin')));
+                // The dimension measures the board's true thickness ...
+                const span = [m.to[0] - m.from[0], m.to[1] - m.from[1]];
+                close(Math.hypot(...span), m.value);
+                // ... between two corners of the board's outline (its far end) ...
+                const corner = (p) => board.points.some(([x, y]) => ((Math.abs(x - p[0]) < 1e-6) && (Math.abs(y - p[1]) < 1e-6)));
+                assert.ok(corner(m.from) && corner(m.to), `${side} ${key}`);
+                // ... square to its faces: the sides from those corners
+                // (the faces) are square to the span, and the line stands
+                // off along them
+                const same = (p, r) => ((Math.abs(p[0] - r[0]) < 1e-6) && (Math.abs(p[1] - r[1]) < 1e-6));
+                const touches = (p, q) => (same(p, m.from) || same(q, m.from) || same(p, m.to) || same(q, m.to));
+                const isEnd = (p, q) => ((same(p, m.from) && same(q, m.to)) || (same(p, m.to) && same(q, m.from)));
+                const sides = board.points.map((p, i) => [p, board.points[(i + 1) % board.points.length]])
+                    .filter(([p, q]) => (touches(p, q) && !isEnd(p, q)));
+                assert.equal(sides.length, 2);
+                for (const [p, q] of sides) {
+                    const along = [q[0] - p[0], q[1] - p[1]];
+                    const dotted = (along[0] * span[0]) + (along[1] * span[1]);
+                    assert.ok(Math.abs(dotted) < (1e-6 * Math.hypot(...along) * Math.hypot(...span)), `${side} ${key}: square`);
+                }
+                close((m.out[0] * span[0]) + (m.out[1] * span[1]), 0);
+            }
+        }
+    }
+});

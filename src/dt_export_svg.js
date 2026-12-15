@@ -30,7 +30,7 @@
 //     positions measured from one datum, its reference edge).
 
 import { t } from './dt_i18n.js';
-import { sheetFor, dimensionParts, dimensionText, dimensionTextAt } from './dt_export_sheet.js';
+import { sheetFor, dimensionParts, thicknessParts, dimensionText, dimensionTextAt } from './dt_export_sheet.js';
 import { woodColours } from './dt_colours.js';
 
 const OUTLINE = '#000000';
@@ -78,14 +78,16 @@ function boxOf(points) {
 // Finds a shape with a corner at a point, and gives it an anchor point
 // there (once), for a dimension to be attached to: { objectId, anchor },
 // or null if no shape has a corner there
-function anchorAt(shapes, anchors, point) {
+// (view: the shapes looked at, 'faces' for the joint's dimensions or
+// 'edge' for the boards' thicknesses on the edge views)
+function anchorAt(shapes, anchors, point, view = 'faces') {
     const [px, py] = point;
     // The dimensions measure the tail board's face, below the point: the
     // shapes there first
     const below = (s) => (Math.min(...s.points.map(([, y]) => y)) >= (py - 1e-6));
     const ordered = shapes.filter(below).concat(shapes.filter((s) => !below(s)));
     for (const s of ordered) {
-        if (s.view !== 'faces') {
+        if (s.view !== view) {
             continue;
         }
         if (!s.points.some(([x, y]) => ((Math.abs(x - px) < 1e-6) && (Math.abs(y - py) < 1e-6)))) {
@@ -236,6 +238,53 @@ export function nodusSvg(design) {
         }
         children.push(`<text id="${childId()}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value, sheet.units))}</text>`);
         dimensionGroups.push(`      <g id="${d.id}" nodus:dimension='${escapeJsonAttribute(JSON.stringify(description))}'>\n        ${children.join('\n        ')}\n      </g>`);
+    }
+
+    // ---- The thicknesses (issue 62): aligned Nodus dimensions, square to
+    // the boards' faces, across their ends on the edge views ----
+    for (const m of sheet.thicknesses) {
+        const ends = [m.from, m.to].map((point) => {
+            const end = { x: Number(n(point[0])), y: Number(n(point[1])) };
+            const anchor = anchorAt(sheet.shapes, anchors, point, 'edge');
+            if (anchor !== null) {
+                end.anchor = anchor;
+            }
+            return end;
+        });
+        // (Nodus's offset: from the first end to the line, along the
+        // line's direction turned a quarter towards +y from +x)
+        const length = Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]);
+        const normal = [-(m.to[1] - m.from[1]) / length, (m.to[0] - m.from[0]) / length];
+        const offset = ((m.line[0][0] - m.from[0]) * normal[0]) + ((m.line[0][1] - m.from[1]) * normal[1]);
+        const description = {
+            measure: 'linear',
+            orientation: 'aligned',
+            ends,
+            offset: Number(n(offset)),
+            decimals: 1,
+            trimZeros: true,
+            showUnit: false,
+            arrow: 'triangleBar',
+            extensions: true,
+        };
+        if (sheet.units === 'in') {
+            description.text = dimensionText(m.value, sheet.units);
+        }
+        const p = thicknessParts(m);
+        const children = [];
+        let k = 0;
+        const childId = () => {
+            k += 1;
+            return `${m.id}-${k}`;
+        };
+        for (const [a, b] of p.extensions.concat(p.lines)) {
+            children.push(`<path id="${childId()}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+        }
+        for (const arrow of p.arrows) {
+            children.push(`<path id="${childId()}" d="${pathData(arrow, true)}" fill="${DIMENSION}" stroke="none"/>`);
+        }
+        children.push(`<text id="${childId()}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="${p.text.anchor}" fill="${DIMENSION}">${escapeText(dimensionText(m.value, sheet.units))}</text>`);
+        dimensionGroups.push(`      <g id="${m.id}" nodus:dimension='${escapeJsonAttribute(JSON.stringify(description))}'>\n        ${children.join('\n        ')}\n      </g>`);
     }
 
     // ---- The outlines ----

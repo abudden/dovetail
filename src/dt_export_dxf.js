@@ -15,7 +15,7 @@
 //
 // (R12 has no LWPOLYLINE, which came with R14, so POLYLINE is used.)
 
-import { sheetFor, dimensionParts, dimensionText } from './dt_export_sheet.js';
+import { sheetFor, dimensionParts, thicknessParts, dimensionText } from './dt_export_sheet.js';
 
 // Layers: name, colour (AutoCAD colour index) and line type
 const LAYERS = [
@@ -224,6 +224,17 @@ export function dxf(design) {
             solid('DIMENSIONS', arrow);
         }
         text('DIMENSIONS', dimensionText(d.value, sheet.units), p.text.x, p.text.y, sheet.textSize, 'middle');
+    }
+    // The boards' thicknesses on the edge views (issue 62)
+    for (const m of sheet.thicknesses) {
+        const p = thicknessParts(m);
+        for (const [a, b] of p.extensions.concat(p.lines)) {
+            line('DIMENSIONS', a, b);
+        }
+        for (const arrow of p.arrows) {
+            solid('DIMENSIONS', arrow);
+        }
+        text('DIMENSIONS', dimensionText(m.value, sheet.units), p.text.x, p.text.y, sheet.textSize, p.text.anchor);
     }
     g(0, 'ENDSEC');
     g(0, 'EOF');

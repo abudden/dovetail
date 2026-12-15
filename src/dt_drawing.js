@@ -63,6 +63,105 @@ function rect(x0, y0, x1, y1) {
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 }
 
+// Joins the polygons of the same board in an edge view (shapes, changed
+// in place) that share an edge, or part of one: so that each board is
+// one outline, without lines across it where its pieces meet.  A joined
+// shape keeps the element of the piece that has one (the pin or tail at
+// the edge), so that tapping the board in the edge view selects it.
+export function mergeBoards(view) {
+    const close = (p, q) => ((Math.abs(p[0] - q[0]) < 1e-9) && (Math.abs(p[1] - q[1]) < 1e-9));
+    const area = (points) => points.reduce((sum, p, i) => {
+        const q = points[(i + 1) % points.length];
+        return sum + ((p[0] * q[1]) - (q[0] * p[1]));
+    }, 0);
+    // Whether q is on the segment from a to b, between its ends
+    const between = (a, b, q) => {
+        const cross = ((b[0] - a[0]) * (q[1] - a[1])) - ((b[1] - a[1]) * (q[0] - a[0]));
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (Math.abs(cross) > (1e-9 * Math.max(1, length))) {
+            return false;
+        }
+        const along = (((q[0] - a[0]) * (b[0] - a[0])) + ((q[1] - a[1]) * (b[1] - a[1]))) / (length * length);
+        return (along > 1e-9) && (along < (1 - 1e-9));
+    };
+    // Drops repeated points, and points in the middle of a straight side
+    const tidy = (points) => {
+        let result = points.filter((p, i) => !close(p, points[(i + 1) % points.length]));
+        let changed = true;
+        while (changed && (result.length > 3)) {
+            changed = false;
+            for (let i = 0; i < result.length; i += 1) {
+                const a = result[(i + result.length - 1) % result.length];
+                const b = result[(i + 1) % result.length];
+                if (between(a, b, result[i])) {
+                    result.splice(i, 1);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return result;
+    };
+    // All the same way round
+    for (const v of view) {
+        if (area(v.points) < 0) {
+            v.points = v.points.slice().reverse();
+        }
+    }
+    let merged = true;
+    while (merged) {
+        merged = false;
+        const boards = view.filter((v) => (v.board !== 'inlay'));
+        // Each polygon's sides split where another's corner is on them, so
+        // that shared parts of sides are sides of both
+        for (const v of boards) {
+            const points = [];
+            v.points.forEach((p, i) => {
+                const q = v.points[(i + 1) % v.points.length];
+                points.push(p);
+                const on = boards.flatMap((w) => w.points).filter((r) => between(p, q, r))
+                    .sort((r, t) => (Math.hypot(r[0] - p[0], r[1] - p[1]) - Math.hypot(t[0] - p[0], t[1] - p[1])));
+                points.push(...on);
+            });
+            v.points = points.filter((p, i) => !close(p, points[(i + 1) % points.length]));
+        }
+        for (let i = 0; (i < view.length) && !merged; i += 1) {
+            for (let j = i + 1; (j < view.length) && !merged; j += 1) {
+                const P = view[i];
+                const Q = view[j];
+                if ((P.board !== Q.board) || (P.board === 'inlay')) {
+                    continue;
+                }
+                // A side a -> b of P that is b -> a in Q
+                for (let k = 0; (k < P.points.length) && !merged; k += 1) {
+                    const a = P.points[k];
+                    const b = P.points[(k + 1) % P.points.length];
+                    const m = Q.points.findIndex((q, n) => (close(q, b) && close(Q.points[(n + 1) % Q.points.length], a)));
+                    if (m < 0) {
+                        continue;
+                    }
+                    // P from b round to a, then Q from a round to b
+                    const fromP = [];
+                    for (let n = 0; n < P.points.length; n += 1) {
+                        fromP.push(P.points[(k + 1 + n) % P.points.length]);
+                    }
+                    const fromQ = [];
+                    for (let n = 0; n < Q.points.length; n += 1) {
+                        fromQ.push(Q.points[(m + 1 + n) % Q.points.length]);
+                    }
+                    P.points = tidy(fromP.concat(fromQ.slice(1, -1)));
+                    P.element = (P.element !== null) ? P.element : Q.element;
+                    view.splice(j, 1);
+                    merged = true;
+                }
+            }
+        }
+    }
+    for (const v of view) {
+        v.points = tidy(v.points);
+    }
+}
+
 // The drawing of a design: { shapes, lines, labels, dimensions, pinDimensions, thicknesses, bounds, layout }
 //   lines       [{ points, style }]: 'fold' is the joint line, 'saw' a
 //               lid's saw cut, 'hidden' a pin or tail hidden behind a lap
@@ -228,13 +327,25 @@ export function drawingFor(design) {
     const edgeViews = {};
     // The boards' thickness dimensions, in both edge views
     const thicknesses = [];
+    // (Issue 62) Each board's far end is cut square to its faces in the
+    // section (dt_corner.js): in the square corner's coordinates (a, s),
+    // the inside corner of the pin board's end is at (pinEnd, pinThickness)
+    // and the tail board's at (tailThickness, tailEnd), which for a square
+    // corner are just edgeShown.  (Moving along a board's inside face from
+    // the point square across from its outside face's end:
+    // A2.(a A2 + s S2) = 0 for the pin board, and the same for the tail.)
+    const edgeA = [maps.edge[0][0], maps.edge[1][0]];
+    const edgeS = [maps.edge[0][1], maps.edge[1][1]];
+    const dot2 = (u, v) => ((u[0] * v[0]) + (u[1] * v[1]));
+    const pinEnd = edgeShown - ((pinThickness * dot2(edgeA, edgeS)) / dot2(edgeA, edgeA));
+    const tailEnd = edgeShown - ((tailThickness * dot2(edgeA, edgeS)) / dot2(edgeS, edgeS));
     for (const side of ['top', 'bottom']) {
         const index = (side === 'top') ? 0 : last;
         const view = [];
         // Tail board running down, its outside face on the left; pin board
         // running right, its outside face at the top
-        view.push({ board: 'tail', surface: 'face', view: 'edge', edge: side, element: null, points: rect(0, pinThickness, tailThickness, edgeShown) });
-        view.push({ board: 'pin', surface: 'face', view: 'edge', edge: side, element: null, points: rect(tailThickness, 0, edgeShown, pinThickness) });
+        view.push({ board: 'tail', surface: 'face', view: 'edge', edge: side, element: null, points: [[0, pinThickness], [tailThickness, pinThickness], [tailThickness, tailEnd], [0, edgeShown]] });
+        view.push({ board: 'pin', surface: 'face', view: 'edge', edge: side, element: null, points: [[tailThickness, 0], [edgeShown, 0], [pinEnd, pinThickness], [tailThickness, pinThickness]] });
         // The corner itself (dt_joint.js): through dovetails, it belongs to
         // whichever board's element is at the edge (a half pin: the pin
         // board runs to the tail board's outside face; a tail: the other
@@ -255,20 +366,21 @@ export function drawingFor(design) {
                 view.push({ board: 'inlay', surface: 'face', view: 'edge', edge: side, element: null, points: rect(0, shape.endLine, tailThickness - inlay, shape.endLine + inlay) });
             }
         }
-        // The boards' thicknesses (issue 16), measured at the outer corner
-        // (0, 0): the tail board's across its end, above the view; the pin
-        // board's across its far end, on the side away from the faces.  Each is
-        // { key (the Boards tab's field, which is also its name), value,
-        // from, to (the points measured between), out (the unit direction,
-        // away from the view, in which the dimension line stands off) }.
-        // In an angled box the boards meet at an angle, so the ends seen
-        // here are cut at that angle; the value is still the board's
-        // thickness.
+        // (Issue 62) Each board is one outline: the pieces of the same
+        // board (its length and its part of the corner) are joined, as the
+        // lines between them aren't edges of anything
+        mergeBoards(view);
+        // The boards' thicknesses (issue 16), each across the board's far
+        // end (cut square to its faces, so the dimension is square to
+        // them, issue 62), standing off beyond it: the tail board's below
+        // the view, the pin board's on the side away from the faces (the
+        // outer corner is next to them, issue 42).  Each is { key (the
+        // Boards tab's field, which is also its name), value, from, to (the
+        // points measured between), out (the unit direction, away from the
+        // view, in which the dimension line stands off) }.
         const measures = [
-            { key: 'boards.tailThickness', value: tailThickness, from: [0, 0], to: [tailThickness, 0], out: [0, -1] },
-            // (At the pin board's far end, away from the faces: the outer
-            // corner is next to them, issue 42)
-            { key: 'boards.pinThickness', value: pinThickness, from: [edgeShown, 0], to: [edgeShown, pinThickness], out: [1, 0] },
+            { key: 'boards.tailThickness', value: tailThickness, from: [0, edgeShown], to: [tailThickness, tailEnd], out: [0, 1] },
+            { key: 'boards.pinThickness', value: pinThickness, from: [edgeShown, 0], to: [pinEnd, pinThickness], out: [1, 0] },
         ];
         // The edge's true shape, seen from above; the top mirrored, so
         // that the tail board (at the outer corner) is next to the faces

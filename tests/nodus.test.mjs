@@ -8,6 +8,8 @@ import { defaultDesign, normaliseDesign, serialiseDesign, VERSION } from '../src
 import { nodusSvg } from '../src/dt_export_svg.js';
 import { isDesignFile, designToNodusSvg, DesignFileError, DESIGN_FORMAT, DESIGN_VERSION } from '../src/dt_nodus.js';
 
+const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
+
 test('a saved design is recognised; other JSON and text are not', () => {
     assert.equal(isDesignFile(serialiseDesign(defaultDesign())), true);
     assert.equal(isDesignFile('{"format": "something-else", "version": 1}'), false);
@@ -44,7 +46,8 @@ test('each board\'s dimensions from its edge open in Nodus as one ordinate dimen
     // dimension from its nodus:dimension description: an ordinate set has
     // its datum and first position in "ends" and the rest in "points"
     const read = (svg) => [...svg.matchAll(/nodus:dimension='([^']*)'/g)].map((m) => JSON.parse(m[1].replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&amp;/g, '&')));
-    const sets = read(designToNodusSvg(serialiseDesign(defaultDesign())));
+    // (Besides the boards' thicknesses on the edge views, issue 62)
+    const sets = read(designToNodusSvg(serialiseDesign(defaultDesign()))).filter((d) => (d.measure === 'ordinate'));
     assert.equal(sets.length, 1);
     const set = sets[0];
     assert.equal(set.measure, 'ordinate');
@@ -62,7 +65,7 @@ test('each board\'s dimensions from its edge open in Nodus as one ordinate dimen
     // position, the datum's first
     const design = defaultDesign();
     design.boards.units = 'in';
-    const [inches] = read(designToNodusSvg(serialiseDesign(design)));
+    const [inches] = read(designToNodusSvg(serialiseDesign(design))).filter((d) => (d.measure === 'ordinate'));
     assert.equal(inches.texts.length, inches.ends.length + inches.points.length);
     assert.ok(inches.texts.every((text) => (typeof text === 'string')));
     // With a reference edge offset (issue 58), the pin board's too, from
@@ -70,7 +73,16 @@ test('each board\'s dimensions from its edge open in Nodus as one ordinate dimen
     const offset = defaultDesign();
     Object.assign(offset.layout, { edges: 'tails', tails: 5, pinWidth: 5 });
     offset.edges.top = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5, mitreWidth: 6 };
-    const two = read(designToNodusSvg(serialiseDesign(offset)));
+    const two = read(designToNodusSvg(serialiseDesign(offset))).filter((d) => (d.measure === 'ordinate'));
     assert.equal(two.length, 2);
     assert.deepEqual(two.map((s) => Math.sign(s.offset)).sort(), [-1, 1]);
+    // (Issue 62) The boards' thicknesses on the edge views: aligned
+    // dimensions, attached to the edge views' outlines
+    const thicknesses = read(designToNodusSvg(serialiseDesign(defaultDesign()))).filter((d) => (d.orientation === 'aligned'));
+    assert.equal(thicknesses.length, 4);
+    for (const t of thicknesses) {
+        assert.equal(t.measure, 'linear');
+        assert.ok(t.ends.every((end) => (typeof end.anchor.objectId === 'string')));
+        close(Math.hypot(t.ends[1].x - t.ends[0].x, t.ends[1].y - t.ends[0].y), 12, 1e-3);
+    }
 });

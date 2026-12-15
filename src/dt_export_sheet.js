@@ -59,6 +59,11 @@ const DIMENSION_TEXT_MARGIN = 1;          // how far the centre lines run past t
 // drawing, the gap between it and their values, and between rows of
 // values
 const ORDINATE_LINE = 6;
+// (Issue 62) The boards' thickness dimensions, on the edge views: how
+// far their lines stand off the boards' ends, and the gap between a line
+// and its value
+const THICKNESS_STANDOFF = 5;
+const THICKNESS_TEXT_GAP = 1.5;
 const ORDINATE_TEXT_GAP = 2;
 const ORDINATE_ROW = 1.25 * TEXT_SIZE;
 
@@ -205,6 +210,46 @@ function layoutSheet(design, parts, scale, paper) {
         maxX: drawing.bounds.maxX / scale,
         maxY: drawing.bounds.maxY / scale,
     };
+
+    // ---- The thicknesses, on the edge views (issue 62) ----
+    // Each board's across its far end in each edge view (as the 2D view
+    // shows them: dt_drawing.js), its line standing off beyond the end
+    // and its value beyond the line's middle: { from, to (the points
+    // measured between), line ([p, q]), out (the way it stands off),
+    // value, text: { x, y (baseline), anchor } }, in the drawing's
+    // coordinates (shrunk); the edge views' labels go below them
+    const thicknessSets = drawing.thicknesses.map((m) => {
+        const from = shrink(m.from);
+        const to = shrink(m.to);
+        const [ox, oy] = m.out;
+        const at = (p, distance) => [(p[0] + (ox * distance)), (p[1] + (oy * distance))];
+        const line = [at(from, THICKNESS_STANDOFF), at(to, THICKNESS_STANDOFF)];
+        const middle = at([((from[0] + to[0]) / 2), ((from[1] + to[1]) / 2)], THICKNESS_STANDOFF);
+        // Beside a line standing off to the side; below (or above) one
+        // standing off downwards (upwards)
+        const sideways = (Math.abs(ox) > Math.abs(oy));
+        const text = sideways
+            ? { x: middle[0] + (ox * THICKNESS_TEXT_GAP), y: middle[1] + (0.36 * TEXT_SIZE), anchor: (ox < 0) ? 'end' : 'start' }
+            : { x: middle[0], y: (oy > 0) ? (middle[1] + THICKNESS_TEXT_GAP + (0.72 * TEXT_SIZE)) : (middle[1] - THICKNESS_TEXT_GAP), anchor: 'middle' };
+        const textWidthHere = estimatedWidth(dimensionText(m.value, units), TEXT_SIZE);
+        const textLeft = (text.anchor === 'start') ? text.x : ((text.anchor === 'end') ? (text.x - textWidthHere) : (text.x - (textWidthHere / 2)));
+        const box = {
+            minX: Math.min(textLeft, from[0], to[0], line[0][0], line[1][0]),
+            maxX: Math.max(textLeft + textWidthHere, from[0], to[0], line[0][0], line[1][0]),
+            minY: Math.min(text.y - (0.72 * TEXT_SIZE), from[1], to[1], line[0][1], line[1][1]),
+            maxY: Math.max(text.y + (0.25 * TEXT_SIZE), from[1], to[1], line[0][1], line[1][1]),
+        };
+        return { key: m.key, edge: m.edge, from, to, line, out: m.out, value: m.value, text, box };
+    });
+    // (The page has room for them at the sides and the top; below, the
+    // edge views' labels go below them, see edgeLabelY)
+    for (const m of thicknessSets) {
+        b.minX = Math.min(b.minX, m.box.minX);
+        b.maxX = Math.max(b.maxX, m.box.maxX);
+        b.minY = Math.min(b.minY, m.box.minY);
+    }
+    // The bottom of each edge view's thicknesses (for its label)
+    const thicknessBottom = (edge) => thicknessSets.filter((m) => (m.edge === edge)).reduce((y, m) => Math.max(y, m.box.maxY), -Infinity);
 
     // ---- The dimensions, in the drawing's coordinates (shrunk) ----
     // The tail board's below the drawing, from points where the end line
@@ -376,7 +421,7 @@ function layoutSheet(design, parts, scale, paper) {
         };
         const views = {
             minX: b.minX + dx, minY: b.minY + dy,
-            maxX: b.maxX + dx, maxY: b.maxY + dy + LABEL_GAP + TEXT_SIZE,
+            maxX: b.maxX + dx, maxY: Math.max(b.maxY, thicknessBottom('top'), thicknessBottom('bottom')) + dy + LABEL_GAP + TEXT_SIZE,
         };
         const tailLabel = drawing.labels.find((label) => (label.key === 'view.tailBoard'));
         const xs = raw.flatMap((d) => [d.from[0], d.to[0]]);
@@ -426,6 +471,11 @@ function layoutSheet(design, parts, scale, paper) {
             y -= LABEL_GAP;
         }
         else {
+            // (An edge view's label below its thicknesses, issue 62)
+            const edge = { 'view.topEdge': 'top', 'view.bottomEdge': 'bottom' }[label.key];
+            if (edge !== undefined) {
+                y = Math.max(y, thicknessBottom(edge) + dy);
+            }
             y += LABEL_GAP + TEXT_SIZE;
         }
         texts.push({ id: 'label-' + String(i + 1), text: t(label.key), x, y, size: TEXT_SIZE, anchor: label.anchor, bold: false });
@@ -486,9 +536,16 @@ function layoutSheet(design, parts, scale, paper) {
             lineTo: (d.ordinate === true) ? (d.lineTo + dx) : undefined,
         };
     });
+    // The thicknesses, on the page
+    const thicknesses = thicknessSets.map((m, i) => ({
+        id: 'thickness-' + String(i + 1),
+        key: m.key, edge: m.edge, value: m.value, out: m.out,
+        from: move(m.from), to: move(m.to), line: m.line.map(move),
+        text: { ...m.text, x: m.text.x + dx, y: m.text.y + dy },
+    }));
     return {
         width: pageWidth, height: pageHeight, scale, fits, overflow, units,
-        shapes, lines, texts, dimensions, projection, double: drawing.double, textSize: TEXT_SIZE,
+        shapes, lines, texts, dimensions, thicknesses, projection, double: drawing.double, textSize: TEXT_SIZE,
     };
 }
 
@@ -580,6 +637,46 @@ export function dimensionParts(d) {
         // (Centred on the line: the baseline a third of the text's height
         // below it)
         text: { x: textX, y: y + (TEXT_SIZE * 0.35) },
+    };
+}
+
+// The parts of a thickness dimension (issue 62), drawn as plain lines, as
+// dimensionParts: { extensions, lines, arrows, bars, text: { x, y,
+// anchor } }.  Its line stands off from the board's end (m.line), with
+// extension lines from just off the board to just beyond it, and an
+// arrowhead at each end pointing out to the extension lines (or, on a
+// line too short for them, pointing in from outside, each with a short
+// tail).
+export function thicknessParts(m) {
+    const gap = 1;
+    const over = 1.5;
+    const arrow = DIMENSION_ARROW;
+    const half = 0.6;
+    const [ox, oy] = m.out;
+    const [p, q] = m.line;
+    const extension = (point, end) => [[point[0] + (ox * gap), point[1] + (oy * gap)], [end[0] + (ox * over), end[1] + (oy * over)]];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const ux = (q[0] - p[0]) / length;
+    const uy = (q[1] - p[1]) / length;
+    // An arrowhead with its tip at t, pointing along (dx, dy)
+    const head = (t, dx, dy) => [t, [t[0] - (dx * arrow) - (dy * half), t[1] - (dy * arrow) + (dx * half)], [t[0] - (dx * arrow) + (dy * half), t[1] - (dy * arrow) - (dx * half)]];
+    const inside = (length >= (3 * arrow));
+    const lines = [[p, q]];
+    let arrows;
+    if (inside) {
+        arrows = [head(p, -ux, -uy), head(q, ux, uy)];
+    }
+    else {
+        arrows = [head(p, ux, uy), head(q, -ux, -uy)];
+        lines.push([[p[0] - (ux * 2 * arrow), p[1] - (uy * 2 * arrow)], p]);
+        lines.push([q, [q[0] + (ux * 2 * arrow), q[1] + (uy * 2 * arrow)]]);
+    }
+    return {
+        extensions: [extension(m.from, p), extension(m.to, q)],
+        lines,
+        arrows,
+        bars: [],
+        text: m.text,
     };
 }
 

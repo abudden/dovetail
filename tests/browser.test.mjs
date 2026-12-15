@@ -119,7 +119,8 @@ for (const dev of [false, true]) {
         // The 2D view: the two boards' faces, the end grain in the joint and the edge views
         assert.equal(await page.locator('.dt-svg polygon[data-board="tail"][data-surface="end"]').count(), 4);
         assert.equal(await page.locator('.dt-svg polygon[data-board="pin"][data-surface="end"]').count(), 5);
-        assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 6);
+        // (Each board one outline in each edge view, issue 62)
+        assert.equal(await page.locator('.dt-svg polygon[data-view="edge"]').count(), 4);
         assert.match(await page.locator('.dt-svg').textContent(), /Pin board.*Tail board.*Top edge.*Bottom edge/);
         // The buttons have their (translated) tooltips
         assert.equal(await page.locator('.dt-btn').first().getAttribute('title'), 'New design (it can be undone)');
@@ -283,7 +284,7 @@ test('offset edges: each board\'s dimensions from its own edge, measured from th
     const pinSet = await page.locator('.dt-dimension-set[data-board="pin"]').boundingBox();
     assert.ok(pinSet.y < tailSet.y);
     const numbers = (board) => page.locator(`.dt-dimension-set[data-board="${board}"] text`).allTextContents();
-    assert.equal((await numbers('tail'))[0], '9.5');
+    assert.equal((await numbers('tail'))[0], '8.0');
     assert.equal((await numbers('pin'))[0], '20.0');
     // The pin board's label is above its dimensions
     const label = await page.locator('.dt-label', { hasText: 'Pin board' }).boundingBox();
@@ -1032,8 +1033,9 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     assert.equal(parsed.error, null);
     assert.equal(parsed.root, 'svg');
     // (From the edge, the dimensions are one Nodus ordinate dimension, its
-    // group holding them as plain lines and text too)
-    assert.equal(parsed.dimensions, 1);
+    // group holding them as plain lines and text too; and the boards'
+    // thicknesses, two on each edge view, issue 62)
+    assert.equal(parsed.dimensions, 5);
     // STEP: the corner and the whole box (manifold-3d is loaded for it)
     const corner = await fetch('Download STEP: this corner', 'Tea caddy.step');
     assert.match(corner, /^ISO-10303-21;/);
