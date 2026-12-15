@@ -127,6 +127,9 @@ for (const dev of [false, true]) {
         // The controls: the layout strip, the tabs and the presets
         assert.equal(await page.locator('.dt-strip-element').count(), 9);
         assert.equal(await page.locator('.dt-tab').count(), 5);
+        // ... in the order the design is made in: the edges before the
+        // layout (issue 65)
+        assert.deepEqual(await page.locator('.dt-tab').allTextContents(), ['Boards', 'Joint', 'Edges', 'Layout', 'Export']);
         // (issue 36) "optional" fits in the length boxes
         const fits = await page.locator('#dt-field-boards-tailLength').evaluate((el) => {
             const c = document.createElement('canvas').getContext('2d');

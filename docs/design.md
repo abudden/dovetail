@@ -214,7 +214,10 @@ lined the boxes up close to the labels, or put the label above the box),
 so the gap a wide column leaves between them doesn't hide which box is
 whose.  Tick boxes and rows of buttons have none.  The Boards tab is shown
 when the page loads and after New, as its sizes come first; Reset to
-defaults stays on the tab it's used from.
+defaults stays on the tab it's used from.  The tabs are in the order the
+design is made in: Boards, Joint, Edges, Layout, Export (issue 65 put
+Edges before Layout, as an edge's treatment, such as a mitre or an
+offset, changes what the layout has to fit).
 
 Selection (a pin or tail, by index) belongs to the application, not the
 design: it is shared by the view (tap a shape) and the strip, and cleared
@@ -907,7 +910,7 @@ metric and international standards are always the default).
   The chisel warning gives both widths in the chisel's units.
 - **Rounding** to the rule's marks offers 1/16" and 1/32" in inches (whole
   and half millimetres in millimetres).
-- **What is shown in the units:** the boxes (Boards, Joint, Layout, Edges
+- **What is shown in the units:** the boxes (Boards, Joint, Edges, Layout
   and the layout strip's editor), the 2D view's dimensions and the strip's
   widths, warnings, the rounding notes, the marking-out list, and the
   exported drawings' description and dimensions.
