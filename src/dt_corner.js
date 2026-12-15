@@ -171,16 +171,31 @@ export function cornerMatrix(geometry) {
 // unchanged, as z is the true distance along it):
 //   pin    the pin board's face (y <= 0)
 //   tail   the tail board's face (y >= 0)
-//   edge   the top edge, seen from above: (a, s) to the plan (x right,
-//          y down the page, as the world's x and y)
+//   edge   (issue 62) a section square to the corner line: (a, s) to
+//          x (square to the tail board's faces, into it: the true
+//          distance from its outside face) and y (along the tail board,
+//          away from the corner, down the page).  Both boards' faces
+//          contain the corner line, so both are seen edge on, each board
+//          at its true thickness, and the angle between them is the
+//          corner's true angle.  For upright boards this is the top edge
+//          seen from above (the plan); for splayed boards the plan would
+//          show the top edges' bevels, wider than the boards are thick
+//          (12 / cos 30 = 13.9 mm for a 12 mm board leaning 30°).
 export function faceMaps(geometry) {
-    const { A, S, Z } = geometry;
+    const { A, S, Z, tailNormal, tailAlong } = geometry;
     // A point on a face, as (distance along the corner, distance from it)
     const across = (v) => length(sub(v, scale(Z, dot(v, Z))));
+    // The section's axes: square to the tail board (in the section, as
+    // the tail board's faces contain the corner line), and square to that
+    // and to the corner line, along the tail board
+    let down = unit(cross(Z, tailNormal));
+    if (dot(down, tailAlong) < 0) {
+        down = scale(down, -1);
+    }
     return {
         pin: [[1, dot(A, Z)], [0, across(A)]],
         tail: [[1, -dot(S, Z)], [0, across(S)]],
-        edge: [[A[0], S[0]], [A[1], S[1]]],
+        edge: [[dot(A, tailNormal), dot(S, tailNormal)], [dot(A, down), dot(S, down)]],
     };
 }
 

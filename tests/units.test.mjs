@@ -213,7 +213,14 @@ test('the drawings\' text is in the design\'s units; their geometry stays in mil
     assert.equal(dimensionText(12.7), '12.7');
     // The geometry: the same as the metric drawing of the same boards
     const metric = normaliseDesign({ ...result, boards: { ...result.boards, units: 'mm' } });
-    assert.deepEqual(s.shapes.map((x) => x.points), sheetFor(metric, 'fit').shapes.map((x) => x.points));
+    // (Each relative to the first shape's first corner: the thicknesses'
+    // text, beside the edge views, is a little wider or narrower in
+    // inches, which can move the drawing along the page, issue 62)
+    const relative = (sheet) => {
+        const [x0, y0] = sheet.shapes[0].points[0];
+        return sheet.shapes.map((x) => x.points.map(([x, y]) => [Number((x - x0).toFixed(9)), Number((y - y0).toFixed(9))]));
+    };
+    assert.deepEqual(relative(s), relative(sheetFor(metric, 'fit')));
     // The SVG: Nodus is given each dimension's text in inches (a chain's
     // Nodus dimensions; from the edge, the ordinate set's texts)
     const svg = nodusSvg(normaliseDesign({ ...result, export: { ...result.export, dimensions: 'chain' } }));
