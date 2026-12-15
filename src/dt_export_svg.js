@@ -25,9 +25,9 @@
 //     also holds the dimension drawn with ordinary SVG (lines, arrowheads
 //     and text), so that other programs show it.  The document is marked
 //     "generated", so Nodus draws the dimensions again from their
-//     descriptions when it opens the file.  (Not the single-row edge
-//     dimensions, which Nodus has no kind of dimension for: they are
-//     plain lines and text.)
+//     descriptions when it opens the file.  The single-row edge
+//     dimensions are each board's one Nodus ordinate dimension (a set of
+//     positions measured from one datum, its reference edge).
 
 import { t } from './dt_i18n.js';
 import { sheetFor, dimensionParts, dimensionText, dimensionTextAt } from './dt_export_sheet.js';
@@ -106,25 +106,57 @@ function anchorAt(shapes, anchors, point) {
     return null;
 }
 
-// An ordinate (single-row edge) dimension, as the 2D view draws them:
-// Nodus has no dimension of this kind (its dimensions have their text on
-// their line, not beyond it), so it is a group of plain lines and a text
-// (which Nodus reads as a text shape), not a Nodus dimension
-function ordinateGroup(d, sheet) {
-    const p = dimensionParts(d);
+// A board's ordinate (single-row edge) dimensions, `set` (the first of
+// them carries the line: see dimensionParts), as one Nodus ordinate
+// dimension: its datum (the reference edge, d.from, the same for all of
+// them) and each mark (d.to) as a position, attached to the shapes' corners
+// as the other dimensions' ends are.  In its group, the set drawn with plain
+// lines and text too, as the 2D view draws it, for other programs (Nodus
+// draws it again from its description, the datum then shown as "0").
+function ordinateGroup(set, sheet, anchors) {
+    const first = set[0];
+    const end = (point) => {
+        const e = { x: Number(n(point[0])), y: Number(n(point[1])) };
+        const anchor = anchorAt(sheet.shapes, anchors, point);
+        if (anchor !== null) {
+            e.anchor = anchor;
+        }
+        return e;
+    };
+    const ends = [end(first.from)].concat(set.map((d) => end(d.to)));
+    const description = {
+        measure: 'ordinate',
+        orientation: 'horizontal',
+        ends: [ends[0], ends[1]],
+        // (The rest of the positions after the first: Nodus's "points")
+        offset: Number(n(first.y - ends[0].y)),
+        decimals: 1,
+        trimZeros: true,
+        showUnit: false,
+        arrow: 'endBar',
+        extensions: true,
+    };
+    if (ends.length > 2) {
+        description.points = ends.slice(2);
+    }
+    // (issue 38) An inch design's values are given as their own texts, the
+    // datum's first, as the other dimensions' are (Nodus measures in
+    // millimetres)
+    if (sheet.units === 'in') {
+        description.texts = [dimensionText(0, sheet.units)].concat(set.map((d) => dimensionText(d.value, sheet.units)));
+    }
     const children = [];
     let k = 0;
-    for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
+    for (const d of set) {
+        const p = dimensionParts(d);
+        for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
+            k += 1;
+            children.push(`<path id="${first.id}-${k}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+        }
         k += 1;
-        children.push(`<path id="${d.id}-${k}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+        children.push(`<text id="${first.id}-${k}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value, sheet.units))}</text>`);
     }
-    k += 1;
-    const x = n(p.text.x);
-    const y = n(p.text.y);
-    children.push(`<text id="${d.id}-${k}" nodus:shape="text" nodus:x="${x}" nodus:y="${y}" nodus:align="centre"`
-        + ` font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">`
-        + `<tspan x="${x}" y="${y}">${escapeText(dimensionText(d.value, sheet.units))}</tspan></text>`);
-    return `      <g id="${d.id}">\n        ${children.join('\n        ')}\n      </g>`;
+    return `      <g id="${first.id}" nodus:dimension='${escapeJsonAttribute(JSON.stringify(description))}'>\n        ${children.join('\n        ')}\n      </g>`;
 }
 
 // The design's drawing as a Nodus SVG file (text)
@@ -135,9 +167,22 @@ export function nodusSvg(design) {
 
     // ---- The dimensions (first, so that the shapes get their anchors) ----
     const dimensionGroups = [];
+    // Each board's ordinate dimensions, in order, each set started by its
+    // first (d.first), as one Nodus ordinate dimension
+    const ordinateSets = [];
     for (const d of sheet.dimensions) {
         if (d.ordinate) {
-            dimensionGroups.push(ordinateGroup(d, sheet));
+            if (d.first || (ordinateSets.length === 0)) {
+                ordinateSets.push([]);
+            }
+            ordinateSets[ordinateSets.length - 1].push(d);
+        }
+    }
+    for (const set of ordinateSets) {
+        dimensionGroups.push(ordinateGroup(set, sheet, anchors));
+    }
+    for (const d of sheet.dimensions) {
+        if (d.ordinate) {
             continue;
         }
         const ends = [d.from, d.to].map((point) => {

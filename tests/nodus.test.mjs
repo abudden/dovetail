@@ -38,3 +38,39 @@ test('a file that is not a design, or is from a newer version, is refused with t
     refused('{"format": "something-else", "version": 1}', 'file.error.notDesign');
     refused(JSON.stringify({ format: DESIGN_FORMAT, version: VERSION + 1 }), 'file.error.newer');
 });
+
+test('each board\'s dimensions from its edge open in Nodus as one ordinate dimension, attached to the outlines', () => {
+    // (The default export: dimensions from the edge.)  Nodus reads a
+    // dimension from its nodus:dimension description: an ordinate set has
+    // its datum and first position in "ends" and the rest in "points"
+    const read = (svg) => [...svg.matchAll(/nodus:dimension='([^']*)'/g)].map((m) => JSON.parse(m[1].replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&amp;/g, '&')));
+    const sets = read(designToNodusSvg(serialiseDesign(defaultDesign())));
+    assert.equal(sets.length, 1);
+    const set = sets[0];
+    assert.equal(set.measure, 'ordinate');
+    assert.ok(['horizontal', 'vertical'].includes(set.orientation));
+    assert.equal(set.ends.length, 2);
+    assert.ok(Array.isArray(set.points) && (set.points.length > 0));
+    for (const end of set.ends.concat(set.points)) {
+        assert.equal(typeof end.x, 'number');
+        assert.equal(typeof end.y, 'number');
+        assert.equal(typeof end.anchor.objectId, 'string');
+        assert.equal(typeof end.anchor.anchor, 'string');
+    }
+    assert.equal(typeof set.offset, 'number');
+    // (issue 38) An inch design's values are its own texts, one for each
+    // position, the datum's first
+    const design = defaultDesign();
+    design.boards.units = 'in';
+    const [inches] = read(designToNodusSvg(serialiseDesign(design)));
+    assert.equal(inches.texts.length, inches.ends.length + inches.points.length);
+    assert.ok(inches.texts.every((text) => (typeof text === 'string')));
+    // With a reference edge offset (issue 58), the pin board's too, from
+    // its own edge: two sets, the pin board's above it (offset negative)
+    const offset = defaultDesign();
+    Object.assign(offset.layout, { edges: 'tails', tails: 5, pinWidth: 5 });
+    offset.edges.top = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5, mitreWidth: 6 };
+    const two = read(designToNodusSvg(serialiseDesign(offset)));
+    assert.equal(two.length, 2);
+    assert.deepEqual(two.map((s) => Math.sign(s.offset)).sort(), [-1, 1]);
+});

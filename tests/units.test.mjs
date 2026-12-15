@@ -215,12 +215,13 @@ test('the drawings\' text is in the design\'s units; their geometry stays in mil
     const metric = normaliseDesign({ ...result, boards: { ...result.boards, units: 'mm' } });
     assert.deepEqual(s.shapes.map((x) => x.points), sheetFor(metric, 'fit').shapes.map((x) => x.points));
     // The SVG: Nodus is given each dimension's text in inches (a chain's
-    // Nodus dimensions; from the edge, plain text)
+    // Nodus dimensions; from the edge, the ordinate set's texts)
     const svg = nodusSvg(normaliseDesign({ ...result, export: { ...result.export, dimensions: 'chain' } }));
     assert.match(svg, /"text":"5"/);
     assert.match(svg, />5<\/text>/);
-    assert.match(nodusSvg(result), />5<\/tspan>/);
-    assert.ok(!/"text":/.test(nodusSvg(defaultDesign())));
+    assert.match(nodusSvg(result), /"texts":\["0",[^\]]*"5"\]/);
+    assert.match(nodusSvg(result), />5<\/text>/);
+    assert.ok(!/"texts?":/.test(nodusSvg(defaultDesign())));
     // The DXF: still millimetres, its dimensions' text in inches
     const text = dxf(result);
     assert.ok(text.includes('\r\n  1\r\n5\r\n'));
