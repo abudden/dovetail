@@ -47,6 +47,16 @@ function n(value) {
     return (text === '-0') ? '0' : text;
 }
 
+// An anchor point's fraction of its shape's box (0 to 1), to 9 decimal
+// places, without trailing zeros.  Not to n()'s 3 places: Nodus puts a
+// dimension's end where its anchor is, a fraction of the shape's width
+// from its left, so 0.001 of a 135 mm wide shape would move it by 0.14 mm
+// (an edge at 120 measured as 119.9)
+function fraction(value) {
+    const text = (Math.round(value * 1e9) / 1e9).toFixed(9).replace(/\.?0+$/, '');
+    return (text === '-0') ? '0' : text;
+}
+
 // Text in an element (quotes needn't be escaped)
 function escapeText(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -94,9 +104,13 @@ function anchorAt(shapes, anchors, point, view = 'faces') {
             continue;
         }
         const list = anchors.get(s.id) || [];
-        const box = boxOf(s.points);
-        const fx = (box.maxX > box.minX) ? ((px - box.minX) / (box.maxX - box.minX)) : 0;
-        const fy = (box.maxY > box.minY) ? ((py - box.minY) / (box.maxY - box.minY)) : 0;
+        // (Of the box of the shape as it is written, and of the point as
+        // its dimension's end is written: both to n()'s 3 places, so that
+        // the anchor is exactly where Nodus finds the end)
+        const box = boxOf(s.points.map(([x, y]) => [Number(n(x)), Number(n(y))]));
+        const [wx, wy] = [Number(n(px)), Number(n(py))];
+        const fx = (box.maxX > box.minX) ? ((wx - box.minX) / (box.maxX - box.minX)) : 0;
+        const fy = (box.maxY > box.minY) ? ((wy - box.minY) / (box.maxY - box.minY)) : 0;
         let anchor = list.find((a) => ((Math.abs(a.fx - fx) < 1e-9) && (Math.abs(a.fy - fy) < 1e-9)));
         if (!anchor) {
             anchor = { id: 'a' + String(list.length + 1), fx, fy };
@@ -291,7 +305,7 @@ export function nodusSvg(design) {
     const outlines = [];
     for (const s of sheet.shapes) {
         const list = anchors.get(s.id);
-        const anchorText = list ? ` nodus:anchors="${list.map((a) => `${a.id} ${n(a.fx)} ${n(a.fy)}`).join('; ')}"` : '';
+        const anchorText = list ? ` nodus:anchors="${list.map((a) => `${a.id} ${fraction(a.fx)} ${fraction(a.fy)}`).join('; ')}"` : '';
         outlines.push(`      <path id="${s.id}" d="${pathData(s.points, true)}" fill="${colours[s.board][s.surface]}" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round"${anchorText}/>`);
     }
     // The lines: fold, saw and hidden outlines, each with its own colour

@@ -735,7 +735,11 @@ corners of the outlines, so it follows them when they are edited in Nodus;
 as Nodus does itself, the group also holds the dimension drawn with
 ordinary SVG, so other programs show it.  An anchor is added to the first
 outline with a corner at the point measured (the tail board's shapes
-first).
+first).  An anchor is a fraction of the outline's box, which Nodus turns
+back into a point (and moves the dimension's end to) when it opens the
+file, so it is written to 9 decimal places, of the box and the point as
+they are written (to 3): to 3 places, a fraction of a 135 mm wide outline
+could be 0.07 mm out, and an edge at 120 was measured as 119.9.
 
 **The DXF** (`dt_export_dxf.js`) is release 12 (`AC1009`), the version
 that most programs read: the shapes are closed `POLYLINE`s (`LWPOLYLINE`
