@@ -670,10 +670,15 @@ distance from the edge centred on the mark beyond the line.  Values too
 close to the one before go on a second row (taken from left to right,
 each value in the first row where it clears the last value in that row:
 the two sides of a pin usually alternate).  When the reference edge is
-offset (issue 58), the pin board's are the same above it.  Nodus has no
-dimension of this kind (a Nodus dimension has its text on its line,
-between its ends), so in the SVG these are plain lines and text, grouped
-per mark, not Nodus dimensions; a chain's are Nodus dimensions.
+offset (issue 58), the pin board's are the same above it.  In the SVG,
+each board's are one Nodus ordinate dimension (`measure` "ordinate": the
+datum, its edge, and each mark a position, attached to the outlines'
+corners as a chain's ends are; an inch design's values as its own
+`texts`), its group holding them drawn as plain lines and text too, for
+other programs.  Nodus draws them again from that description, with the
+datum shown as "0" and the values staggered as it staggers them.  (Until
+Nodus had ordinate dimensions they were plain lines and text only, grouped
+per mark.)
 
 *Alternatives:* a linear dimension from the edge to each mark, stacked
 nearest first (as before: a row per mark, nine rows for a 300 mm board

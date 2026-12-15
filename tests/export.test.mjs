@@ -214,12 +214,34 @@ test('dimensions from the edge are in a single row, as the 2D view has them', ()
     const p = dimensionParts(s.dimensions[0]);
     close(p.lines[0][0][0], top);
     close(p.lines[0][1][0], Math.max(...s.dimensions.map((d) => d.to[0])));
-    // In the SVG: plain lines and text (Nodus has no dimension like
-    // this), each value as a Nodus text
+    // In the SVG: one Nodus ordinate dimension, its datum the top edge and
+    // a position at each mark (each attached to a shape's corner), its row
+    // where the sheet's line is; drawn with plain lines and text too
     const svg = nodusSvg(design());
-    assert.ok(!/nodus:dimension=/.test(svg));
+    const sets = attributeValues(svg, 'nodus:dimension').map((v) => JSON.parse(unescape(v)));
+    assert.equal(sets.length, 1);
+    const set = sets[0];
+    assert.equal(set.measure, 'ordinate');
+    assert.equal(set.orientation, 'horizontal');
+    assert.equal(set.arrow, 'endBar');
+    const positions = set.ends.concat(set.points);
+    assert.equal(positions.length, s.dimensions.length + 1);
+    const anchors = new Map();
+    for (const m of svg.matchAll(/id="([^"]+)"[^>]*nodus:anchors="([^"]*)"/g)) {
+        anchors.set(m[1], m[2].split(';').map((a) => a.trim().split(' ')[0]));
+    }
+    for (const end of positions) {
+        assert.ok(end.anchor, 'each position is anchored');
+        assert.ok(anchors.get(end.anchor.objectId).includes(end.anchor.anchor));
+    }
+    // (Nodus works out each value from the positions: the mark's distance
+    // from the datum, at the page's scale)
+    const page = sheetFor(design());
+    const values = positions.slice(1).map((e) => Math.round((e.x - positions[0].x) * page.scale * 10) / 10);
+    assert.deepEqual(values, page.dimensions.map((d) => Math.round(d.value * 10) / 10));
+    assert.ok(!('texts' in set));
     for (const value of ['4', '29', '116', '120']) {
-        assert.match(svg, new RegExp(`nodus:shape="text"[^>]*>(<tspan[^>]*>)?${value}</tspan>`));
+        assert.match(svg, new RegExp(`>${value}</text>`));
     }
     // Values too close together stagger onto a second row
     assert.deepEqual(ordinateRows([0, 3, 7, 30], [5, 5, 5, 5]), [0, 1, 0, 0]);
@@ -440,7 +462,7 @@ test('a drawing at a scale says so, and Nodus is given the scale (issue 37)', ()
     const svg = nodusSvg(d);
     assert.match(svg, /nodus:role="page"[^>]*nodus:scale="2"/);
     // ... and the dimensions' own text is the real size
-    assert.match(svg, />300<\/tspan>/);
+    assert.match(svg, />300<\/text>/);
     // The scales are written as Nodus writes them
     assert.equal(scaleText(1), '1:1');
     assert.equal(scaleText(20), '1:20');

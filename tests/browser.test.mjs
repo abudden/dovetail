@@ -1014,9 +1014,9 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     const text = await fetch('Download marking list', 'Tea caddy.txt');
     assert.match(text, /measured from the bottom edge/);
     const svg = await fetch('Download SVG', 'Tea caddy.svg');
-    // (From the edge: single-row dimensions, plain lines and text)
+    // (From the edge: single-row dimensions, one Nodus ordinate dimension)
     assert.match(svg, /id="layer-dimensions"/);
-    assert.match(svg, /<g id="dimension-1">/);
+    assert.match(svg, /<g id="dimension-1" nodus:dimension='\{"measure":"ordinate"/);
     const dxfText = await fetch('Download DXF', 'Tea caddy.dxf');
     assert.match(dxfText, /AC1009/);
     // The SVG is well-formed XML, and draws (the browser parses and shows it)
@@ -1031,10 +1031,9 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     }, svg);
     assert.equal(parsed.error, null);
     assert.equal(parsed.root, 'svg');
-    // (From the edge, the dimensions are plain lines and text: no Nodus
-    // dimensions, but a group for each)
-    assert.equal(parsed.dimensions, 0);
-    assert.match(svg, /<g id="dimension-9">/);
+    // (From the edge, the dimensions are one Nodus ordinate dimension, its
+    // group holding them as plain lines and text too)
+    assert.equal(parsed.dimensions, 1);
     // STEP: the corner and the whole box (manifold-3d is loaded for it)
     const corner = await fetch('Download STEP: this corner', 'Tea caddy.step');
     assert.match(corner, /^ISO-10303-21;/);
