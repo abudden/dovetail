@@ -86,3 +86,50 @@ test('each board\'s dimensions from its edge open in Nodus as one ordinate dimen
         close(Math.hypot(t.ends[1].x - t.ends[0].x, t.ends[1].y - t.ends[0].y), 12, 1e-3);
     }
 });
+
+test('each dimension end is exactly where its anchor point is, as Nodus finds it (an edge at 120 not measured as 119.9)', () => {
+    // A layout whose tail board's face is 135.532 wide, its far edge at
+    // 120 from the near one: an anchor at 0.885 of it (to 3 places) was
+    // 0.054 short, and Nodus showed 119.9
+    const design = defaultDesign();
+    Object.assign(design.boards, { width: 120, tailLength: 100, pinLength: 100 });
+    design.joint.angle = { kind: 'ratio', ratio: 6 };
+    Object.assign(design.layout, { mode: 'custom', edges: 'tails', tails: 5, pinWidth: 2, edgeWidth: 6, symmetric: true });
+    design.layout.elements = [];
+    for (let k = 0; k < 5; k++) {
+        if (k > 0) {
+            design.layout.elements.push({ kind: 'pin', width: 2, locked: false });
+        }
+        design.layout.elements.push({ kind: 'tail', width: 20, locked: false });
+    }
+    design.edges.top = { treatment: 'mitre', mitreWidth: 6, offsetBoard: 'tail', offset: 6 };
+    design.edges.bottom = { treatment: 'mitre', mitreWidth: 6, offsetBoard: 'tail', offset: 6 };
+    for (const dimensions of ['edge', 'chain']) {
+        design.export.dimensions = dimensions;
+        const svg = designToNodusSvg(serialiseDesign(design));
+        // Each shape's box (from its path, as written) and anchor points
+        const shapes = new Map();
+        for (const m of svg.matchAll(/<path id="([^"]+)" d="([^"]+)"[^>]*nodus:anchors="([^"]*)"/g)) {
+            const numbers = m[2].match(/-?[0-9.]+/g).map(Number);
+            const xs = numbers.filter((v, i) => ((i % 2) === 0));
+            const ys = numbers.filter((v, i) => ((i % 2) === 1));
+            const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+            const anchors = new Map(m[3].split(';').map((a) => a.trim().split(' ')).map(([id, fx, fy]) => [id, { x: box.x + (Number(fx) * box.w), y: box.y + (Number(fy) * box.h) }]));
+            shapes.set(m[1], anchors);
+        }
+        let checked = 0;
+        for (const m of svg.matchAll(/nodus:dimension='([^']*)'/g)) {
+            const d = JSON.parse(m[1].replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
+            for (const end of d.ends.concat(d.points || [])) {
+                if (!end.anchor) {
+                    continue;
+                }
+                const at = shapes.get(end.anchor.objectId).get(end.anchor.anchor);
+                assert.ok(Math.abs(at.x - end.x) < 1e-6, `${dimensions}: ${end.anchor.objectId} ${end.anchor.anchor} at ${at.x}, not ${end.x}`);
+                assert.ok(Math.abs(at.y - end.y) < 1e-6);
+                checked += 1;
+            }
+        }
+        assert.ok(checked > 10);
+    }
+});
