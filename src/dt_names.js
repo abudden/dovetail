@@ -5,7 +5,7 @@
 // dependencies.
 
 import { t, formatNumber } from './dt_i18n.js';
-import { lengthText } from './dt_units.js';
+import { lengthText, enteredLengthText } from './dt_units.js';
 import { angleDegrees, STANDARD_RATIOS } from './dt_angles.js';
 
 // A short description of the angle: "1:7" or "10°"
@@ -37,11 +37,27 @@ export function elementName(elements, index) {
 // millimetres) formatted with their units: the design's (issue 38), except
 // that the chisel warning gives the pin's width and the chisel's in the
 // chisel's own units, so that they can be compared
+//
+// (Issue 66) A length the user typed (the chisel, the inlay, the saw's
+// kerf) is shown as its box shows it, with as many decimal places as it
+// has (6.35 mm for a 1/4" chisel typed in a millimetre box), up to the
+// box's decimals (ENTERED_DECIMALS, as in dt_panels.js); a length worked
+// out (a pin's width) to one decimal place.
+const ENTERED_DECIMALS = { chisel: 3, inlay: 2, kerf: 2 };
+
 export function warningText(warning, design) {
     const units = (warning.key === 'layout.warning.chisel') ? design.layout.chiselUnits : design.boards.units;
     const params = {};
     for (const [name, value] of Object.entries(warning.params || {})) {
-        params[name] = (typeof value === 'number') ? lengthText(value, units, 1) : value;
+        if (typeof value !== 'number') {
+            params[name] = value;
+        }
+        else if (ENTERED_DECIMALS[name] !== undefined) {
+            params[name] = enteredLengthText(value, units, ENTERED_DECIMALS[name]);
+        }
+        else {
+            params[name] = lengthText(value, units, 1);
+        }
     }
     return t(warning.key, params);
 }
