@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
+import { jointWidth } from '../src/dt_joint.js';
 import {
     roundLayout,
     layoutFor, generateElements, fitElements, jointDepth, jointTaper, pinWidthForChisel,
@@ -191,10 +192,12 @@ test('mitred edges: the pins and tails are laid out between the mitres', () => {
     assert.deepEqual(layout.span, { start: 6, end: 110, width: 104 });
     assert.equal(layout.elements[0].start, 6);
     assert.ok(Math.abs(layout.elements[layout.elements.length - 1].end - 110) < 1e-9);
-    // Offset edges don't change the layout
+    // Offset edges: the joint is narrower than the stock (the boards'
+    // width) by the offsets (issue 69): here the tail board reaches 8 mm
+    // beyond the joint at each edge
     d.edges.top.treatment = 'offset';
     d.edges.bottom.treatment = 'offset';
-    assert.equal(layoutFor(normaliseDesign(d)).span.width, 120);
+    assert.equal(layoutFor(normaliseDesign(d)).span.width, 104);
 });
 
 test('a lid laid out with the whole box: the cut pin is wider by the kerf', () => {
@@ -378,7 +381,9 @@ test('rounding at an offset reference edge measures from the tail board\'s own e
     // Measured from the bottom, which isn't offset: as before
     const bottom = normaliseDesign({ ...d, export: { ...d.export, from: 'bottom' } });
     const fromBottom = layoutFor(normaliseDesign(roundLayout(bottom, 1).design));
-    assert.ok(onMarks(fromBottom.boundaries.map((b) => (d.boards.width - b)), 1));
+    // (From the joint's bottom edge: the joint is narrower than the stock
+    // by the offset, issue 69)
+    assert.ok(onMarks(fromBottom.boundaries.map((b) => (jointWidth(d) - b)), 1));
 });
 
 test('rounding measures from the edge the marking out starts from', () => {

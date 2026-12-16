@@ -35,7 +35,7 @@
 // No browser dependencies.
 
 import { angleSlope } from './dt_angles.js';
-import { measureFrom, positionFrom } from './dt_joint.js';
+import { measureFrom, positionFrom, jointWidth } from './dt_joint.js';
 
 // Widths are rounded to this (mm) when edited by hand, to keep the numbers tidy
 const EDIT_STEP = 0.1;
@@ -94,7 +94,8 @@ function shareWidth(total, weights) {
 // less any mitred edges (docs/design.md, "Edges").  { start, end, width }
 // in mm from the top edge.
 export function layoutSpan(design) {
-    const { width } = design.boards;
+    // (Along the end line: the joint's width, issue 69)
+    const width = jointWidth(design);
     const top = design.edges.top;
     const bottom = design.edges.bottom;
     const start = (top.treatment === 'mitre') ? top.mitreWidth : 0;

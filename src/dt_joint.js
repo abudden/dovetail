@@ -43,6 +43,8 @@
 //   endLine    y of the end line
 //   tailLap    the tail board's lap (x < tailLap is solid tail board)
 //   mitre      true if the laps and edges are mitred
+import { cornerGeometry } from './dt_corner.js';
+
 export function jointShape(design) {
     const style = design.joint.style;
     const lap = (style === 'through') ? 0 : design.joint.lap;
@@ -73,7 +75,7 @@ export function visibleEndGrain(design) {
 // edge elements.  layout: from layoutFor().
 export function mitredStrips(design, layout) {
     const strips = [];
-    const { width } = design.boards;
+    const width = jointWidth(design);
     if (design.edges.top.treatment === 'mitre') {
         strips.push([0, layout.span.start]);
     }
@@ -88,6 +90,109 @@ export function mitredStrips(design, layout) {
         }
     }
     return strips;
+}
+
+// ---------------------------------------------------------------------------
+// The boards' width (issue 69).  design.boards.width is the width of the
+// stock the boards are made from, measured across the board (square to its
+// length, parallel to its faces).  The joint itself runs along the corner
+// (the end line), from the top edge to the bottom edge of the joint:
+// jointWidth(), which everything that works out positions along the end
+// line uses.  The two differ when:
+//   * an edge is offset: one board reaches beyond the joint there, so the
+//     joint is narrower than that board by the offset (the narrower board
+//     is the stock less the offset);
+//   * the boards are splayed: each board's edges are bevelled level (the
+//     box's top and bottom stay level), so its faces are narrower than the
+//     stock by the bevel (thickness x tan splay: the long point of one face
+//     to the long point of the other is the stock's width), and the
+//     corner runs further than the box is high (it leans with both boards).
+// The box's height, square to its top and bottom, is boxHeight().
+//
+// Each board along the corner (length L, from its top edge to its bottom
+// edge) needs stock L x Z.z / cos(splay) + thickness x tan(splay): Z.z
+// (the corner's rise per unit of its length) x L is the box's height, and
+// / cos(splay) the board's face from edge to edge, square to its edges.
+// The joint is made as wide as fits on stock of the width given for every
+// board (the one that needs most uses the whole of it; with different
+// thicknesses or splays the other needs a little less: stockWidths()).
+// ---------------------------------------------------------------------------
+
+// The board's splay (degrees) and thickness, and the corner's rise per
+// unit length (Z.z)
+function boardFactors(design, board) {
+    const geometry = cornerGeometry(design);
+    const splay = (board === 'tail') ? geometry.splay.tail : geometry.splay.pin;
+    const radians = (splay * Math.PI) / 180;
+    const thickness = (board === 'tail') ? design.boards.tailThickness : design.boards.pinThickness;
+    return { rise: geometry.Z[2], cos: Math.cos(radians), bevel: thickness * Math.tan(radians) };
+}
+
+// The stock width a board needs (mm) for a length along the corner
+// (its own, overhangs included)
+export function stockForLength(design, board, length) {
+    const f = boardFactors(design, board);
+    return ((length * f.rise) / f.cos) + f.bevel;
+}
+
+// The length along the corner (mm) a board of stock width stock covers
+export function lengthForStock(design, board, stock) {
+    const f = boardFactors(design, board);
+    return ((stock - f.bevel) * f.cos) / f.rise;
+}
+
+// The joint's width along the corner (mm): from its top edge to its
+// bottom edge, the length the layout fills
+export function jointWidth(design) {
+    const over = boardOverhangs(design);
+    const fits = ['tail', 'pin'].map((board) => (
+        lengthForStock(design, board, design.boards.width) - (over[board].top + over[board].bottom)
+    ));
+    return Math.min(...fits);
+}
+
+// The stock width each board needs (mm): { tail, pin }; the larger is
+// design.boards.width
+export function stockWidths(design) {
+    const over = boardOverhangs(design);
+    const joint = jointWidth(design);
+    return {
+        tail: stockForLength(design, 'tail', joint + over.tail.top + over.tail.bottom),
+        pin: stockForLength(design, 'pin', joint + over.pin.top + over.pin.bottom),
+    };
+}
+
+// The stock width (mm) that gives a joint of width joint along the corner
+// (the larger of the two boards' needs): the inverse of jointWidth()
+export function stockForJoint(design, joint) {
+    const over = boardOverhangs(design);
+    return Math.max(
+        stockForLength(design, 'tail', joint + over.tail.top + over.tail.bottom),
+        stockForLength(design, 'pin', joint + over.pin.top + over.pin.bottom),
+    );
+}
+
+// How far the box reaches beyond the joint at its top and bottom edges
+// together, along the corner: at each edge, the board that reaches
+// furthest (an offset edge's wider board)
+function boxOverhang(design) {
+    const over = boardOverhangs(design);
+    return Math.max(over.tail.top, over.pin.top) + Math.max(over.tail.bottom, over.pin.bottom);
+}
+
+// The box's height (mm), square to its top and bottom: from the highest
+// board's top edge to the lowest board's bottom edge
+export function boxHeight(design) {
+    const rise = cornerGeometry(design).Z[2];
+    return rise * (jointWidth(design) + boxOverhang(design));
+}
+
+// The stock width (mm) that gives a box of height height: the inverse of
+// boxHeight()
+export function stockForHeight(design, height) {
+    const rise = cornerGeometry(design).Z[2];
+    const joint = (height / rise) - boxOverhang(design);
+    return stockForJoint(design, joint);
 }
 
 // How far each board reaches beyond the joint's top and bottom edges (the
@@ -120,7 +225,7 @@ export function referenceOffset(design) {
 // top edge (negative above it): board 'tail' or 'pin'
 export function referenceEdge(design, board) {
     const over = boardOverhangs(design)[board];
-    return (design.export.from === 'top') ? (0 - over.top) : (design.boards.width + over.bottom);
+    return (design.export.from === 'top') ? (0 - over.top) : (jointWidth(design) + over.bottom);
 }
 
 // A position p (from the joint's top edge) measured on a board from its own

@@ -49,7 +49,7 @@
 
 import { layoutFor, pinOutline } from './dt_layout.js';
 import { visibleLength } from './dt_drawing.js';
-import { jointShape, mitredStrips, boardOverhangs } from './dt_joint.js';
+import { jointShape, mitredStrips, boardOverhangs, jointWidth } from './dt_joint.js';
 import {
     cornerGeometry, cornerMatrix, toWorld, wholeBox, reflection, compose, applyLinear, transformMatrix, IDENTITY,
     apartDirections,
@@ -69,7 +69,8 @@ function hull(wasm, points) {
 // each side sloping or square (dt_layout.js pinOutline()).  grow widens
 // each pin by that much on each side (for a double dovetail's inlay).
 function pinPrisms(wasm, design, layout, endLine, grow = 0) {
-    const { width, tailThickness: tt } = design.boards;
+    const { tailThickness: tt } = design.boards;
+    const width = jointWidth(design);
     const z = (p) => (width - p);
     const result = [];
     for (const e of layout.elements) {
@@ -119,7 +120,8 @@ function box(wasm, x0, y0, z0, x1, y1, z1) {
 // styles) and, for a double dovetail, the inlay's: { tail, inlay } (inlay
 // is null if there isn't one)
 export function jointParts(wasm, design, layout) {
-    const { width, tailThickness: tt, pinThickness: tp } = design.boards;
+    const { tailThickness: tt, pinThickness: tp } = design.boards;
+    const width = jointWidth(design);
     const { endLine, tailLap, mitre } = jointShape(design);
     const big = 1;  // how far cutting shapes reach beyond the block (mm)
     // The tails: the joint block from the end line to the bottom of the
@@ -224,7 +226,8 @@ function subtractAll(solid, cutters) {
 // longer than
 export function jointReach(design) {
     const geometry = cornerGeometry(design);
-    const { width, tailThickness: tt, pinThickness: tp } = design.boards;
+    const { tailThickness: tt, pinThickness: tp } = design.boards;
+    const width = jointWidth(design);
     let tail = 0;
     let pin = 0;
     for (const a of [0, tt]) {
@@ -276,7 +279,8 @@ export function boardLengths(design, whole) {
 export function solidsFor(wasm, design, whole = false) {
     const layout = layoutFor(design);
     const geometry = cornerGeometry(design);
-    const { width, tailThickness, pinThickness } = design.boards;
+    const { tailThickness, pinThickness } = design.boards;
+    const width = jointWidth(design);
     const shape = wholeBox(design);
     const isWhole = (whole && shape.available);
     const lengths = boardLengths(design, isWhole);

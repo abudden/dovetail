@@ -47,13 +47,14 @@
 // true shape, seen from above.
 
 import { layoutFor, pinOutline } from './dt_layout.js';
-import { jointShape, visibleEndGrain, edgeSection, boardOverhangs, referenceOffset, measureFrom } from './dt_joint.js';
+import { jointShape, visibleEndGrain, edgeSection, boardOverhangs, referenceOffset, measureFrom, jointWidth } from './dt_joint.js';
 import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 
 // How much of each board is shown beyond the joint: enough to see the
 // boards, but not so much that the joint is small
 export function visibleLength(design, actual) {
-    const { width, tailThickness, pinThickness } = design.boards;
+    const { tailThickness, pinThickness } = design.boards;
+    const width = jointWidth(design);
     const length = Math.max(3.5 * Math.max(tailThickness, pinThickness), 0.3 * width);
     // A board shorter than that is shown whole
     return ((actual !== null) && (actual < length)) ? actual : length;
@@ -186,7 +187,9 @@ export function mergeBoards(view) {
 //               their own colours (dt_view2d.js woodColours())
 export function drawingFor(design) {
     const layout = layoutFor(design);
-    const { width, tailThickness, pinThickness } = design.boards;
+    const { tailThickness, pinThickness } = design.boards;
+    // (Along the end line: the joint's width, issue 69)
+    const width = jointWidth(design);
     const { taper, depth } = layout;
     const tailShown = visibleLength(design, design.boards.tailLength);
     const pinShown = visibleLength(design, design.boards.pinLength);

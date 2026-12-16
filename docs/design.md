@@ -442,6 +442,54 @@ mitre is what is seen on the edges).
 **What follows:** mitred and offset edges (m5-edges) change the edge
 elements' strips of the joint block in the same way.
 
+## The boards' width
+
+**Chosen:** (issue 69) the boards' width (`boards.width`) is the width of
+the stock the boards are made from, measured across the board, parallel
+to its faces.  Everything worked out along the corner (the layout, the
+drawing, the solids) uses the joint's width along the corner,
+`jointWidth()` in `src/dt_joint.js`, which follows from it:
+
+* **Square-edged, upright boards:** the joint is the stock's width, and so
+  is the box's height.
+* **An offset edge:** the wider board is the stock's width; the joint, and
+  the other board, are narrower by the offset.
+* **Splayed boards:** each board's top and bottom edges are bevelled level,
+  within the stock: its faces are narrower than the stock by the bevel
+  (thickness x tan splay: the stock's width runs from the long point of
+  one face to the long point of the other), and the box's height is the
+  face's width x cos splay.  The corner leans more than either board, so
+  the joint along it is longer than the box is high.  A 65 mm board 20 mm
+  thick leaning 15° has faces 59.6 mm wide and makes a box 57.6 mm high.
+
+Each board along the corner (length L, its own overhangs included) needs
+stock L x Z.z / cos(splay) + thickness x tan(splay), Z.z being the
+corner's rise per unit of its length (`stockForLength()`).  The joint is
+made as wide as fits on the stock for both boards: the board that needs
+most uses all of it, and when the two differ (different thicknesses or
+splays, or offsets on different boards) the other needs a little less,
+which the Boards tab says below the width ("The pin board needs only
+57.3 mm"), with the joint's width along the corner when it isn't the
+stock's.
+
+**The box's height** (`boxHeight()`, square to the box's top and bottom,
+from the highest board's top edge to the lowest board's bottom edge) is
+shown with the splay settings on the Joint tab when the boards are
+splayed.  It isn't stored: typing a height sets the boards' width to the
+stock that gives it (`stockForHeight()`), as its tooltip says.
+
+**Alternatives:** the joint's width along the corner (as before: simple
+to lay out, but not the width of any board a woodworker has: an offset
+made the wider board wider than the stock, and a splayed box's boards
+were wider than the number given); storing the box's height as well as
+the width (two settings that must agree); one board's stock (the tail
+board's, say) whatever the other needs.
+
+**What follows:** a design's boards keep their stock width when the
+edges or the splay change, so the joint (and a custom layout, which is
+fitted to it) changes instead.  Files from before this change were not
+converted (none had been published).
+
 ## Edges and lids
 
 **Chosen:** each edge of the joint (top, bottom) is plain, mitred or
@@ -456,7 +504,10 @@ offset (`design.edges`):
 * **offset:** the tail boards (or the pin boards) are wider than the
   others at that edge, and run right to the corner, so the end tail or pin
   projects into free space (as on some tea caddies).  The board width in
-  the design is the width of the joint (where both boards are).
+  the design is the width of the stock, which the wider board uses all of:
+  the joint (and the other board) is narrower by the offset (issue 69; it
+  used to be the joint's width, so that an offset made the wider board
+  wider than the stock: see "The boards' width").
 
 **Measuring from an offset edge (issue 58):** positions are worked out
 from the joint's top edge, but each board is marked out from its own edge.

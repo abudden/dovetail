@@ -12,6 +12,7 @@ import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
 import { LIMITS, setUnits, doubleAllowed } from './dt_model.js';
 import { MM_PER_INCH, lengthText } from './dt_units.js';
 import { cornerAngle } from './dt_corner.js';
+import { jointWidth, boxHeight, stockForHeight, stockWidths } from './dt_joint.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
 import { sheetFor, scaleText } from './dt_export_sheet.js';
@@ -31,6 +32,37 @@ function generated(ctx, d) {
         d.layout.mode = ctx.lastGeneratedMode();
         d.layout.elements = null;
     }
+}
+
+// (Issue 69) A line below the boards' width saying how it is used, when
+// it isn't simply the joint's width: the joint's width along the corner
+// (narrower with an offset edge, and different when the boards are
+// splayed), and how much of the stock a board needs if it needs less than
+// the other (different thicknesses or splays).  Empty (and hidden) for a
+// square-edged upright box.
+function widthNote(parent) {
+    const row = element('div', 'dt-field dt-note', parent);
+    row.setAttribute('aria-live', 'polite');
+    return {
+        row,
+        sync(design) {
+            const units = design.boards.units;
+            const width = design.boards.width;
+            const joint = jointWidth(design);
+            const stocks = stockWidths(design);
+            const parts = [];
+            if (Math.abs(joint - width) > 0.05) {
+                parts.push(t('boards.jointNote', { joint: lengthText(joint, units) }));
+            }
+            for (const board of ['tail', 'pin']) {
+                if (stocks[board] < (width - 0.05)) {
+                    parts.push(t((board === 'tail') ? 'boards.stockNote.tail' : 'boards.stockNote.pin', { width: lengthText(stocks[board], units) }));
+                }
+            }
+            row.textContent = parts.join('  ');
+            row.hidden = (parts.length === 0);
+        },
+    };
 }
 
 // (issue 37) A line below the page size saying the scale the SVG drawing
@@ -160,11 +192,12 @@ export class Panels {
             set: (d, v) => { d.name = v; },
         }));
         this.add(numberField(a, ctx, {
-            labelKey: 'boards.width', min: LIMITS.width[0], max: LIMITS.width[1],
+            labelKey: 'boards.width', hintKey: 'boards.widthHint', min: LIMITS.width[0], max: LIMITS.width[1],
             slider: { min: 20, max: (d) => Math.max(600, d.boards.width), step: 1 },
             get: (d) => d.boards.width,
             set: (d, v) => { d.boards.width = v; },
         }));
+        this.add(widthNote(a));
         this.add(numberField(b, ctx, {
             labelKey: 'boards.tailThickness', min: LIMITS.thickness[0], max: LIMITS.thickness[1],
             slider: { min: 3, max: (d) => Math.max(40, d.boards.tailThickness), step: 0.5 },
@@ -399,6 +432,16 @@ export class Panels {
             get: (d) => d.box.splayAngle,
             set: (d, v) => { d.box.splayAngle = v; },
         }));
+        // (Issue 69) A splayed box's height, square to its top and bottom:
+        // not stored, but worked out from the boards' width (the stock),
+        // which typing a height changes
+        this.add(numberField(c, ctx, {
+            labelKey: 'box.height', hintKey: 'box.heightHint',
+            min: LIMITS.width[0], max: LIMITS.width[1],
+            visible: (d) => (d.box.splay !== 'none'),
+            get: (d) => boxHeight(d),
+            set: (d, v) => { d.boards.width = stockForHeight(d, v); },
+        }));
     }
 
     buildLayout(panel) {
@@ -469,7 +512,7 @@ export class Panels {
                     const elements = d.layout.elements.map((e, i) => (
                         ((e.kind === 'pin') && (i > 0) && (i < (n - 1))) ? { ...e, width } : e
                     ));
-                    d.layout.elements = fitElements(elements, d.boards.width);
+                    d.layout.elements = fitElements(elements, jointWidth(d));
                 }
             },
         }));
@@ -642,7 +685,7 @@ export class Panels {
             }));
             this.add(numberField(column, ctx, {
                 labelKey: 'edges.mitreWidth', hintKey: 'edges.mitreWidthHint', min: 0.5,
-                slider: { min: 1, max: (d) => Math.max(10, Math.min(40, d.boards.width / 4)), step: 0.5 },
+                slider: { min: 1, max: (d) => Math.max(10, Math.min(40, jointWidth(d) / 4)), step: 0.5 },
                 visible: (d) => (edge(d).treatment === 'mitre'),
                 get: (d) => edge(d).mitreWidth,
                 set: (d, v) => { edge(d).mitreWidth = v; },
@@ -724,7 +767,7 @@ export class Panels {
         }));
         this.add(numberField(column, ctx, {
             labelKey: 'lid.height', hintKey: 'lid.heightHint', min: 1,
-            slider: { min: 5, max: (d) => d.boards.width, step: 0.5 },
+            slider: { min: 5, max: (d) => jointWidth(d), step: 0.5 },
             visible: (d) => (lidOn(d) && (d.lid.balance === 'parts')),
             get: (d) => d.lid.height,
             set: (d, v) => {

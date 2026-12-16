@@ -14,6 +14,7 @@ import { drawingFor } from './dt_drawing.js';
 import { woodColours } from './dt_view2d.js';
 import { normaliseDesign, cloneDesign, defaultDesign, DEFAULT_RATIO, DEFAULT_PROGRESSION } from './dt_model.js';
 import { pinWidthForChisel, jointDepth, jointTaper, toCustom } from './dt_layout.js';
+import { jointWidth } from './dt_joint.js';
 
 // Rounds to the nearest half millimetre
 function half(value) {
@@ -273,7 +274,7 @@ export function thumbnailSvg(design, width, height) {
     minY -= extra;
     maxY += extra;
     // Across: the width of the boards (the drawing's bounds include the edge view)
-    const b = { minX: 0, maxX: design.boards.width };
+    const b = { minX: 0, maxX: jointWidth(design) };
     const margin = 3;
     const scale = Math.min((width - (2 * margin)) / (b.maxX - b.minX), (height - (2 * margin)) / (maxY - minY));
     const ox = (width - ((b.maxX - b.minX) * scale)) / 2;
