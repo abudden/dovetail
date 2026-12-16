@@ -18,6 +18,7 @@
 import { drawingFor } from './dt_drawing.js';
 import { t } from './dt_i18n.js';
 import { lengthNumber } from './dt_units.js';
+import { ordinateRows } from './dt_export_sheet.js';
 
 // (The woods' colours are in dt_colours.js, shared with the 3D view and
 // the exports)
@@ -42,6 +43,19 @@ const FIT_MARGIN = { top: 34, bottom: 34, left: 24, right: 24 };
 const FIT_MARGIN_DIMENSIONS = 74;  // at the bottom, with the dimensions shown
 // ... and at the top and sides, for the thicknesses on the edge views
 const FIT_MARGIN_THICKNESSES = { top: 44, left: 58, right: 58 };
+// The dimension numbers along a board: rows this far apart (pixels); a
+// number's estimated width (pixels a character, for the 11 px font, plus a
+// gap between neighbours on a row).  The fit margins and the boards' labels
+// allow for two rows; each further row adds DIMENSION_ROW.
+const DIMENSION_ROW = 12;
+const DIMENSION_CHAR = 6.5;
+const DIMENSION_GAP = 6;
+const DIMENSION_ROWS_ALLOWED = 2;
+// The most further rows the fit makes room for: each row it allows shrinks
+// the drawing, which can need more rows, so without a limit a short view
+// shrinks the drawing to nothing.  Beyond these the rows run into the
+// margin (zooming in, or a taller view, brings them back).
+const DIMENSION_ROWS_FIT = 2;
 // Zooming is limited to this range, relative to the fitted scale
 const ZOOM_RANGE = [0.05, 60];
 
@@ -158,10 +172,23 @@ export class View2D {
                 margin.top = FIT_MARGIN_DIMENSIONS;
             }
         }
-        const availableWidth = Math.max(10, width - margin.left - margin.right);
-        const availableHeight = Math.max(10, height - margin.top - margin.bottom);
-        this.scale = Math.min(availableWidth / (b.maxX - b.minX), availableHeight / (b.maxY - b.minY));
-        this.fitScale = this.scale;
+        // The numbers' rows depend on the scale and the margins on the rows,
+        // so fit with room for two rows, then refit once with room for the
+        // further rows that scale needs (up to DIMENSION_ROWS_FIT)
+        const scaleFor = () => {
+            const availableWidth = Math.max(10, width - margin.left - margin.right);
+            const availableHeight = Math.max(10, height - margin.top - margin.bottom);
+            return Math.min(availableWidth / (b.maxX - b.minX), availableHeight / (b.maxY - b.minY));
+        };
+        this.scale = scaleFor();
+        if (this.showDimensions) {
+            const allowed = DIMENSION_ROWS_FIT * DIMENSION_ROW;
+            margin.bottom += Math.min(allowed, this.extraRowsHeight(this.drawing.dimensions));
+            if (this.drawing.pinDimensions) {
+                margin.top += Math.min(allowed, this.extraRowsHeight(this.drawing.pinDimensions));
+            }
+            this.scale = scaleFor();
+        }
         // Centre the drawing in the space left by the margins
         this.cx = ((b.minX + b.maxX) / 2) - (((margin.right - margin.left) / 2) / this.scale);
         this.cy = ((b.minY + b.maxY) / 2) + (((margin.bottom - margin.top) / 2) / this.scale);
@@ -220,10 +247,10 @@ export class View2D {
             // shown, and the pin board's above its own, if it has them
             let extra = 0;
             if (this.showDimensions && (label.key === 'view.tailBoard')) {
-                extra = 46;
+                extra = 46 + this.extraRowsHeight(this.drawing.dimensions);
             }
             else if (this.showDimensions && (label.key === 'view.pinBoard') && this.drawing.pinDimensions) {
-                extra = -46;
+                extra = -46 - this.extraRowsHeight(this.drawing.pinDimensions);
             }
             // ... and the edge views' below the tail board's thickness,
             // which is across the tail board's end, below the view (issue 62)
@@ -320,6 +347,24 @@ export class View2D {
         return parts.join('');
     }
 
+    // A dimension set's numbers (as shown) and the row each goes on at the
+    // current scale, packed from each number's estimated width in pixels
+    dimensionRows(d) {
+        const texts = d.values.map((v) => lengthNumber(v, this.units, 1));
+        const xs = d.ticks.map((v) => (v * this.scale));
+        const widths = texts.map((text) => ((text.length * DIMENSION_CHAR) + DIMENSION_GAP));
+        const rows = ordinateRows(xs, widths);
+        const count = (rows.length > 0) ? (Math.max(...rows) + 1) : 0;
+        return { texts, rows, count };
+    }
+
+    // The room (pixels) a dimension set's rows need beyond the two the
+    // margins and labels allow for
+    extraRowsHeight(d) {
+        const { count } = this.dimensionRows(d);
+        return Math.max(0, count - DIMENSION_ROWS_ALLOWED) * DIMENSION_ROW;
+    }
+
     // One board's dimensions (a set from dt_drawing.js): a line along the
     // board with a tick at each mark, numbered; way 1 below the drawing
     // (numbers below the line), -1 above it (numbers above the line)
@@ -332,20 +377,16 @@ export class View2D {
         for (const x of [x0, x1]) {
             parts.push(`<line x1="${x.toFixed(1)}" y1="${ly - 6}" x2="${x.toFixed(1)}" y2="${ly + 6}" stroke-width="1"/>`);
         }
-        // Numbers too close to their neighbour go on a second row (further
-        // from the drawing)
-        let lastX = -Infinity;
-        let lastRow = 1;
+        // Each number goes on the first row (nearest the line) where it
+        // clears the numbers already there, taken from left to right, as the
+        // export does (ordinateRows); as many rows as it takes
+        const { texts, rows } = this.dimensionRows(d);
         d.ticks.forEach((value, k) => {
             const [sx] = this.toScreen(value, d.y);
-            // (Fractions of an inch are wider than millimetres)
-            const row = ((sx - lastX) < ((this.units === 'in') ? 46 : 34)) ? (1 - lastRow) : 0;
             parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - 4}" x2="${sx.toFixed(1)}" y2="${ly + 4}" stroke-width="1"/>`);
             // (Below the line, the text's baseline 15 px down; above it, 7 px up)
-            const ty = (way > 0) ? (ly + 15 + (row * 12)) : (ly - 7 - (row * 12));
-            parts.push(`<text x="${sx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text">${escapeXml(lengthNumber(d.values[k], this.units, 1))}</text>`);
-            lastX = (row === 0) ? sx : lastX;
-            lastRow = row;
+            const ty = (way > 0) ? (ly + 15 + (rows[k] * DIMENSION_ROW)) : (ly - 7 - (rows[k] * DIMENSION_ROW));
+            parts.push(`<text x="${sx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text" data-row="${rows[k]}">${escapeXml(texts[k])}</text>`);
         });
         parts.push('</g>');
         return parts.join('');

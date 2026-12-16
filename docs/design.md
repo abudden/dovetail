@@ -150,6 +150,28 @@ pins and tails).
 shapes carry their board, surface (face or end grain) and layout element,
 so they can be coloured, labelled and selected.
 
+### The positions' numbers on the drawing
+
+**Chosen:** each board's dimension numbers are packed into rows as the
+export packs them (`ordinateRows`): taken from left to right, each goes on
+the first row, nearest the line, where it clears the numbers already
+there.  The rows use each number's estimated width in pixels at the
+current zoom, so zooming in brings them back onto one row.  There are as
+many rows as it takes.  The fit allows for two rows, and each further
+row widens the margin and moves the board's label out by a row (the
+fit's scale is worked out again for those margins).
+
+**Alternatives:** the earlier rule, which alternated between two rows
+when a number was within a fixed distance of the one before (with
+closely spaced marks, such as narrow pins on a wide board, the third
+number landed on top of the first and the text was unreadable); shrinking
+the text (unreadable sooner); leaders out to the side (not how the export
+draws them).
+
+**What follows:** a wide board with many narrow pins can need several
+rows at the fitted scale, which shrinks the drawing a little to make
+room.
+
 ### The boards' thicknesses on the drawing
 
 **Chosen:** (issue 16) each edge view dimensions both boards' thicknesses,
