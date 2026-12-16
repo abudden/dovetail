@@ -304,6 +304,45 @@ test('offset edges: each board\'s dimensions from its own edge, measured from th
     await page.close();
 });
 
+test('the dimensions\' numbers never overlap: as many rows as they need', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    // A wide board with many tails: the two sides of each pin are close
+    await page.evaluate(() => {
+        const d = JSON.parse(JSON.stringify(window.dovetailDesigner.design));
+        d.boards.width = 400;
+        d.layout.tails = 12;
+        d.edges.top = { ...d.edges.top, treatment: 'offset', offsetBoard: 'tail', offset: 8 };
+        window.dovetailDesigner.setDesign(d);
+    });
+    await page.waitForTimeout(300);
+    const overlaps = await page.evaluate(() => {
+        const found = [];
+        let rows = 0;
+        for (const set of document.querySelectorAll('.dt-dimension-set')) {
+            const texts = [...set.querySelectorAll('text')];
+            const boxes = texts.map((text) => text.getBBox());
+            texts.forEach((text, j) => {
+                rows = Math.max(rows, Number(text.dataset.row) + 1);
+                texts.forEach((other, k) => {
+                    // (Numbers on different rows are a row apart)
+                    if ((k > j) && (text.dataset.row === other.dataset.row) && (boxes[j].x < (boxes[k].x + boxes[k].width)) && (boxes[k].x < (boxes[j].x + boxes[j].width))) {
+                        found.push(`${text.textContent} ${other.textContent}`);
+                    }
+                });
+            });
+        }
+        return { found, rows };
+    });
+    assert.deepEqual(overlaps.found, []);
+    assert.ok(overlaps.rows > 2);
+    // The tail board's label is below its numbers
+    const numbers = await page.locator('.dt-dimension-set[data-board="tail"]').boundingBox();
+    const label = await page.locator('.dt-label', { hasText: 'Tail board' }).boundingBox();
+    assert.ok(label.y >= ((numbers.y + numbers.height) - 1));
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
 test('fits a phone screen', { skip }, async () => {
     const { page, errors } = await openPage(false, { width: 390, height: 844 });
     const box = await page.locator('#dovetail').boundingBox();
