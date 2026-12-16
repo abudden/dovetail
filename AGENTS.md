@@ -37,3 +37,5 @@ Dovetail Designer is a tool for laying out dovetails on boxes, cabinets and othe
 - Keep this document up to date as new agent requirements arise.
 
 - UI interactions are subjective; propose options (with mocked-up screenshots) and allow the owner to review.
+
+- Nodus Draw uses a small subset of the modules; specifically those required to go from saved JSON to Nodus SVG. Where those files change, make it clear in the PR description.
