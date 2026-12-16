@@ -15,7 +15,7 @@
 import { t, formatNumber } from './dt_i18n.js';
 import { lengthNumber, unitsName } from './dt_units.js';
 import { layoutFor, pinOutline } from './dt_layout.js';
-import { jointShape, referenceOffset, measureFrom, boardOverhangs } from './dt_joint.js';
+import { jointShape, referenceOffset, measureFrom, boardOverhangs, jointWidth } from './dt_joint.js';
 import { angleDegrees } from './dt_angles.js';
 import { angleText, elementName, warningText, styleName } from './dt_names.js';
 import { cornerGeometry, faceMaps, isSquare } from './dt_corner.js';
@@ -56,7 +56,10 @@ function marksLine(design, positions, board) {
 export function markingList(design) {
     const layout = layoutFor(design);
     const mm = lengthsFor(design);
-    const { width, tailThickness, pinThickness } = design.boards;
+    const { tailThickness, pinThickness } = design.boards;
+    // (Positions along the end line: within the joint's width; the boards'
+    // width given is the stock's, issue 69)
+    const width = jointWidth(design);
     const shape = jointShape(design);
     const geometry = cornerGeometry(design);
     const maps = faceMaps(geometry);
@@ -67,7 +70,7 @@ export function markingList(design) {
     if (design.name !== '') {
         lines.push(t('marking.name', { name: design.name }));
     }
-    lines.push(t('marking.boards', { width: mm(width), tail: mm(tailThickness), pin: mm(pinThickness) }));
+    lines.push(t('marking.boards', { width: mm(design.boards.width), tail: mm(tailThickness), pin: mm(pinThickness) }));
     lines.push(t('marking.joint', {
         style: styleName(design.joint.style),
         angle: angleText(design.joint.angle),

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { drawingFor, polygonArea } from '../src/dt_drawing.js';
-import { jointShape } from '../src/dt_joint.js';
+import { jointShape, stockForJoint } from '../src/dt_joint.js';
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
 
@@ -217,6 +217,8 @@ test('joint styles: the edge view shares the corner between the boards', () => {
 
 test('edges: offset boards reach beyond the joint; mitres are dimensioned', () => {
     const d = defaultDesign();
+    // (On 128 stock: the joint 120 wide, issue 69)
+    d.boards.width = 128;
     d.edges.top.treatment = 'offset';
     d.edges.top.offsetBoard = 'tail';
     d.edges.top.offset = 8;
@@ -323,7 +325,10 @@ test('angled boxes: each face in its true shape, the positions along the end lin
     assert.ok(Math.max(...edgeX('top')) < Math.min(...facesX));
     assert.ok(Math.min(...edgeX('bottom')) > Math.max(...facesX));
     // Splayed: the faces are sheared, the corner still along the x axis
-    const hopper = drawingFor(design({ box: { splay: 'both', splayAngle: 20 } }));
+    // (On stock wide enough for a joint 120 along the corner, issue 69)
+    const hopperDesign = design({ box: { splay: 'both', splayAngle: 20 } });
+    hopperDesign.boards.width = stockForJoint(hopperDesign, 120);
+    const hopper = drawingFor(hopperDesign);
     assert.deepEqual(hopper.dimensions.ticks, square.dimensions.ticks);
     const tailFace = find(hopper, { board: 'tail', surface: 'face', view: 'faces' })[0].points;
     // (The top edge's corner on the fold stays put; further along the
@@ -335,7 +340,8 @@ test('angled boxes: each face in its true shape, the positions along the end lin
 test('offset edges: each board\'s dimensions from its own edge (issue 58)', () => {
     // The tail board 9.5 wider at the top
     const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5 };
-    const d = design({ edges: { top: { ...defaultDesign().edges.top, ...offset } } });
+    // (On 129.5 stock: the joint 120 wide, issue 69)
+    const d = design({ boards: { width: 129.5 }, edges: { top: { ...defaultDesign().edges.top, ...offset } } });
     const drawing = drawingFor(d);
     const plain = drawingFor(design());
     // The tail board's: along the board, from its own edge, with a mark
@@ -357,12 +363,13 @@ test('offset edges: each board\'s dimensions from its own edge (issue 58)', () =
     assert.equal(plain.pinDimensions, null);
     assert.deepEqual(plain.dimensions.values, plain.dimensions.ticks);
     // Measured from the bottom (not offset): one set, from the bottom edge
-    const bottom = drawingFor(design({ edges: { top: { ...defaultDesign().edges.top, ...offset } }, export: { from: 'bottom' } }));
+    const bottom = drawingFor(design({ boards: { width: 129.5 }, edges: { top: { ...defaultDesign().edges.top, ...offset } }, export: { from: 'bottom' } }));
     assert.equal(bottom.pinDimensions, null);
     assert.deepEqual(bottom.dimensions.values, bottom.dimensions.ticks.map((x) => (120 - x)));
     // The pin board wider at the bottom, measured from there: its marks
     // are from its own bottom edge
     const pinWider = drawingFor(design({
+        boards: { width: 124 },
         edges: { bottom: { ...defaultDesign().edges.bottom, treatment: 'offset', offsetBoard: 'pin', offset: 4 } },
         export: { from: 'bottom' },
     }));

@@ -288,7 +288,8 @@ test('offset edges: each board\'s dimensions from its own edge, measured from th
     assert.ok(pinSet.y < tailSet.y);
     const numbers = (board) => page.locator(`.dt-dimension-set[data-board="${board}"] text`).allTextContents();
     assert.equal((await numbers('tail'))[0], '8.0');
-    assert.equal((await numbers('pin'))[0], '20.0');
+    // (The joint 8 narrower than the stock, issue 69)
+    assert.equal((await numbers('pin'))[0], '18.4');
     // The pin board's label is above its dimensions
     const label = await page.locator('.dt-label', { hasText: 'Pin board' }).boundingBox();
     assert.ok((label.y + label.height) <= (pinSet.y + 1));
@@ -297,7 +298,8 @@ test('offset edges: each board\'s dimensions from its own edge, measured from th
     await page.locator('.dt-panel:visible .dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
     assert.equal((await design(page)).export.from, 'bottom');
     assert.equal(await sets.count(), 1);
-    assert.equal((await numbers('tail'))[0], '120.0');
+    // (The joint's top edge: 8 below the tail board's, issue 69)
+    assert.equal((await numbers('tail'))[0], '112.0');
     assert.deepEqual(errors, []);
     await page.close();
 });
@@ -1227,6 +1229,32 @@ test('the application keeps its look on a page with its own styles', { skip }, a
     // The file input stays hidden
     assert.equal(await page.locator('.dt-file-input').isVisible(), false);
     await page.screenshot({ path: path.join(output, 'hostile-styles.png') });
+    assert.deepEqual(errors, []);
+    await page.close();
+});
+
+test('the boards\' width is the stock\'s; a splayed box\'s height sets it (issue 69)', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const note = page.locator('.dt-panel[data-tab="boards"] .dt-note');
+    // A square-edged upright box: nothing to say
+    assert.equal(await note.isVisible(), false);
+    // Offset the top edge: the joint is narrower than the stock
+    await page.locator('.dt-tab', { hasText: 'Edges' }).click();
+    await page.locator('.dt-panel[data-tab="edges"] .dt-column').first().locator('button', { hasText: 'Offset' }).click();
+    await page.locator('.dt-tab', { hasText: 'Boards' }).click();
+    assert.match(await note.textContent(), /The joint is 112\.0 mm along the corner\..*The pin board needs only 112\.0 mm\./);
+    // Splay the boards: the box's height is shown with the splay, and
+    // typing one sets the stock's width
+    await page.locator('.dt-tab', { hasText: 'Joint' }).click();
+    const height = page.locator('#dt-field-box-height');
+    assert.equal(await height.isVisible(), false);
+    await page.locator('#dt-field-box-splay').selectOption('both');
+    assert.equal(await height.isVisible(), true);
+    await height.fill('100');
+    await height.blur();
+    const d = await design(page);
+    assert.ok(d.boards.width > 100);
+    assert.equal(await height.inputValue(), '100');
     assert.deepEqual(errors, []);
     await page.close();
 });

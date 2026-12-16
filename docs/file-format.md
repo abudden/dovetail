@@ -31,9 +31,16 @@ newer file does, with a migration in `migrate()` in `src/dt_model.js`.
 
 ## Directions
 
-The joint runs across the width of the boards, from the **top** edge
-(position 0, e.g. the lid edge of a box) to the **bottom** edge (position
-= `boards.width`).
+`boards.width` is the width of the **stock** the boards are made from
+(issue 69).  The joint runs across it along the corner, from the joint's
+**top** edge (position 0, e.g. the lid edge of a box) to its **bottom**
+edge (position = the joint's width, `jointWidth()` in `src/dt_joint.js`).
+The joint's width is the stock's when the box's edges are square and its
+boards upright; an offset edge makes it narrower by the offset (the wider
+board is the stock's width), and splayed boards are bevelled level within
+the stock, and the corner leans with them (see `docs/design.md`, "The
+boards' width").  (Before issue 69, `boards.width` was the joint's width
+along the corner; files were not converted, as none had been published.)
 
 Layout widths are measured along the **end line**: where the end of the
 tail board meets the pin board (for through dovetails, the outside face of
@@ -105,7 +112,7 @@ their widest, and together they exactly fill the board's width.
 | Field | Meaning | Limits / choices |
 |-------|---------|------------------|
 | `name` | The design's name | text, up to 200 characters |
-| `boards.width` | Width of the boards across the joint, measured along the corner (the end line): for splayed boards, a little more than their width square to their edges | 5 to 2000 |
+| `boards.width` | Width of the stock the boards are made from (the board that needs most uses all of it): see "Directions" | 5 to 2000 |
 | `boards.tailThickness`, `boards.pinThickness` | Thicknesses of the tail board and pin board | 1 to 200 |
 | `boards.sameThickness` | Keep the two thicknesses the same when either is changed (if missing: whether they are the same) | `true` / `false` |
 | `boards.tailLength`, `boards.pinLength` | Lengths of the boards (for a whole box), or `null`: along the outside face at the bottom edge (for splayed boards, which are longer at the top) | 10 to 5000, or `null` |

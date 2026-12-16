@@ -591,9 +591,10 @@ test('in a chain, the short dimensions have a row of their own', () => {
 });
 
 test('offset edges: the marking list and the drawing give each board from its own edge (issue 58)', () => {
-    // The tail board 9.5 wider at the top, with tails at the edges
+    // The tail board 9.5 wider at the top, with tails at the edges (on
+    // 129.5 stock, so that the joint is 120 wide: issue 69)
     const offset = { treatment: 'offset', offsetBoard: 'tail', offset: 9.5, mitreWidth: 6 };
-    const d = normaliseDesign({ ...design({ layout: { edges: 'tails', tails: 5, pinWidth: 5 } }), edges: { top: offset, bottom: defaultDesign().edges.bottom } });
+    const d = normaliseDesign({ ...design({ boards: { width: 129.5 }, layout: { edges: 'tails', tails: 5, pinWidth: 5 } }), edges: { top: offset, bottom: defaultDesign().edges.bottom } });
     const text = markingList(d);
     assert.match(text, /on each board from its own edge/);
     assert.match(text, /Along the end line on the tail board/);

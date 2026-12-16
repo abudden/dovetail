@@ -18,6 +18,7 @@ import { lengthNumber, parseLength, boxText, suitBox, unitLabel, stepLength } fr
 import { toCustom, moveBoundary, setElementWidth, setElementLocked, setPinShape } from './dt_layout.js';
 import { WOOD_COLOURS } from './dt_view2d.js';
 import { DEFAULT_PROGRESSION } from './dt_model.js';
+import { jointWidth } from './dt_joint.js';
 import { angleText, elementName } from './dt_names.js';
 
 export { angleText, elementName };
@@ -280,7 +281,7 @@ export class LayoutStrip {
     // Pixels per mm, and the x of position 0
     scale() {
         const width = this.svg.clientWidth || 300;
-        return { width, s: (width - (2 * MARGIN)) / this.design.boards.width };
+        return { width, s: (width - (2 * MARGIN)) / jointWidth(this.design) };
     }
 
     render() {
@@ -319,7 +320,7 @@ export class LayoutStrip {
         });
         // Mitred edges: grey, hatched
         const span = this.layout.span;
-        const W = this.design.boards.width;
+        const W = jointWidth(this.design);
         for (const [a, b] of [[0, span.start], [span.end, W]]) {
             if ((b - a) > 1e-9) {
                 parts.push(`<rect x="${(MARGIN + (a * s)).toFixed(1)}" y="${BAR_TOP}" width="${((b - a) * s).toFixed(1)}" height="${BAR_HEIGHT}" fill="url(#dt-strip-mitre)" stroke="#3b2a1e" stroke-width="1" class="dt-strip-mitre"><title>${t('strip.mitre')}</title></rect>`);

@@ -160,9 +160,11 @@ test('offset edges: the wider board runs to the corner', () => {
     const d = normaliseDesign(design);
     const lengths = boardLengths(d, false);
     const [tail, pin] = meshesFor(wasm, d, false);
-    // The tail board is 10 mm wider, including over the corner
-    close(tail.volume, (12 * lengths.tail * 130) - pinVolume(d));
-    close(pin.volume, (lengths.pin * 12 * 120) - ((12 * 12 * 120) - pinVolume(d)));
+    // The tail board is the stock's width (120), 10 mm wider than the
+    // joint, including over the corner; the pin board (and the joint) 110
+    // (issue 69)
+    close(tail.volume, (12 * lengths.tail * 120) - pinVolume(d));
+    close(pin.volume, (lengths.pin * 12 * 110) - ((12 * 12 * 110) - pinVolume(d)));
 });
 
 test('a lid: the kerf is taken out of both boards', () => {
