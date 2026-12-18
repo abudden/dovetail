@@ -48,6 +48,11 @@ const FIT_MARGIN_THICKNESSES = { top: 44, left: 58, right: 58 };
 // gap between neighbours on a row).  The fit margins and the boards' labels
 // allow for two rows; each further row adds DIMENSION_ROW.
 const DIMENSION_ROW = 12;
+// The radius (pixels) of the circle marking a dimension set's datum (the
+// edge it's measured from)
+const ORDINATE_ORIGIN = 3;
+// Half the length (pixels) of the bar across each of its arrowheads' tips
+const ORDINATE_BAR = 5;
 const DIMENSION_CHAR = 6.5;
 const DIMENSION_GAP = 6;
 const DIMENSION_ROWS_ALLOWED = 2;
@@ -365,25 +370,44 @@ export class View2D {
         return Math.max(0, count - DIMENSION_ROWS_ALLOWED) * DIMENSION_ROW;
     }
 
-    // One board's dimensions (a set from dt_drawing.js): a line along the
-    // board with a tick at each mark, numbered; way 1 below the drawing
-    // (numbers below the line), -1 above it (numbers above the line)
+    // One board's dimensions (a set from dt_drawing.js), in ISO 129's
+    // style for ordinate dimensions, as the exports and Nodus Draw draw
+    // them: a line along the board from the edge measured from (the
+    // datum, d.datum, marked by a small circle) to its other edge, an
+    // arrowhead at each mark (and at the other edge, where the line ends)
+    // pointing away from the datum, and each mark numbered; way 1 below
+    // the drawing (numbers below the line), -1 above it (numbers above
+    // the line).  The view has no extension lines (the marks are on the
+    // line), so each arrowhead has a bar across its tip (->|, as Nodus's
+    // "Triangle ->|" line end) to show exactly where its mark is.
     renderDimensionSet(d, way) {
-        const [x0, y] = this.toScreen(d.x0, d.y);
-        const [x1] = this.toScreen(d.x1, d.y);
+        const [, y] = this.toScreen(d.x0, d.y);
+        const [datumX] = this.toScreen(d.datum, d.y);
+        // (The other edge: where the line ends)
+        const [farX] = this.toScreen((d.datum === d.x0) ? d.x1 : d.x0, d.y);
         const ly = y + (way * 14);
         const parts = [`<g class="dt-dimension-set" data-board="${d.board}">`];
-        parts.push(`<line x1="${x0.toFixed(1)}" y1="${ly}" x2="${x1.toFixed(1)}" y2="${ly}" stroke-width="1"/>`);
-        for (const x of [x0, x1]) {
-            parts.push(`<line x1="${x.toFixed(1)}" y1="${ly - 6}" x2="${x.toFixed(1)}" y2="${ly + 6}" stroke-width="1"/>`);
-        }
+        parts.push(`<line x1="${datumX.toFixed(1)}" y1="${ly}" x2="${farX.toFixed(1)}" y2="${ly}" stroke-width="1" class="dt-dim-line"/>`);
+        // The datum's circle (unfilled)
+        parts.push(`<circle cx="${datumX.toFixed(1)}" cy="${ly}" r="${ORDINATE_ORIGIN}" fill="none" stroke-width="1" class="dt-dim-origin"/>`);
+        // An arrowhead with its tip at sx, on the line, pointing away from
+        // the datum
+        const arrowAt = (sx) => {
+            const dir = (sx >= datumX) ? 1 : -1;
+            const back = sx - (dir * ARROW);
+            const points = [[sx, ly], [back, ly - (ARROW / 3)], [back, ly + (ARROW / 3)]];
+            parts.push(`<polygon points="${points.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ')}" stroke="none" class="dt-dim-arrow"/>`);
+            // (The bar across the tip)
+            parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - ORDINATE_BAR}" x2="${sx.toFixed(1)}" y2="${ly + ORDINATE_BAR}" stroke-width="1" class="dt-dim-bar"/>`);
+        };
+        arrowAt(farX);
         // Each number goes on the first row (nearest the line) where it
         // clears the numbers already there, taken from left to right, as the
         // export does (ordinateRows); as many rows as it takes
         const { texts, rows } = this.dimensionRows(d);
         d.ticks.forEach((value, k) => {
             const [sx] = this.toScreen(value, d.y);
-            parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - 4}" x2="${sx.toFixed(1)}" y2="${ly + 4}" stroke-width="1"/>`);
+            arrowAt(sx);
             // (Below the line, the text's baseline 15 px down; above it, 7 px up)
             const ty = (way > 0) ? (ly + 15 + (rows[k] * DIMENSION_ROW)) : (ly - 7 - (rows[k] * DIMENSION_ROW));
             parts.push(`<text x="${sx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" stroke="none" class="dt-dim-text" data-row="${rows[k]}">${escapeXml(texts[k])}</text>`);

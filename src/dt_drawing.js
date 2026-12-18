@@ -173,7 +173,8 @@ export function mergeBoards(view) {
 //               board, drawn below it: { board: 'tail', y, x0, x1 (the
 //               board's edges), ticks: [x] (between them), values: [v]
 //               (each tick measured from the board's own reference edge,
-//               design.export.from), faceY (the face's own y there) }
+//               design.export.from), datum (that edge: x0 or x1), faceY
+//               (the face's own y there) }
 //   pinDimensions  (issue 58) the same for the pin board, drawn above it
 //               (y is the top of the faces), when the reference edge is
 //               offset, so that its positions differ from the tail
@@ -473,7 +474,10 @@ export function drawingFor(design) {
             ticks.push(width);
         }
         const values = ticks.map((x) => measureFrom(design, x, board));
-        return { board, y, x0, x1, ticks, values, faceY };
+        // (The edge they're measured from: the board's top edge, x0, or its
+        // bottom edge, x1)
+        const datum = (design.export.from === 'top') ? x0 : x1;
+        return { board, y, x0, x1, ticks, values, datum, faceY };
     };
     const dimensions = dimensionsFor('tail', facesBottom, tailShown);
     const pinDimensions = referenceOffset(design) ? dimensionsFor('pin', facesTop, -pinShown) : null;
