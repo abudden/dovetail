@@ -1,6 +1,7 @@
 Title: Dovetail Designer
 Description: layout dovetails to try out different designs before you get the saw out.
-Published: no
+Published: 18/12/2026
 ScriptProcessing:
     Method: script
     Script: tools/build.py
+MainImage: dovetail-main-image.png
