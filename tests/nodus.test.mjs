@@ -61,6 +61,10 @@ test('each board\'s dimensions from its edge open in Nodus as one ordinate dimen
         assert.equal(typeof end.anchor.anchor, 'string');
     }
     assert.equal(typeof set.offset, 'number');
+    // In ISO 129's style, as Nodus draws new ordinate sets: an arrowhead
+    // at each position, the datum circled, its 0 not shown
+    assert.equal(set.arrow, 'triangle');
+    assert.equal(set.hideZero, true);
     // (issue 38) An inch design's values are its own texts, one for each
     // position, the datum's first
     const design = defaultDesign();

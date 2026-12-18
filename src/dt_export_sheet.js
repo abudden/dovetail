@@ -59,6 +59,10 @@ const DIMENSION_TEXT_MARGIN = 1;          // how far the centre lines run past t
 // drawing, the gap between it and their values, and between rows of
 // values
 const ORDINATE_LINE = 6;
+// The circle marking an ordinate dimension's datum (its origin, as ISO 129
+// draws an ordinate set, and as Nodus Draw draws it for lines this thin):
+// its radius
+const ORDINATE_ORIGIN = 0.6;
 // (Issue 62) The boards' thickness dimensions, on the edge views: how
 // far their lines stand off the boards' ends, and the gap between a line
 // and its value
@@ -562,8 +566,10 @@ export function dimensionText(value, units = 'mm') {
 
 // The parts of a dimension drawn as plain lines (for programs other than
 // Nodus, and the DXF): { extensions: [[p, q]], lines: [[p, q]], arrows:
-// [[points]] (filled triangles), bars: [[p, q]], text: { x, y } (its
-// baseline's middle) }.  Drawn as Nodus's "triangleBar" ends.
+// [[points]] (filled triangles), bars: [[p, q]], circles: [{ cx, cy, r }]
+// (unfilled: an ordinate dimension's origin), text: { x, y } (its
+// baseline's middle) }.  Drawn as Nodus's "triangleBar" ends (an ordinate
+// dimension: see below).
 //
 // With its text between the ends (d.outside null): |<-- 25 -->|, the text
 // above the line.  Too short for that (d.outside 'before' or 'after'), as
@@ -590,18 +596,27 @@ export function dimensionParts(d) {
     const bars = [[[left, y - bar], [left, y + bar]], [[right, y - bar], [right, y + bar]]];
     const extensions = [extension(x0, y0), extension(x1, y1)];
     if (d.ordinate) {
-        // An ordinate dimension (edge dimensions in a single row, as the
-        // 2D view draws them): an extension line from its mark to the
-        // line, and its value centred on the mark beyond the line (in its
-        // row: d.textY).  The first of a board's also has the line (from
-        // the edge measured from, d.from, to the furthest mark), barred at
-        // its ends, and the edge's extension line.
+        // An ordinate dimension (edge dimensions in a single row), in ISO
+        // 129's style, as Nodus Draw draws an ordinate set: an extension
+        // line from its mark to the line, the line from the datum (the
+        // edge measured from, d.from) to the mark with an arrowhead there
+        // pointing away from the datum, and its value centred on the mark
+        // beyond the line (in its row: d.textY).  (Each mark's line runs
+        // from the datum, so together they make one line out to the
+        // furthest mark, the nearer marks' arrowheads on it.)  The first
+        // of a board's also has the datum's extension line and the small
+        // circle marking the datum (its origin); the datum's own value
+        // (0) is not shown.
         const datumX = x0;
+        // (1: the mark is to the right of the datum)
+        const way = (x1 >= datumX) ? 1 : -1;
         return {
             extensions: d.first ? extensions : [extension(x1, y1)],
-            lines: d.first ? [[[Math.min(datumX, d.lineTo), y], [Math.max(datumX, d.lineTo), y]]] : [],
-            arrows: [],
-            bars: d.first ? [[[datumX, y - bar], [datumX, y + bar]], [[d.lineTo, y - bar], [d.lineTo, y + bar]]] : [],
+            // (The line stops at the arrowhead's base, under it)
+            lines: [[[datumX, y], [x1 - (way * arrow), y]]],
+            arrows: [head(x1, way)],
+            bars: [],
+            circles: d.first ? [{ cx: datumX, cy: y, r: ORDINATE_ORIGIN }] : [],
             text: { x: x1, y: d.textY },
         };
     }
@@ -611,6 +626,7 @@ export function dimensionParts(d) {
             lines: [[[left, y], [right, y]]],
             arrows: [head(left, -1), head(right, 1)],
             bars,
+            circles: [],
             text: { x: (left + right) / 2, y: y - 1 },
         };
     }
@@ -634,6 +650,7 @@ export function dimensionParts(d) {
         ],
         arrows: [head(near, inNear), head(far, -inNear)],
         bars,
+        circles: [],
         // (Centred on the line: the baseline a third of the text's height
         // below it)
         text: { x: textX, y: y + (TEXT_SIZE * 0.35) },
@@ -676,6 +693,7 @@ export function thicknessParts(m) {
         lines,
         arrows,
         bars: [],
+        circles: [],
         text: m.text,
     };
 }
