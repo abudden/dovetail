@@ -51,6 +51,8 @@ const DIMENSION_ROW = 12;
 // The radius (pixels) of the circle marking a dimension set's datum (the
 // edge it's measured from)
 const ORDINATE_ORIGIN = 3;
+// Half the length (pixels) of the bar across each of its arrowheads' tips
+const ORDINATE_BAR = 5;
 const DIMENSION_CHAR = 6.5;
 const DIMENSION_GAP = 6;
 const DIMENSION_ROWS_ALLOWED = 2;
@@ -375,7 +377,9 @@ export class View2D {
     // arrowhead at each mark (and at the other edge, where the line ends)
     // pointing away from the datum, and each mark numbered; way 1 below
     // the drawing (numbers below the line), -1 above it (numbers above
-    // the line)
+    // the line).  The view has no extension lines (the marks are on the
+    // line), so each arrowhead has a bar across its tip (->|, as Nodus's
+    // "Triangle ->|" line end) to show exactly where its mark is.
     renderDimensionSet(d, way) {
         const [, y] = this.toScreen(d.x0, d.y);
         const [datumX] = this.toScreen(d.datum, d.y);
@@ -393,6 +397,8 @@ export class View2D {
             const back = sx - (dir * ARROW);
             const points = [[sx, ly], [back, ly - (ARROW / 3)], [back, ly + (ARROW / 3)]];
             parts.push(`<polygon points="${points.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ')}" stroke="none" class="dt-dim-arrow"/>`);
+            // (The bar across the tip)
+            parts.push(`<line x1="${sx.toFixed(1)}" y1="${ly - ORDINATE_BAR}" x2="${sx.toFixed(1)}" y2="${ly + ORDINATE_BAR}" stroke-width="1" class="dt-dim-bar"/>`);
         };
         arrowAt(farX);
         // Each number goes on the first row (nearest the line) where it

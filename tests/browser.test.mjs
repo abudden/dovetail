@@ -1298,7 +1298,7 @@ test('the boards\' width is the stock\'s; a splayed box\'s height sets it (issue
     await page.close();
 });
 
-test('the 2D view\'s dimensions are in ISO 129\'s style, as the exports and Nodus Draw draw them: the edge measured from circled, an arrowhead at each mark pointing away from it', { skip }, async () => {
+test('the 2D view\'s dimensions are in ISO 129\'s style, as the exports and Nodus Draw draw them: the edge measured from circled, an arrowhead at each mark pointing away from it, barred (->|) as there are no extension lines', { skip }, async () => {
     const { page, errors } = await openPage(false);
     const set = page.locator('.dt-svg .dt-dimension-set[data-board="tail"]');
     // Each mark's arrowhead and the far edge's (where the line ends); one
@@ -1308,7 +1308,8 @@ test('the 2D view\'s dimensions are in ISO 129\'s style, as the exports and Nodu
         const circle = g.querySelector('.dt-dim-origin');
         const arrows = [...g.querySelectorAll('.dt-dim-arrow')].map((p) => p.getAttribute('points').split(' ').map((xy) => xy.split(',').map(Number)));
         return {
-            lines: g.querySelectorAll('line').length,
+            lines: g.querySelectorAll('line.dt-dim-line').length,
+            bars: [...g.querySelectorAll('line.dt-dim-bar')].map((b) => Number(b.getAttribute('x1'))),
             circles: g.querySelectorAll('circle').length,
             cx: Number(circle.getAttribute('cx')),
             from: Number(line.getAttribute('x1')),
@@ -1323,6 +1324,8 @@ test('the 2D view\'s dimensions are in ISO 129\'s style, as the exports and Nodu
     assert.equal(s.circles, 1);
     assert.ok(Math.abs(s.cx - s.from) < 0.11);
     assert.equal(s.arrows.length, s.numbers + 1);
+    // (No extension lines: a bar across each arrowhead's tip, ->|)
+    assert.deepEqual(s.bars, s.arrows.map((a) => a.x));
     // Measured from the top (the drawing's left): the arrowheads point right
     assert.ok(s.to > s.from);
     assert.ok(s.arrows.every((a) => (a.way === 1)));

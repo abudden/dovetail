@@ -784,9 +784,12 @@ ends and the datum shown as "0".)
 The 2D view draws them in the same style, in pixels: the line from the
 edge measured from (`datum` in the drawing's dimension sets, circled, 3 px)
 to the board's other edge, an arrowhead (6 px) at each mark and at that
-other edge (where the line ends, as its bar did), pointing away from the
-datum, and the numbers as before.  It has no extension lines (the marks are
-on the line); until then it had bars at both edges and a tick across the
+other edge (where the line ends), pointing away from the datum, and the
+numbers as before.  It has no extension lines (the marks are on the line),
+so each arrowhead has a bar across its tip (`->|`, owner: a plain arrowhead
+doesn't show exactly where a mark is without one), as Nodus's "Triangle
+->|" line end; the exports, which have extension lines, have plain
+arrowheads.  Until then it had bars at both edges and a tick across the
 line at each mark.
 
 *Alternatives:* a linear dimension from the edge to each mark, stacked
