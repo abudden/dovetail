@@ -1297,3 +1297,42 @@ test('the boards\' width is the stock\'s; a splayed box\'s height sets it (issue
     assert.deepEqual(errors, []);
     await page.close();
 });
+
+test('the 2D view\'s dimensions are in ISO 129\'s style, as the exports and Nodus Draw draw them: the edge measured from circled, an arrowhead at each mark pointing away from it', { skip }, async () => {
+    const { page, errors } = await openPage(false);
+    const set = page.locator('.dt-svg .dt-dimension-set[data-board="tail"]');
+    // Each mark's arrowhead and the far edge's (where the line ends); one
+    // circle at the edge measured from; no bars or ticks across the line
+    const shape = () => set.evaluate((g) => {
+        const line = g.querySelector('.dt-dim-line');
+        const circle = g.querySelector('.dt-dim-origin');
+        const arrows = [...g.querySelectorAll('.dt-dim-arrow')].map((p) => p.getAttribute('points').split(' ').map((xy) => xy.split(',').map(Number)));
+        return {
+            lines: g.querySelectorAll('line').length,
+            circles: g.querySelectorAll('circle').length,
+            cx: Number(circle.getAttribute('cx')),
+            from: Number(line.getAttribute('x1')),
+            to: Number(line.getAttribute('x2')),
+            // Each arrowhead's tip and which way it points (1: right)
+            arrows: arrows.map(([tip, back]) => ({ x: tip[0], way: Math.sign(tip[0] - back[0]) })),
+            numbers: g.querySelectorAll('text').length,
+        };
+    });
+    let s = await shape();
+    assert.equal(s.lines, 1);
+    assert.equal(s.circles, 1);
+    assert.ok(Math.abs(s.cx - s.from) < 0.11);
+    assert.equal(s.arrows.length, s.numbers + 1);
+    // Measured from the top (the drawing's left): the arrowheads point right
+    assert.ok(s.to > s.from);
+    assert.ok(s.arrows.every((a) => (a.way === 1)));
+    // From the bottom: the circle at the right, the arrowheads pointing left
+    await page.locator('.dt-tab', { hasText: 'Layout' }).click();
+    await page.locator('.dt-panel:visible .dt-field', { hasText: 'Measure from' }).locator('button', { hasText: 'Bottom' }).click();
+    s = await shape();
+    assert.ok(s.to < s.from);
+    assert.ok(Math.abs(s.cx - s.from) < 0.11);
+    assert.ok(s.arrows.every((a) => (a.way === -1)));
+    assert.deepEqual(errors, []);
+    await page.close();
+});
