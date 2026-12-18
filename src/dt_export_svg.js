@@ -127,8 +127,10 @@ function anchorAt(shapes, anchors, point, view = 'faces') {
 // dimension: its datum (the reference edge, d.from, the same for all of
 // them) and each mark (d.to) as a position, attached to the shapes' corners
 // as the other dimensions' ends are.  In its group, the set drawn with plain
-// lines and text too, as the 2D view draws it, for other programs (Nodus
-// draws it again from its description, the datum then shown as "0").
+// lines and text too, for other programs (Nodus draws it again from its
+// description).  In ISO 129's style, as Nodus Draw draws new ordinate
+// sets: an arrowhead at each position pointing away from the datum, the
+// datum marked by a small circle and its "0" not shown (hideZero).
 function ordinateGroup(set, sheet, anchors) {
     const first = set[0];
     const end = (point) => {
@@ -149,8 +151,9 @@ function ordinateGroup(set, sheet, anchors) {
         decimals: 1,
         trimZeros: true,
         showUnit: false,
-        arrow: 'endBar',
+        arrow: 'triangle',
         extensions: true,
+        hideZero: true,
     };
     if (ends.length > 2) {
         description.points = ends.slice(2);
@@ -168,6 +171,14 @@ function ordinateGroup(set, sheet, anchors) {
         for (const [a, b] of p.extensions.concat(p.bars, p.lines)) {
             k += 1;
             children.push(`<path id="${first.id}-${k}" d="${pathData([a, b], false)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
+        }
+        for (const arrow of p.arrows) {
+            k += 1;
+            children.push(`<path id="${first.id}-${k}" d="${pathData(arrow, true)}" fill="${DIMENSION}" stroke="none"/>`);
+        }
+        for (const c of p.circles) {
+            k += 1;
+            children.push(`<circle id="${first.id}-${k}" cx="${n(c.cx)}" cy="${n(c.cy)}" r="${n(c.r)}" fill="none" stroke="${DIMENSION}" stroke-width="${DIMENSION_WIDTH}"/>`);
         }
         k += 1;
         children.push(`<text id="${first.id}-${k}" x="${n(p.text.x)}" y="${n(p.text.y)}" font-family="${FONT}" font-size="${n(sheet.textSize)}" text-anchor="middle" fill="${DIMENSION}">${escapeText(dimensionText(d.value, sheet.units))}</text>`);

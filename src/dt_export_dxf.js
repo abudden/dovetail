@@ -223,6 +223,15 @@ export function dxf(design) {
         for (const arrow of p.arrows) {
             solid('DIMENSIONS', arrow);
         }
+        // (An ordinate dimension's origin: the circle marking its datum)
+        for (const c of p.circles) {
+            g(0, 'CIRCLE');
+            g(8, 'DIMENSIONS');
+            g(10, X(c.cx));
+            g(20, Y(c.cy));
+            g(30, '0.0');
+            g(40, n(c.r));
+        }
         text('DIMENSIONS', dimensionText(d.value, sheet.units), p.text.x, p.text.y, sheet.textSize, 'middle');
     }
     // The boards' thicknesses on the edge views (issue 62)

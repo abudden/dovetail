@@ -759,23 +759,27 @@ dimensions measure the end line (where the faces fold): from the chosen
 edge to every mark in a single row (`edge`), or along a chain with the
 overall width beneath (`chain`).
 
-From the edge, the dimensions are drawn as the 2D view draws them (and
-as ordinate dimensions are drawn): one line along the board, 6 mm from
-the drawing and barred at its ends (the edge measured from and the
-furthest mark), an extension line from each mark to it, and each mark's
-distance from the edge centred on the mark beyond the line.  Values too
-close to the one before go on a second row (taken from left to right,
-each value in the first row where it clears the last value in that row:
-the two sides of a pin usually alternate).  When the reference edge is
-offset (issue 58), the pin board's are the same above it.  In the SVG,
-each board's are one Nodus ordinate dimension (`measure` "ordinate": the
-datum, its edge, and each mark a position, attached to the outlines'
-corners as a chain's ends are; an inch design's values as its own
-`texts`), its group holding them drawn as plain lines and text too, for
-other programs.  Nodus draws them again from that description, with the
-datum shown as "0" and the values staggered as it staggers them.  (Until
-Nodus had ordinate dimensions they were plain lines and text only, grouped
-per mark.)
+From the edge, the dimensions are exported in ISO 129's style for
+ordinate dimensions, as Nodus Draw draws new ordinate sets: one line along
+the board, 6 mm from the drawing, from the edge measured from (the datum,
+marked by a small circle, its own "0" not shown) out to the furthest mark;
+an extension line from each mark to it (from 1 mm off the mark to 1.5 mm
+past the line); an arrowhead at each mark on the line, pointing away from
+the datum; and each mark's distance from the edge centred on the mark
+beyond the line.  Values too close to the one before go on a second row
+(taken from left to right, each value in the first row where it clears the
+last value in that row: the two sides of a pin usually alternate).  When
+the reference edge is offset (issue 58), the pin board's are the same
+above it.  The SVG and the DXF draw them alike (`dimensionParts`).  In the
+SVG, each board's are one Nodus ordinate dimension (`measure` "ordinate",
+`arrow` "triangle", `hideZero`: the datum, its edge, and each mark a
+position, attached to the outlines' corners as a chain's ends are; an inch
+design's values as its own `texts`), its group holding them drawn as plain
+lines and text too, for other programs.  Nodus draws them again from that
+description, the values staggered as it staggers them.  (Until Nodus had
+ordinate dimensions they were plain lines and text only, grouped per mark;
+until Nodus drew ordinate sets in ISO 129's style, with bars at the line's
+ends and the datum shown as "0".  The 2D view still draws them barred.)
 
 *Alternatives:* a linear dimension from the edge to each mark, stacked
 nearest first (as before: a row per mark, nine rows for a 300 mm board

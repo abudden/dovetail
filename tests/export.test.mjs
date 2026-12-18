@@ -194,8 +194,8 @@ test('dimensions from the edge are in a single row, as the 2D view has them', ()
     assert.equal(new Set(s.dimensions.map((d) => d.textY)).size, 2);
     const top = s.dimensions[0].from[0];
     const line = s.dimensions[0].y;
-    let lines = 0;
     let bars = 0;
+    let circles = 0;
     for (const d of s.dimensions) {
         const p = dimensionParts(d);
         // ... measured from the top edge (the drawing's left)
@@ -205,18 +205,27 @@ test('dimensions from the edge are in a single row, as the 2D view has them', ()
         // drawing)
         close(p.text.x, d.to[0]);
         assert.ok(p.text.y > (line + 2));
-        // No arrowheads; the mark's extension line reaches the line
-        assert.equal(p.arrows.length, 0);
+        // In ISO 129's style, as Nodus draws ordinate sets: an arrowhead
+        // at the mark, pointing away from the edge, on a line from the
+        // edge to it (stopping under the arrowhead); the mark's extension
+        // line reaches the line
+        assert.equal(p.arrows.length, 1);
+        close(p.arrows[0][0][0], d.to[0]);
+        close(p.arrows[0][0][1], line);
+        assert.ok(p.arrows[0][1][0] < d.to[0]);
+        assert.equal(p.lines.length, 1);
+        close(p.lines[0][0][0], top);
+        assert.ok((p.lines[0][1][0] < d.to[0]) && (p.lines[0][1][0] > p.arrows[0][1][0] - 1e-9));
         assert.ok(p.extensions.some(([a, b]) => ((Math.abs(a[0] - d.to[0]) < 1e-9) && (b[1] > line))));
-        lines += p.lines.length;
         bars += p.bars.length;
+        circles += p.circles.length;
     }
-    // One line, from the edge to the furthest mark, barred at its ends
-    assert.equal(lines, 1);
-    assert.equal(bars, 2);
+    // No bars; the edge (the datum) marked by one small circle on the line
+    assert.equal(bars, 0);
+    assert.equal(circles, 1);
     const p = dimensionParts(s.dimensions[0]);
-    close(p.lines[0][0][0], top);
-    close(p.lines[0][1][0], Math.max(...s.dimensions.map((d) => d.to[0])));
+    close(p.circles[0].cx, top);
+    close(p.circles[0].cy, line);
     // In the SVG: one Nodus ordinate dimension, its datum the top edge and
     // a position at each mark (each attached to a shape's corner), its row
     // where the sheet's line is; drawn with plain lines and text too
@@ -227,7 +236,9 @@ test('dimensions from the edge are in a single row, as the 2D view has them', ()
     const set = sets[0];
     assert.equal(set.measure, 'ordinate');
     assert.equal(set.orientation, 'horizontal');
-    assert.equal(set.arrow, 'endBar');
+    assert.equal(set.arrow, 'triangle');
+    // (The datum's 0 not shown, as Nodus's new sets)
+    assert.equal(set.hideZero, true);
     const positions = set.ends.concat(set.points);
     assert.equal(positions.length, s.dimensions.length + 1);
     const anchors = new Map();
@@ -296,7 +307,18 @@ test('the DXF is R12, with the drawing\'s layers and entities', () => {
     const polylines = p.filter(([c, v]) => ((c === 0) && (v === 'POLYLINE'))).length;
     // (... and the projection symbol's cone)
     assert.equal(polylines, s.shapes.length + 1);
-    assert.equal(p.filter(([c, v]) => ((c === 0) && (v === 'CIRCLE'))).length, 2);
+    // The projection symbol's two circles, and the circle marking each
+    // ordinate dimension's datum (one board's, from the edge), on DIMENSIONS
+    const circleLayers = [];
+    for (let i = 0; i < p.length - 1; i++) {
+        if ((p[i][0] === 0) && (p[i][1] === 'CIRCLE') && (p[i + 1][0] === 8)) {
+            circleLayers.push(p[i + 1][1]);
+        }
+    }
+    assert.deepEqual(circleLayers.sort(), ['DIMENSIONS', 'TEXT', 'TEXT']);
+    // An arrowhead (a SOLID) at each ordinate position, as in the SVG
+    const solids = p.filter(([c, v]) => ((c === 0) && (v === 'SOLID'))).length;
+    assert.ok(solids >= s.dimensions.filter((d) => d.ordinate).length);
     assert.equal(p.filter(([c, v]) => ((c === 0) && (v === 'SEQEND'))).length, polylines);
     // The dimension values are there as text
     const texts = p.filter(([c]) => (c === 1)).map(([, v]) => v);
