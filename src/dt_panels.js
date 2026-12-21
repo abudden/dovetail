@@ -15,6 +15,7 @@ import { cornerAngle } from './dt_corner.js';
 import { jointWidth, boxHeight, stockForHeight, stockWidths } from './dt_joint.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
+import { pdf } from './dt_export_pdf.js';
 import { sheetFor, scaleText, scalesFor, scaleSetting } from './dt_export_sheet.js';
 import { dxf } from './dt_export_dxf.js';
 import { designStep } from './dt_export_step.js';
@@ -920,6 +921,9 @@ export class Panels {
             () => ctx.download(markingList(ctx.design()), '.txt', 'text/plain;charset=utf-8'));
         download('export.downloadSvg', 'export.downloadSvgHint',
             () => ctx.download(nodusSvg(ctx.design()), '.svg', 'image/svg+xml'));
+        // (issue 74) The same drawing as a PDF, to print
+        download('export.downloadPdf', 'export.downloadPdfHint',
+            () => ctx.download(pdf(ctx.design()), '.pdf', 'application/pdf'));
         download('export.downloadDxf', 'export.downloadDxfHint',
             () => ctx.download(dxf(ctx.design()), '.dxf', 'application/dxf'));
         const copy = download('export.copy', 'export.copyHint', async () => {

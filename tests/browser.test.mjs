@@ -1064,6 +1064,11 @@ test('the export window: the marking list, SVG and DXF', { skip }, async () => {
     assert.match(svg, /<g id="dimension-1" nodus:dimension='\{"measure":"ordinate"/);
     const dxfText = await fetch('Download DXF', 'Tea caddy.dxf');
     assert.match(dxfText, /AC1009/);
+    // (issue 74) The PDF, whole: its end, and its length the stream's
+    const pdfText = await fetch('Download PDF', 'Tea caddy.pdf');
+    assert.ok(pdfText.startsWith('%PDF-1.4'));
+    assert.ok(pdfText.endsWith('%%EOF\n'));
+    assert.match(pdfText, /\(Dovetail Designer: Tea caddy\) Tj/);
     // The SVG is well-formed XML, and draws (the browser parses and shows it)
     const parsed = await page.evaluate((source) => {
         const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
@@ -1122,11 +1127,11 @@ test('the SVG\'s page size and orientation, with the scale it will be drawn at (
     assert.deepEqual(await select.locator('option').allTextContents(),
         ['Fit drawing', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'US Letter']);
     assert.equal(await orientation.locator('button', { hasText: 'Landscape' }).getAttribute('aria-pressed'), 'true');
-    assert.equal(await note.textContent(), 'The SVG drawing is full size (1:1)');
+    assert.equal(await note.textContent(), 'The drawing is full size (1:1)');
     // Portrait: the default joint no longer fits across at full size
     await orientation.locator('button', { hasText: 'Portrait' }).click();
     assert.equal((await design(page)).export.orientation, 'portrait');
-    assert.equal(await note.textContent(), 'The SVG drawing is at 1:2 to fit the page');
+    assert.equal(await note.textContent(), 'The drawing is at 1:2 to fit the page');
     // The downloaded SVG is on that page, at that scale
     const [download] = await Promise.all([
         page.waitForEvent('download'),
@@ -1139,7 +1144,7 @@ test('the SVG\'s page size and orientation, with the scale it will be drawn at (
     // Fit drawing: no orientation, full size
     await select.selectOption('fit');
     assert.equal(await orientation.isVisible(), false);
-    assert.equal(await note.textContent(), 'The SVG drawing is full size (1:1)');
+    assert.equal(await note.textContent(), 'The drawing is full size (1:1)');
     // Too small for anything: a warning (a wide board, with many tails,
     // on A6)
     await page.locator('.dt-tab', { hasText: 'Boards' }).click();
