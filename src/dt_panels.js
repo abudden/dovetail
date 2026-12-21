@@ -15,7 +15,7 @@ import { cornerAngle } from './dt_corner.js';
 import { jointWidth, boxHeight, stockForHeight, stockWidths } from './dt_joint.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
-import { sheetFor, scaleText } from './dt_export_sheet.js';
+import { sheetFor, scaleText, scalesFor } from './dt_export_sheet.js';
 import { dxf } from './dt_export_dxf.js';
 import { designStep } from './dt_export_step.js';
 import { loadManifold } from './dt_manifold.js';
@@ -66,7 +66,8 @@ function widthNote(parent) {
 }
 
 // (issue 37) A line below the page size saying the scale the SVG drawing
-// will be made at (worked out as the export does), and whether it fits
+// will be made at (worked out as the export does), and whether it fits;
+// (issue 75) enlarged, or at the scale chosen
 function scaleNote(parent) {
     const row = element('div', 'dt-field dt-note', parent);
     row.setAttribute('aria-live', 'polite');
@@ -74,14 +75,23 @@ function scaleNote(parent) {
         row,
         sync(design) {
             const sheet = sheetFor(design);
+            const scale = scaleText(sheet.scale);
+            // (A scale chosen, rather than the largest that fits)
+            const given = (scalesFor(design.export.scale).length === 1);
             if (!sheet.fits) {
-                row.textContent = t('export.scaleNoFit', { scale: scaleText(sheet.scale) });
+                row.textContent = t(given ? 'export.scaleGivenNoFit' : 'export.scaleNoFit', { scale });
             }
             else if (sheet.scale === 1) {
                 row.textContent = t('export.scaleFull');
             }
+            else if (given) {
+                row.textContent = t('export.scaleGiven', { scale });
+            }
+            else if (sheet.scale < 1) {
+                row.textContent = t('export.scaleEnlarged', { scale });
+            }
             else {
-                row.textContent = t('export.scaleReduced', { scale: scaleText(sheet.scale) });
+                row.textContent = t('export.scaleReduced', { scale });
             }
             row.classList.toggle('dt-warning', !sheet.fits);
         },
@@ -851,6 +861,25 @@ export class Panels {
             visible: (d) => (d.export.page !== 'fit'),
             get: (d) => d.export.orientation,
             set: (d, v) => { d.export.orientation = v; },
+        }));
+        // (issue 75) The drawing's scale: full size or smaller (the
+        // default), the largest that fits, or one of ISO 5455's
+        this.add(selectField(column, ctx, {
+            labelKey: 'export.scale', hintKey: 'export.scaleHint', idSuffix,
+            choices: [
+                { value: 'reduce', labelKey: 'export.scale.reduce' },
+                { value: 'largest', labelKey: 'export.scale.largest' },
+                { value: '10:1', labelKey: 'export.scale.10to1' },
+                { value: '5:1', labelKey: 'export.scale.5to1' },
+                { value: '2:1', labelKey: 'export.scale.2to1' },
+                { value: '1:1', labelKey: 'export.scale.1to1' },
+                { value: '1:2', labelKey: 'export.scale.1to2' },
+                { value: '1:5', labelKey: 'export.scale.1to5' },
+                { value: '1:10', labelKey: 'export.scale.1to10' },
+                { value: '1:20', labelKey: 'export.scale.1to20' },
+            ],
+            get: (d) => d.export.scale,
+            set: (d, v) => { d.export.scale = v; },
         }));
         this.add(scaleNote(column));
 

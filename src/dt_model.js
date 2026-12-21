@@ -96,6 +96,10 @@ export const EXPORT_DIMENSIONS = ['edge', 'chain', 'none'];
 export const EXPORT_PAGES = ['fit', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'letter'];
 // The page's orientation (not used with 'fit')
 export const EXPORT_ORIENTATIONS = ['landscape', 'portrait'];
+// (issue 75) The exported drawing's scale: 'reduce' (full size, or the
+// largest reducing scale that fits), 'largest' (the largest scale that
+// fits, enlarging too), or one of ISO 5455's scales (page:drawing)
+export const EXPORT_SCALES = ['reduce', 'largest', '10:1', '5:1', '2:1', '1:1', '1:2', '1:5', '1:10', '1:20'];
 
 // The settings of one edge (top or bottom) of a new design
 function defaultEdge() {
@@ -220,6 +224,9 @@ export function defaultDesign() {
             // drawn to the largest scale (1:1 if it fits) that fits
             page: 'A4',
             orientation: 'landscape',
+            // (issue 75) ... or the largest that fits (enlarging too), or
+            // a given scale (EXPORT_SCALES)
+            scale: 'reduce',
         },
     };
 }
@@ -439,6 +446,7 @@ export function normaliseDesign(input) {
     d.export.dimensions = choice(ex.dimensions, d.export.dimensions, EXPORT_DIMENSIONS);
     d.export.page = choice(ex.page, d.export.page, EXPORT_PAGES);
     d.export.orientation = choice(ex.orientation, d.export.orientation, EXPORT_ORIENTATIONS);
+    d.export.scale = choice(ex.scale, d.export.scale, EXPORT_SCALES);
 
     // A lid laid out on its own ends as the box does at its edges (half
     // pins, or tails) and so does the body, the two sharing the cut pin (or

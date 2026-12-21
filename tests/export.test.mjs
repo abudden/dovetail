@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
 import { markingList } from '../src/dt_export_text.js';
-import { sheetFor, paperFor, scaleText, PAPER_SIZES, dimensionParts, dimensionTextAt, ordinateRows } from '../src/dt_export_sheet.js';
+import { sheetFor, paperFor, scaleText, scalesFor, PAPER_SIZES, dimensionParts, dimensionTextAt, ordinateRows } from '../src/dt_export_sheet.js';
 import { nodusSvg } from '../src/dt_export_svg.js';
 import { dxf } from '../src/dt_export_dxf.js';
 
@@ -401,11 +401,11 @@ test('the DXF\'s text is ASCII, with other characters escaped', () => {
 });
 
 test('the export settings are read from files, with defaults for anything wrong', () => {
-    const defaults = { from: 'top', baseline: false, dimensions: 'edge', page: 'A4', orientation: 'landscape' };
+    const defaults = { from: 'top', baseline: false, dimensions: 'edge', page: 'A4', orientation: 'landscape', scale: 'reduce' };
     assert.deepEqual(normaliseDesign({}).export, defaults);
-    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait' } }).export,
-        { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait' });
-    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7, page: 'B5', orientation: 'sideways' } }).export,
+    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: '2:1' } }).export,
+        { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: '2:1' });
+    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7, page: 'B5', orientation: 'sideways', scale: 2 } }).export,
         defaults);
 });
 
@@ -474,6 +474,50 @@ test('a drawing too big for the page is made smaller, at the first scale that fi
     const portrait = design({ boards: { width: 300 }, export: { orientation: 'portrait' } });
     assert.equal(sheetFor(portrait).scale, 5);
     assert.equal(sheetFor(portrait).width, 210);
+});
+
+test('the drawing\'s scale: the largest that fits, enlarging too, or a scale chosen (issue 75)', () => {
+    // The settings as the scales tried
+    assert.deepEqual(scalesFor('reduce'), [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]);
+    assert.deepEqual(scalesFor('largest').slice(0, 4), [0.1, 0.2, 0.5, 1]);
+    assert.deepEqual(scalesFor('2:1'), [0.5]);
+    assert.deepEqual(scalesFor('1:5'), [5]);
+    assert.equal(scaleText(0.5), '2:1');
+    // A small joint: full size by default; enlarged to fill A4 when the
+    // largest scale is asked for
+    const small = { boards: { width: 40, tailThickness: 6, pinThickness: 6 } };
+    assert.equal(sheetFor(design(small)).scale, 1);
+    const largest = sheetFor(design({ ...small, export: { scale: 'largest' } }));
+    assert.ok(largest.scale < 1);
+    assert.ok(largest.fits);
+    // ... the largest: the next larger doesn't fit
+    const next = scalesFor('largest')[scalesFor('largest').indexOf(largest.scale) - 1];
+    assert.ok(next !== undefined);
+    assert.equal(sheetFor(design({ ...small, export: { scale: 'largest' } }), 'A4', String(1 / next) + ':1').fits, false);
+    // ... the geometry made larger by the scale; the values the real sizes
+    const fit = sheetFor(design(small), 'fit');
+    const a = largest.dimensions;
+    for (const x of a) {
+        close(Math.abs(x.to[0] - x.from[0]) * largest.scale, x.value);
+    }
+    assert.deepEqual(a.map((x) => x.value), fit.dimensions.map((x) => x.value));
+    // ... said in the title, and given to Nodus
+    const svg = nodusSvg(design({ ...small, export: { scale: 'largest' } }));
+    assert.match(svg, new RegExp(`nodus:scale="${largest.scale}"`));
+    assert.ok(largest.texts.some((x) => x.text.includes(scaleText(largest.scale))));
+    // A scale chosen is used whether it fits or not
+    assert.equal(sheetFor(design({ ...small, export: { scale: '2:1' } })).scale, 0.5);
+    const tooBig = sheetFor(design({ boards: { width: 300 }, export: { scale: '1:1' } }));
+    assert.equal(tooBig.scale, 1);
+    assert.equal(tooBig.fits, false);
+    // ... and on a page sized to fit, which is otherwise full size
+    assert.equal(sheetFor(design({ ...small, export: { scale: '2:1' } }), 'fit').scale, 0.5);
+    assert.equal(sheetFor(design({ ...small, export: { scale: 'largest' } }), 'fit').scale, 1);
+    // The DXF is always full size
+    const dxfText = dxf(design({ ...small, export: { scale: '2:1' } }));
+    assert.equal(dxfText, dxf(design(small)));
+    // An unknown setting is the default
+    assert.equal(normaliseDesign({ ...defaultDesign(), export: { ...defaultDesign().export, scale: '3:7' } }).export.scale, 'reduce');
 });
 
 test('a drawing at a scale says so, and Nodus is given the scale (issue 37)', () => {

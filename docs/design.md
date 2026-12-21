@@ -892,7 +892,7 @@ sizes and have their own paper layouts.
 *Alternatives:* any scale that fits exactly (1:2.37: unusual, and harder to
 measure from); scaling the text with the drawing (unreadable at 1:5);
 offering the scale as a setting of its own (the issue asked for it to
-follow the page); centring the drawing on the page (it then often meets
+follow the page; issue 75 then added one, below); centring the drawing on the page (it then often meets
 the projection symbol in the corner).
 
 **What follows:** A4 landscape has room for little more than the default
@@ -901,6 +901,31 @@ joint at full size: with dimensions from the edge, boards wider than
 the thickness, and the title and the stack of dimensions take about
 120 mm), are drawn at 1:2.  A3 (or *Fit drawing*) gives full size for most
 joints; the Export settings say which scale each page gives.
+
+### The drawing's scale as a setting (issue 75)
+
+**Chosen:** the scale is a setting (`export.scale`) below the page size,
+for when a small joint would be clearer larger.  *Full size or smaller*
+(the default) is the behaviour above.  *Largest that fits* tries ISO
+5455's enlarging scales first (10:1, 5:1, 2:1) and then the reducing ones,
+and takes the first at which the drawing fits.  A scale chosen from the
+list (10:1 to 1:20, ISO 5455's) is used whether it fits or not, and the
+Export settings warn when it doesn't.  On a page sized to the drawing,
+*Full size or smaller* and *Largest that fits* are both full size (there's
+no page to fill), and a chosen scale is that scale, the page sized to the
+drawing at it.  An enlarged page is written for Nodus as a reduced one is
+(`nodus:scale` `0.5` for 2:1), and says its scale in the same places.
+The DXF stays at full size whatever the setting.
+
+*Alternatives:* a scale typed in as a ratio (any scale, but an unusual
+one such as 3:1 is harder to measure from, and the text needs checking as
+it's typed); enlarging by default when it fits (a joint printed larger
+than life can't be held against the wood, which is what full size is for).
+
+**What follows:** the default joint at *Largest that fits* is still 1:1 on
+A4 and A3 (its height, with the title and dimensions, is what limits it);
+a 40 mm joint in 6 mm boards is 2:1 on A4.  A list of the scales offered
+lives in `EXPORT_SCALES` (`dt_model.js`), which the panel's choices match.
 
 ## STEP export
 
