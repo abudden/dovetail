@@ -5,3 +5,5 @@ ScriptProcessing:
     Method: script
     Script: tools/build.py
 MainImage: dovetail-main-image.png
+ExtraLinks:
+    - software
