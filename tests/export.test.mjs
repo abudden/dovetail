@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defaultDesign, normaliseDesign } from '../src/dt_model.js';
+import { defaultDesign, normaliseDesign, scaleRatio } from '../src/dt_model.js';
 import { markingList } from '../src/dt_export_text.js';
 import { sheetFor, paperFor, scaleText, scalesFor, PAPER_SIZES, dimensionParts, dimensionTextAt, ordinateRows } from '../src/dt_export_sheet.js';
 import { nodusSvg } from '../src/dt_export_svg.js';
@@ -401,11 +401,11 @@ test('the DXF\'s text is ASCII, with other characters escaped', () => {
 });
 
 test('the export settings are read from files, with defaults for anything wrong', () => {
-    const defaults = { from: 'top', baseline: false, dimensions: 'edge', page: 'A4', orientation: 'landscape', scale: 'reduce' };
+    const defaults = { from: 'top', baseline: false, dimensions: 'edge', page: 'A4', orientation: 'landscape', scale: 'reduce', customScale: '3:1' };
     assert.deepEqual(normaliseDesign({}).export, defaults);
-    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: '2:1' } }).export,
-        { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: '2:1' });
-    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7, page: 'B5', orientation: 'sideways', scale: 2 } }).export,
+    assert.deepEqual(normaliseDesign({ export: { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: 'custom', customScale: ' 1 : 2.50 ' } }).export,
+        { from: 'bottom', baseline: true, dimensions: 'chain', page: 'letter', orientation: 'portrait', scale: 'custom', customScale: '1:2.5' });
+    assert.deepEqual(normaliseDesign({ export: { from: 'left', baseline: 'yes', dimensions: 7, page: 'B5', orientation: 'sideways', scale: 2, customScale: '0:1' } }).export,
         defaults);
 });
 
@@ -516,6 +516,20 @@ test('the drawing\'s scale: the largest that fits, enlarging too, or a scale cho
     // The DXF is always full size
     const dxfText = dxf(design({ ...small, export: { scale: '2:1' } }));
     assert.equal(dxfText, dxf(design(small)));
+    // A ratio typed in ('custom'): any, from 50:1 to 1:1000
+    assert.equal(scaleRatio('3:1'), 1 / 3);
+    assert.equal(scaleRatio(' 1 : 2.5 '), 2.5);
+    for (const bad of ['3:', '3', '3:0', '0:1', '-1:2', '1:2:3', 'a:b', '100:1', '1:2000', '']) {
+        assert.equal(scaleRatio(bad), null, bad);
+    }
+    assert.equal(scaleRatio('50:1'), 1 / 50);
+    assert.equal(scaleRatio('1:1000'), 1000);
+    const three = sheetFor(design({ ...small, export: { scale: 'custom', customScale: '3:1' } }));
+    close(three.scale, 1 / 3);
+    assert.equal(scaleText(three.scale), '3:1');
+    assert.match(nodusSvg(design({ ...small, export: { scale: 'custom', customScale: '3:1' } })), /nodus:scale="0.333"/);
+    // (The ratio is kept when another scale is chosen, and used only for 'custom')
+    assert.equal(sheetFor(design({ ...small, export: { scale: 'reduce', customScale: '3:1' } })).scale, 1);
     // An unknown setting is the default
     assert.equal(normaliseDesign({ ...defaultDesign(), export: { ...defaultDesign().export, scale: '3:7' } }).export.scale, 'reduce');
 });

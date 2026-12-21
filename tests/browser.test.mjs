@@ -1173,12 +1173,25 @@ test('the Export tab has the same settings and downloads as the window', { skip 
     // Each label still belongs to its own box (the ids differ)
     const ids = await page.locator('[id^="dt-field-export-"]').evaluateAll((els) => els.map((e) => e.id));
     assert.equal(new Set(ids).size, ids.length);
-    assert.deepEqual(ids.sort(), ['dt-field-export-dimensions', 'dt-field-export-dimensions-window', 'dt-field-export-page', 'dt-field-export-page-window',
-        'dt-field-export-scale', 'dt-field-export-scale-window']);
+    assert.deepEqual(ids.sort(), ['dt-field-export-customScale', 'dt-field-export-customScale-window', 'dt-field-export-dimensions', 'dt-field-export-dimensions-window',
+        'dt-field-export-page', 'dt-field-export-page-window', 'dt-field-export-scale', 'dt-field-export-scale-window']);
     // (issue 75) The scale: a scale chosen that doesn't fit is warned of
     await win.locator('#dt-field-export-scale-window').selectOption('10:1');
     assert.equal((await design(page)).export.scale, '10:1');
     assert.match(await win.locator('.dt-note.dt-warning').textContent(), /doesn't fit this page at 10:1/);
+    // ... or a ratio typed in: the box shows only for 'Other', and text
+    // that isn't a ratio is marked and changes nothing
+    const ratio = win.locator('#dt-field-export-customScale-window');
+    assert.equal(await ratio.isVisible(), false);
+    await win.locator('#dt-field-export-scale-window').selectOption('custom');
+    assert.equal(await ratio.isVisible(), true);
+    await ratio.fill('1:');
+    assert.equal(await ratio.getAttribute('aria-invalid'), 'true');
+    assert.equal((await design(page)).export.customScale, '3:1');
+    await ratio.fill('1:2.5');
+    assert.equal(await ratio.getAttribute('aria-invalid'), 'false');
+    assert.equal((await design(page)).export.customScale, '1:2.5');
+    assert.match(await win.locator('.dt-note').last().textContent(), /at 1:2\.5/);
     // The tab's downloads work as the window's do
     await page.keyboard.press('Escape');
     const [download] = await Promise.all([

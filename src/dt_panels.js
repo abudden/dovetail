@@ -9,13 +9,13 @@ import { t } from './dt_i18n.js';
 import { numberField, textField, selectField, segmentedField, checkboxField, buttonField } from './dt_form.js';
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
 import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
-import { LIMITS, setUnits, doubleAllowed } from './dt_model.js';
+import { LIMITS, setUnits, doubleAllowed, tidyScaleRatio } from './dt_model.js';
 import { MM_PER_INCH, lengthText } from './dt_units.js';
 import { cornerAngle } from './dt_corner.js';
 import { jointWidth, boxHeight, stockForHeight, stockWidths } from './dt_joint.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
-import { sheetFor, scaleText, scalesFor } from './dt_export_sheet.js';
+import { sheetFor, scaleText, scalesFor, scaleSetting } from './dt_export_sheet.js';
 import { dxf } from './dt_export_dxf.js';
 import { designStep } from './dt_export_step.js';
 import { loadManifold } from './dt_manifold.js';
@@ -77,7 +77,7 @@ function scaleNote(parent) {
             const sheet = sheetFor(design);
             const scale = scaleText(sheet.scale);
             // (A scale chosen, rather than the largest that fits)
-            const given = (scalesFor(design.export.scale).length === 1);
+            const given = (scalesFor(scaleSetting(design)).length === 1);
             if (!sheet.fits) {
                 row.textContent = t(given ? 'export.scaleGivenNoFit' : 'export.scaleNoFit', { scale });
             }
@@ -877,10 +877,31 @@ export class Panels {
                 { value: '1:5', labelKey: 'export.scale.1to5' },
                 { value: '1:10', labelKey: 'export.scale.1to10' },
                 { value: '1:20', labelKey: 'export.scale.1to20' },
+                { value: 'custom', labelKey: 'export.scale.custom' },
             ],
             get: (d) => d.export.scale,
             set: (d, v) => { d.export.scale = v; },
         }));
+        // ... any other scale, typed as a ratio (page:drawing).  Text that
+        // isn't one (yet: "3:" on the way to "3:1") changes nothing, and the
+        // box is marked until it is; leaving the box shows the scale in use.
+        const custom = textField(column, ctx, {
+            labelKey: 'export.customScale', hintKey: 'export.customScaleHint', idSuffix,
+            placeholderKey: 'export.customScalePlaceholder',
+            visible: (d) => (d.export.scale === 'custom'),
+            get: (d) => d.export.customScale,
+            set: (d, v) => {
+                const tidy = tidyScaleRatio(v);
+                if (tidy !== null) {
+                    d.export.customScale = tidy;
+                }
+            },
+        });
+        custom.input.addEventListener('input', () => {
+            custom.input.setAttribute('aria-invalid', String(tidyScaleRatio(custom.input.value) === null));
+        });
+        custom.input.addEventListener('blur', () => custom.input.removeAttribute('aria-invalid'));
+        this.add(custom);
         this.add(scaleNote(column));
 
         // The downloads (each made from the design as it is when clicked)

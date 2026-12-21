@@ -31,6 +31,7 @@ import { drawingFor } from './dt_drawing.js';
 import { jointShape } from './dt_joint.js';
 import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 import { angleText, styleName } from './dt_names.js';
+import { scaleRatio } from './dt_model.js';
 
 const MARGIN = 15;              // round everything (mm)
 const PAPER_MARGIN = 10;        // round everything on a paper size (issue 37)
@@ -91,22 +92,27 @@ export const DRAWING_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 // before the others for the largest scale that fits
 export const ENLARGING_SCALES = [0.1, 0.2, 0.5];
 
-// (issue 75) A design's scale setting (design.export.scale) as the scales
-// to try, in order, the first that fits being chosen: 'reduce', full size
-// or smaller (DRAWING_SCALES); 'largest', the largest that fits, enlarged
-// if it fits enlarged (ENLARGING_SCALES, then DRAWING_SCALES); or a scale
-// ('2:1', '1:5' ...), that scale only, whether it fits or not
+// (issue 75) A design's scale setting (design.export.scale, with 'custom'
+// already replaced by design.export.customScale) as the scales to try, in
+// order, the first that fits being chosen: 'reduce', full size or smaller
+// (DRAWING_SCALES); 'largest', the largest that fits, enlarged if it fits
+// enlarged (ENLARGING_SCALES, then DRAWING_SCALES); or a ratio ('2:1',
+// '1:5', '3:1' ...: scaleRatio), that scale only, whether it fits or not
 export function scalesFor(setting) {
     if (setting === 'largest') {
         return ENLARGING_SCALES.concat(DRAWING_SCALES);
     }
-    const ratio = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(String(setting));
-    if (ratio && (Number(ratio[1]) > 0) && (Number(ratio[2]) > 0)) {
-        // (page:drawing, so 2:1 is half a drawing millimetre a page
-        // millimetre)
-        return [Number(ratio[2]) / Number(ratio[1])];
+    const ratio = scaleRatio(setting);
+    if (ratio !== null) {
+        return [ratio];
     }
     return DRAWING_SCALES;
+}
+
+// The scale setting a design's export uses: export.scale, or for 'custom'
+// the ratio typed in
+export function scaleSetting(design) {
+    return (design.export.scale === 'custom') ? design.export.customScale : design.export.scale;
 }
 
 // A scale as text, as Nodus Draw writes it: "1:n" (or "n:1" for an
@@ -183,11 +189,11 @@ function wrapText(text, size, width) {
 // page: the page size: design.export.page ('fit', a paper size, or
 // 'letter') unless given (the DXF is always 'fit' at full size: CAD
 // programs have their own pages and scales).  scale: the scale setting
-// (design.export.scale unless given; see scalesFor): the drawing is made at
+// (scaleSetting(design) unless given; see scalesFor): the drawing is made at
 // the first of its scales at which it fits (see below if none does).  On a
 // page sized to fit ('fit') it always fits, so 'reduce' and 'largest' are
 // both full size, and a given scale is that scale.
-export function sheetFor(design, page = design.export.page, scale = design.export.scale) {
+export function sheetFor(design, page = design.export.page, scale = scaleSetting(design)) {
     const paper = paperFor(page, design.export.orientation);
     const scales = scalesFor(scale);
     // (The drawing and the end line are worked out once, whatever the

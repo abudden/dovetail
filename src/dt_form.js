@@ -329,6 +329,7 @@ export const FORM_CSS = `
 .dt-root .dt-unit-switch button.dt-segment { padding: 1px 6px; font-size: 12px; }
 .dt-root input.dt-slider { flex: 1 0 100%; margin: 0; accent-color: var(--dt-accent); }
 .dt-root input.dt-text { flex: 1; min-width: 120px; padding: 3px 6px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }
+.dt-root input.dt-text[aria-invalid="true"] { border-color: #c0392b; outline-color: #c0392b; }
 .dt-root select.dt-select { padding: 3px 4px; border: 1px solid var(--dt-border); border-radius: 4px; font: inherit; background: #fff; color: var(--dt-text); }
 .dt-segmented { display: inline-flex; border: 1px solid #c8d0da; border-radius: 6px; overflow: hidden; }
 .dt-root button.dt-segment { all: unset; padding: 4px 10px; cursor: pointer; font: inherit; --dt-fg: var(--dt-text); pointer-events: auto; }
