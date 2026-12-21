@@ -725,11 +725,11 @@ line, which are true distances.  It should also give the angles to set
 sides to the tail board's face).  The SVG and DXF export the faces as
 drawn (true shapes).  The STEP export writes the mapped solids.
 
-## Exports (marking-out list, SVG and DXF)
+## Exports (marking-out list, SVG, PDF and DXF)
 
 The Export tab and the export window (`dt_export_window.js`), their
 contents built by `dt_panels.js`, show the marking-out list as it stands,
-with buttons to copy it and to download it, the SVG and the DXF.  Its
+with buttons to copy it and to download it, the SVG, the PDF (issue 74) and the DXF.  Its
 settings (`export` in the design: the edge measured from, whether to give
 the baseline positions, how to dimension the drawings) are part of the
 design, so they are saved, undone and remembered like any other setting.
@@ -926,6 +926,45 @@ than life can't be held against the wood, which is what full size is for).
 A4 and A3 (its height, with the title and dimensions, is what limits it);
 a 40 mm joint in 6 mm boards is 2:1 on A4.  A list of the scales offered
 lives in `EXPORT_SCALES` (`dt_model.js`), which the panel's choices match.
+
+### PDF export (issue 74)
+
+**Chosen:** a PDF of the same sheet as the SVG (`src/dt_export_pdf.js`):
+the page size, orientation and scale chosen in the Export settings, and
+the same outlines, colours, lines, text and dimensions, drawn as vector
+graphics on one page.  The file is written directly, with no library: a
+few objects (catalogue, page, one content stream, two fonts, information)
+and a cross-reference table of their byte offsets.  It's plain ASCII and
+uncompressed, so that a string's characters are its bytes (the offsets
+are then simple to work out, and the Blob downloads it as it is).  The
+content stream begins with a transformation from millimetres (y down, as
+the sheet is) to points (y up), so the drawing is written in the sheet's
+own coordinates; each piece of text sets a text matrix that turns it the
+right way up again.
+
+The text is in Helvetica and Helvetica-Bold, two of PDF's standard
+fonts, which every reader has, so nothing is embedded.  PDF text always
+starts at its point, so text centred on a point or ending at one (as the
+SVG's `text-anchor` does) is moved by its width, worked out from the
+fonts' published character widths (`pdfTextWidth`).  The text is written
+in WinAnsiEncoding (Latin-1 and a few more): accented letters in a name
+are kept, with their letter's width, and any character outside it is
+written as "?".  The document's title (in its information) keeps the
+whole name.
+
+*Alternatives:* making the PDF in the browser from the SVG (printing
+the SVG to PDF needs the user's print dialogue, and drawing it with a PDF
+library means a library of a few hundred kilobytes for one download);
+embedding a font such as the SVG's Noto Sans (exact text, but a larger
+file and a font file to ship); compressing the stream (smaller, but the
+drawings are small already, and it needs a compression library or the
+browser's asynchronous one).
+
+**What follows:** the PDF prints at the size of its page: printed at
+"actual size" (not "fit to page"), a full-size drawing measures true.
+Text is Helvetica rather than the SVG's Noto Sans, so a long line can be
+a little wider or narrower than the sheet's estimate; the sheet's widths
+are generous, so nothing overlaps.  The DXF is unchanged.
 
 ## STEP export
 
