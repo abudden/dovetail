@@ -9,13 +9,13 @@ import { t } from './dt_i18n.js';
 import { numberField, textField, selectField, segmentedField, checkboxField, buttonField } from './dt_form.js';
 import { STANDARD_RATIOS, angleDegrees, degreesToRatio, ratioToDegrees } from './dt_angles.js';
 import { pinWidthForChisel, fitElements, roundLayout } from './dt_layout.js';
-import { LIMITS, setUnits, doubleAllowed } from './dt_model.js';
+import { LIMITS, setUnits, doubleAllowed, tidyScaleRatio } from './dt_model.js';
 import { MM_PER_INCH, lengthText } from './dt_units.js';
 import { cornerAngle } from './dt_corner.js';
 import { jointWidth, boxHeight, stockForHeight, stockWidths } from './dt_joint.js';
 import { markingList } from './dt_export_text.js';
 import { nodusSvg } from './dt_export_svg.js';
-import { sheetFor, scaleText } from './dt_export_sheet.js';
+import { sheetFor, scaleText, scalesFor, scaleSetting } from './dt_export_sheet.js';
 import { dxf } from './dt_export_dxf.js';
 import { designStep } from './dt_export_step.js';
 import { loadManifold } from './dt_manifold.js';
@@ -66,7 +66,8 @@ function widthNote(parent) {
 }
 
 // (issue 37) A line below the page size saying the scale the SVG drawing
-// will be made at (worked out as the export does), and whether it fits
+// will be made at (worked out as the export does), and whether it fits;
+// (issue 75) enlarged, or at the scale chosen
 function scaleNote(parent) {
     const row = element('div', 'dt-field dt-note', parent);
     row.setAttribute('aria-live', 'polite');
@@ -74,14 +75,23 @@ function scaleNote(parent) {
         row,
         sync(design) {
             const sheet = sheetFor(design);
+            const scale = scaleText(sheet.scale);
+            // (A scale chosen, rather than the largest that fits)
+            const given = (scalesFor(scaleSetting(design)).length === 1);
             if (!sheet.fits) {
-                row.textContent = t('export.scaleNoFit', { scale: scaleText(sheet.scale) });
+                row.textContent = t(given ? 'export.scaleGivenNoFit' : 'export.scaleNoFit', { scale });
             }
             else if (sheet.scale === 1) {
                 row.textContent = t('export.scaleFull');
             }
+            else if (given) {
+                row.textContent = t('export.scaleGiven', { scale });
+            }
+            else if (sheet.scale < 1) {
+                row.textContent = t('export.scaleEnlarged', { scale });
+            }
             else {
-                row.textContent = t('export.scaleReduced', { scale: scaleText(sheet.scale) });
+                row.textContent = t('export.scaleReduced', { scale });
             }
             row.classList.toggle('dt-warning', !sheet.fits);
         },
@@ -852,6 +862,46 @@ export class Panels {
             get: (d) => d.export.orientation,
             set: (d, v) => { d.export.orientation = v; },
         }));
+        // (issue 75) The drawing's scale: full size or smaller (the
+        // default), the largest that fits, or one of ISO 5455's
+        this.add(selectField(column, ctx, {
+            labelKey: 'export.scale', hintKey: 'export.scaleHint', idSuffix,
+            choices: [
+                { value: 'reduce', labelKey: 'export.scale.reduce' },
+                { value: 'largest', labelKey: 'export.scale.largest' },
+                { value: '10:1', labelKey: 'export.scale.10to1' },
+                { value: '5:1', labelKey: 'export.scale.5to1' },
+                { value: '2:1', labelKey: 'export.scale.2to1' },
+                { value: '1:1', labelKey: 'export.scale.1to1' },
+                { value: '1:2', labelKey: 'export.scale.1to2' },
+                { value: '1:5', labelKey: 'export.scale.1to5' },
+                { value: '1:10', labelKey: 'export.scale.1to10' },
+                { value: '1:20', labelKey: 'export.scale.1to20' },
+                { value: 'custom', labelKey: 'export.scale.custom' },
+            ],
+            get: (d) => d.export.scale,
+            set: (d, v) => { d.export.scale = v; },
+        }));
+        // ... any other scale, typed as a ratio (page:drawing).  Text that
+        // isn't one (yet: "3:" on the way to "3:1") changes nothing, and the
+        // box is marked until it is; leaving the box shows the scale in use.
+        const custom = textField(column, ctx, {
+            labelKey: 'export.customScale', hintKey: 'export.customScaleHint', idSuffix,
+            placeholderKey: 'export.customScalePlaceholder',
+            visible: (d) => (d.export.scale === 'custom'),
+            get: (d) => d.export.customScale,
+            set: (d, v) => {
+                const tidy = tidyScaleRatio(v);
+                if (tidy !== null) {
+                    d.export.customScale = tidy;
+                }
+            },
+        });
+        custom.input.addEventListener('input', () => {
+            custom.input.setAttribute('aria-invalid', String(tidyScaleRatio(custom.input.value) === null));
+        });
+        custom.input.addEventListener('blur', () => custom.input.removeAttribute('aria-invalid'));
+        this.add(custom);
         this.add(scaleNote(column));
 
         // The downloads (each made from the design as it is when clicked)

@@ -31,6 +31,7 @@ import { drawingFor } from './dt_drawing.js';
 import { jointShape } from './dt_joint.js';
 import { cornerGeometry, faceMaps, mapPoint } from './dt_corner.js';
 import { angleText, styleName } from './dt_names.js';
+import { scaleRatio } from './dt_model.js';
 
 const MARGIN = 15;              // round everything (mm)
 const PAPER_MARGIN = 10;        // round everything on a paper size (issue 37)
@@ -87,9 +88,35 @@ export const PAPER_SIZES = {
 // per page millimetre: 2 is 1:2), the first that fits being chosen: never
 // enlarged, and only the usual reducing scales (as Nodus Draw's)
 export const DRAWING_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+// (issue 75) The enlarging scales (ISO 5455's: 2 is 1:2, 0.5 is 2:1), tried
+// before the others for the largest scale that fits
+export const ENLARGING_SCALES = [0.1, 0.2, 0.5];
+
+// (issue 75) A design's scale setting (design.export.scale, with 'custom'
+// already replaced by design.export.customScale) as the scales to try, in
+// order, the first that fits being chosen: 'reduce', full size or smaller
+// (DRAWING_SCALES); 'largest', the largest that fits, enlarged if it fits
+// enlarged (ENLARGING_SCALES, then DRAWING_SCALES); or a ratio ('2:1',
+// '1:5', '3:1' ...: scaleRatio), that scale only, whether it fits or not
+export function scalesFor(setting) {
+    if (setting === 'largest') {
+        return ENLARGING_SCALES.concat(DRAWING_SCALES);
+    }
+    const ratio = scaleRatio(setting);
+    if (ratio !== null) {
+        return [ratio];
+    }
+    return DRAWING_SCALES;
+}
+
+// The scale setting a design's export uses: export.scale, or for 'custom'
+// the ratio typed in
+export function scaleSetting(design) {
+    return (design.export.scale === 'custom') ? design.export.customScale : design.export.scale;
+}
 
 // A scale as text, as Nodus Draw writes it: "1:n" (or "n:1" for an
-// enlargement, which isn't used here)
+// enlargement: issue 75)
 export function scaleText(scale) {
     if (scale >= 1) {
         return '1:' + String(Number(scale.toFixed(2)));
@@ -160,12 +187,15 @@ function wrapText(text, size, width) {
 //                   (design.boards.units): the geometry is always mm
 //
 // page: the page size: design.export.page ('fit', a paper size, or
-// 'letter') unless given (the DXF is always 'fit': CAD programs have
-// their own pages).  On a paper size (in design.export.orientation), the
-// drawing is made at the first of DRAWING_SCALES at which it fits (see
-// below if none does).
-export function sheetFor(design, page = design.export.page) {
+// 'letter') unless given (the DXF is always 'fit' at full size: CAD
+// programs have their own pages and scales).  scale: the scale setting
+// (scaleSetting(design) unless given; see scalesFor): the drawing is made at
+// the first of its scales at which it fits (see below if none does).  On a
+// page sized to fit ('fit') it always fits, so 'reduce' and 'largest' are
+// both full size, and a given scale is that scale.
+export function sheetFor(design, page = design.export.page, scale = scaleSetting(design)) {
     const paper = paperFor(page, design.export.orientation);
+    const scales = scalesFor(scale);
     // (The drawing and the end line are worked out once, whatever the
     // scales tried)
     const parts = {
@@ -174,20 +204,23 @@ export function sheetFor(design, page = design.export.page) {
         endLine: jointShape(design).endLine,
     };
     if (paper === null) {
-        return layoutSheet(design, parts, 1, null);
+        // (A page sized to fit never enlarges unasked: 'largest' would
+        // have no limit)
+        return layoutSheet(design, parts, (scales.length === 1) ? scales[0] : 1, null);
     }
     const tried = [];
-    for (const scale of DRAWING_SCALES) {
-        const sheet = layoutSheet(design, parts, scale, paper);
+    for (const each of scales) {
+        const sheet = layoutSheet(design, parts, each, paper);
         if (sheet.fits) {
             return sheet;
         }
         tried.push(sheet);
     }
     // Nothing fits (the paper is too small for the title and the text
-    // round the drawing, which aren't made smaller): the first scale at
-    // which making it smaller makes little more difference (within GRID,
-    // 5 mm, of the least it runs off the page)
+    // round the drawing, which aren't made smaller, or a given scale is
+    // too large for it): the first scale at which making it smaller makes
+    // little more difference (within GRID, 5 mm, of the least it runs off
+    // the page)
     const least = Math.min(...tried.map((sheet) => sheet.overflow));
     return tried.find((sheet) => (sheet.overflow <= (least + GRID)));
 }

@@ -45,7 +45,7 @@ function dxfText(text) {
 // The DXF of a design's drawing (text, with Windows line ends as DXF is
 // usually written; programs read either)
 export function dxf(design) {
-    const sheet = sheetFor(design, 'fit');
+    const sheet = sheetFor(design, 'fit', 'reduce');
     const out = [];
     // A group: its code and value
     const g = (code, value) => {

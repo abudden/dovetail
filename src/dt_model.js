@@ -96,6 +96,41 @@ export const EXPORT_DIMENSIONS = ['edge', 'chain', 'none'];
 export const EXPORT_PAGES = ['fit', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'letter'];
 // The page's orientation (not used with 'fit')
 export const EXPORT_ORIENTATIONS = ['landscape', 'portrait'];
+// (issue 75) The exported drawing's scale: 'reduce' (full size, or the
+// largest reducing scale that fits), 'largest' (the largest scale that
+// fits, enlarging too), or one of ISO 5455's scales (page:drawing)
+export const EXPORT_SCALES = ['reduce', 'largest', '10:1', '5:1', '2:1', '1:1', '1:2', '1:5', '1:10', '1:20', 'custom'];
+// ... 'custom': a ratio typed in (export.customScale), from 50:1 to 1:1000
+export const CUSTOM_SCALE_LIMITS = [1 / 50, 1000];
+
+// A scale typed as a ratio, page:drawing ("3:1", "1:2.5", " 1 : 4 "): its
+// drawing millimetres per page millimetre (3:1 is 1/3), or null if it isn't
+// a ratio of two positive numbers within CUSTOM_SCALE_LIMITS
+export function scaleRatio(text) {
+    const match = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(String(text));
+    if (!match) {
+        return null;
+    }
+    const page = Number(match[1]);
+    const drawing = Number(match[2]);
+    if ((page <= 0) || (drawing <= 0)) {
+        return null;
+    }
+    const scale = drawing / page;
+    if ((scale < (CUSTOM_SCALE_LIMITS[0] - 1e-12)) || (scale > (CUSTOM_SCALE_LIMITS[1] + 1e-12))) {
+        return null;
+    }
+    return scale;
+}
+
+// A typed ratio tidied ("3 : 1" as "3:1", "02:1" as "2:1"), or null if it
+// isn't one (scaleRatio)
+export function tidyScaleRatio(text) {
+    if (scaleRatio(text) === null) {
+        return null;
+    }
+    return String(text).split(':').map((part) => String(Number(part.trim()))).join(':');
+}
 
 // The settings of one edge (top or bottom) of a new design
 function defaultEdge() {
@@ -220,6 +255,11 @@ export function defaultDesign() {
             // drawn to the largest scale (1:1 if it fits) that fits
             page: 'A4',
             orientation: 'landscape',
+            // (issue 75) ... or the largest that fits (enlarging too), or
+            // a given scale (EXPORT_SCALES)
+            scale: 'reduce',
+            // ... the ratio typed in, for scale 'custom'
+            customScale: '3:1',
         },
     };
 }
@@ -439,6 +479,8 @@ export function normaliseDesign(input) {
     d.export.dimensions = choice(ex.dimensions, d.export.dimensions, EXPORT_DIMENSIONS);
     d.export.page = choice(ex.page, d.export.page, EXPORT_PAGES);
     d.export.orientation = choice(ex.orientation, d.export.orientation, EXPORT_ORIENTATIONS);
+    d.export.scale = choice(ex.scale, d.export.scale, EXPORT_SCALES);
+    d.export.customScale = tidyScaleRatio(ex.customScale) || d.export.customScale;
 
     // A lid laid out on its own ends as the box does at its edges (half
     // pins, or tails) and so does the body, the two sharing the cut pin (or
